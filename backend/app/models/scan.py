@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import Float, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -80,6 +80,18 @@ class Scan(Base):
         String(100),
         nullable=True,
         index=True,
+    )
+    # Demo scans are never mixed with real customer data (V0-16).
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false",
+        nullable=False,
+    )
+    # Version of the checks engine that produced the findings of this scan.
+    engine_version: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
     )
     started_at: Mapped[datetime | None] = mapped_column(
         nullable=True,

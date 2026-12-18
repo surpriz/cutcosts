@@ -13,6 +13,10 @@ from app.core.security import get_password_hash, verify_password
 from app.models.user import User
 from app.models.user_subscription import UserSubscription
 from app.schemas.user import UserCreate, UserUpdate
+from app.services.organizations import (
+    delete_organizations_owned_only_by,
+    ensure_personal_organization,
+)
 
 
 async def get_user_by_id(db: AsyncSession, user_id: uuid.UUID) -> User | None:
@@ -62,6 +66,8 @@ async def create_user(db: AsyncSession, user_in: UserCreate) -> User:
         full_name=user_in.full_name,
     )
     db.add(db_user)
+    await db.flush()
+    await ensure_personal_organization(db, db_user)
     await db.commit()
     await db.refresh(db_user)
     return db_user
@@ -152,6 +158,8 @@ async def create_oauth_user(
         oauth_provider=oauth_provider,
     )
     db.add(db_user)
+    await db.flush()
+    await ensure_personal_organization(db, db_user)
     await db.commit()
     await db.refresh(db_user)
     return db_user
@@ -298,6 +306,7 @@ async def delete_user(db: AsyncSession, db_user: User) -> None:
         db: Database session
         db_user: User object to delete
     """
+    await delete_organizations_owned_only_by(db, db_user.id)
     await db.delete(db_user)
     await db.commit()
 

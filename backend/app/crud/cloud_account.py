@@ -7,7 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import credential_encryption
+from app.domain.enums import ConnectionMethod
 from app.models.cloud_account import CloudAccount
+from app.models.user import User
+from app.services.organizations import ensure_personal_organization, get_default_client
 from app.schemas.cloud_account import (
     AWSCredentials,
     AzureCredentials,
@@ -147,9 +150,22 @@ async def create_cloud_account(
     credentials_json = json.dumps(credentials_dict)
     encrypted_credentials = credential_encryption.encrypt(credentials_json)
 
+    # Attach the account to the user's organization and its default client
+    user = await db.get(User, user_id)
+    organization_id = None
+    client_id = None
+    if user is not None:
+        organization = await ensure_personal_organization(db, user)
+        organization_id = organization.id
+        default_client = await get_default_client(db, organization.id)
+        client_id = default_client.id if default_client else None
+
     # Create cloud account
     db_account = CloudAccount(
         user_id=user_id,
+        organization_id=organization_id,
+        client_id=client_id,
+        connection_method=ConnectionMethod.LEGACY_KEYS.value,
         provider=account_in.provider,
         account_name=account_in.account_name,
         account_identifier=account_in.account_identifier,
