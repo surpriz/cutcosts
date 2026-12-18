@@ -48,7 +48,7 @@ jobs:
 
             if [ "$DISK_USAGE" -gt 85 ]; then
                 echo "⚠️  Espace disque faible (${DISK_USAGE}%) - Nettoyage Docker..."
-                docker system prune -af --volumes
+                docker system prune -af
                 echo "✓ Nettoyage terminé"
             else
                 echo "✓ Espace disque OK"
