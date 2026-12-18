@@ -136,6 +136,18 @@ class Settings(BaseSettings):
     STRIPE_PRICE_ID_PRO: str = ""  # Stripe Price ID for Pro plan
     STRIPE_PRICE_ID_ENTERPRISE: str = ""  # Stripe Price ID for Enterprise plan
 
+    # Cloud providers that accept NEW connections, comma-separated.
+    # Azure, GCP and Microsoft 365 are frozen until they connect without a
+    # stored secret: existing accounts keep scanning, new ones are refused.
+    ENABLED_PROVIDERS: str = "aws"
+
+    @property
+    def enabled_providers(self) -> frozenset[str]:
+        """Providers that accept new connections."""
+        return frozenset(
+            item.strip().lower() for item in self.ENABLED_PROVIDERS.split(",") if item.strip()
+        )
+
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod
     def parse_allowed_origins(cls, v: str | List[str]) -> List[str]:

@@ -1,0 +1,56 @@
+# Backlog
+
+Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est engagé : on y pioche quand la version concernée devient active.
+
+## À traiter pendant V0 (dans le livrable indiqué)
+
+| Sujet | Détail | Livrable |
+| --- | --- | --- |
+| `cloud_accounts.organization_id` obligatoire | Colonne nullable aujourd'hui. À passer en `NOT NULL` quand toutes les routes écrivent par l'organisation | V0-06 |
+| Unicité d'un compte cloud | Contrainte unique (organisation, fournisseur, identifiant) à ajouter avec la connexion par rôle | V0-04 |
+| Bascule des routes sur `get_current_org` | Les routes filtrent encore par `user_id`, avec vérification à la main. Remplacer par `core/tenancy.py`, un test d'isolation par route | V0-06 |
+| CRUD de statistiques avec `user_id` optionnel | `crud/orphan_resource.py`, `crud/scan.py` : sans l'argument, aucune restriction | V0-06 |
+| Source de taux de change | `StaticFxRates` ne sert qu'aux tests. Il faut une source datée (BCE) et un cache | V0-12 |
+| Montants legacy en `Float` | `orphan_resources`, `scans.estimated_monthly_waste`, tables ML : à convertir au moment du rattachement | V0-07 |
+| `$` et `€` écrits en dur | ~47 endroits dans le frontend, à remplacer par `formatMoney` écran par écran | au fil de V0 |
+| Textes d'interface en dur | Seul l'écran de choix du fournisseur est traduit. Le reste suit, écran par écran | au fil de V0, fin en V1-12 |
+| Policy AWS trop large | `s3:Get*`, `lambda:GetFunction` dans l'aide de connexion | V0-04 |
+
+## Identifiants « cloudwaste » conservés (liste blanche V0-02)
+
+Internes, invisibles pour un client, risqués à renommer en production :
+
+- base et utilisateur Postgres `cloudwaste` ;
+- conteneurs `cloudwaste_*` et réseau `cloudwaste_network` (scripts de sauvegarde et de déploiement en dépendent) ;
+- répertoire `/opt/cloudwaste` sur le serveur ;
+- nom de l'application Celery ;
+- clé localStorage `cloudwaste-onboarding` ;
+- nom du paquet `cloudwaste-frontend`.
+
+Renommage possible plus tard, lors d'une migration de serveur, jamais à chaud.
+
+## Dette technique
+
+| Sujet | Détail |
+| --- | --- |
+| `workers/tasks.py` | Une fonction de 2 200 lignes, un bloc par fournisseur. À découper quand V0-11 branche le moteur de contrôles |
+| Fichiers géants | `providers/azure.py` (34k lignes), `services/inventory_scanner.py` (37k), `models/detection_rule.py` (4,7k) |
+| Scanner GCP | 265 méthodes jamais appelées. À reprendre ou supprimer en V2-13 |
+| `app/temp_fargate_method.py` | Fichier égaré dans le paquet applicatif |
+| Écart Alembic legacy | `alembic check` signale des commentaires de colonnes et d'anciennes contraintes d'unicité sur les tables legacy |
+| Endpoints de test montés en production | `test_detection.py`, `test_sentry.py` : inactifs hors `DEBUG`, à retirer du routeur |
+| Tests | Aucun test sur `tasks.py`, les fournisseurs, Stripe. Aucun test de composant côté frontend |
+| Build frontend | Erreurs ESLint et TypeScript ignorées au build ; lint et types non bloquants en CI sur le legacy |
+| Rendu statique | La langue est lue dans un cookie par le layout racine : toutes les pages sont rendues à la demande. À revoir si la page d'accueil doit être mise en cache (V0-15) |
+| Deux layouts `/dashboard` | `app/dashboard/layout.tsx` et `app/(dashboard)/dashboard/layout.tsx` coexistent |
+
+## Sécurité, hors V0
+
+| Sujet | Version |
+| --- | --- |
+| MFA (colonne `members.mfa_enabled` déjà prévue) | V1 |
+| Révocation des refresh tokens | V1 |
+| Clé de chiffrement unique pour tous les secrets legacy : disparaît avec les connexions par clés | V0-04, V1-10 |
+| Jetons tiers : chiffrement par enveloppe, clé par tenant | V1-08 |
+| Outils d'administration du serveur à restreindre (question ouverte 15) | dès que possible |
+| Déploiement : `git reset --hard` et purge Docker automatiques sur le serveur | à revoir avec le premier client payant |

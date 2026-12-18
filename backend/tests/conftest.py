@@ -1,6 +1,7 @@
 """Pytest configuration and fixtures for CloudWaste tests."""
 
 import asyncio
+import os
 from typing import AsyncGenerator, Generator
 from unittest.mock import AsyncMock, MagicMock
 
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from app.core.config import settings
 from app.core.database import Base, get_db
@@ -18,8 +19,11 @@ from app.models.user import User
 from app.models.subscription_plan import SubscriptionPlan
 from app.models.user_subscription import UserSubscription
 
-# Use SQLite in-memory database for tests (faster and no setup needed)
-TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+# SQLite in memory by default (fast, no setup). Set TEST_DATABASE_URL to an
+# empty, disposable PostgreSQL database to run the suite on the production
+# engine: every table is dropped at the end of each test.
+SQLITE_URL = "sqlite+aiosqlite:///:memory:"
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL", SQLITE_URL)
 
 
 @pytest.fixture(scope="session")
@@ -32,13 +36,16 @@ def event_loop() -> Generator:
 
 @pytest.fixture
 async def engine():
-    """Create async engine for tests with SQLite in-memory database."""
-    engine = create_async_engine(
-        TEST_DATABASE_URL,
-        echo=False,
-        poolclass=StaticPool,  # StaticPool for in-memory SQLite
-        connect_args={"check_same_thread": False},  # Required for SQLite
-    )
+    """Create async engine for tests."""
+    if TEST_DATABASE_URL.startswith("sqlite"):
+        engine = create_async_engine(
+            TEST_DATABASE_URL,
+            echo=False,
+            poolclass=StaticPool,  # StaticPool for in-memory SQLite
+            connect_args={"check_same_thread": False},  # Required for SQLite
+        )
+    else:
+        engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
 
     # Create all tables
     async with engine.begin() as conn:

@@ -16,6 +16,16 @@ from app.models.user_action_pattern import UserActionPattern
 from app.models.cost_trend_data import CostTrendData
 from app.models.subscription_plan import SubscriptionPlan
 from app.models.user_subscription import UserSubscription
+from app.models.organization import AuditLog, ManagedClient, Member, Organization
+from app.models.finding import (
+    Control,
+    Finding,
+    HealthScore,
+    Remediation,
+    Report,
+    Resource,
+    SavingsLedger,
+)
 
 __all__ = [
     "User",
@@ -35,4 +45,15 @@ __all__ = [
     "CostTrendData",
     "SubscriptionPlan",
     "UserSubscription",
+    "Organization",
+    "Member",
+    "ManagedClient",
+    "AuditLog",
+    "Resource",
+    "Control",
+    "Finding",
+    "Remediation",
+    "HealthScore",
+    "Report",
+    "SavingsLedger",
 ]

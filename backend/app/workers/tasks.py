@@ -157,22 +157,16 @@ async def _scan_cloud_account_async(
                 credential_keys=list(credentials.keys()),
             )
 
-            # Validate and log credential presence
-            access_key = credentials.get('access_key_id', 'MISSING')
-            secret_key = credentials.get('secret_access_key', 'MISSING')
+            # Log credential presence only. Never log any part of a secret,
+            # not even a prefix or a length (security rule 10).
+            has_access_key = "access_key_id" in credentials
+            has_secret_key = "secret_access_key" in credentials
 
-            if access_key != 'MISSING' and secret_key != 'MISSING':
-                logger.info(
-                    "credentials.validated",
-                    access_key_prefix=access_key[:8],
-                    access_key_length=len(access_key),
-                    secret_key_length=len(secret_key),
-                )
-            else:
+            if account.provider == "aws" and not (has_access_key and has_secret_key):
                 logger.error(
                     "credentials.missing",
-                    has_access_key=access_key != 'MISSING',
-                    has_secret_key=secret_key != 'MISSING',
+                    has_access_key=has_access_key,
+                    has_secret_key=has_secret_key,
                 )
 
             # Get user's detection rules
