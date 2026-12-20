@@ -17,6 +17,7 @@ from app.core.security import credential_encryption
 from app.models.cloud_account import CloudAccount
 from app.models.user import User
 from app.providers.aws import AWSProvider
+from app.providers.aws_session import build_aws_session
 from app.providers.azure import AzureProvider
 from app.services.pricing_service import PricingService
 from sqlalchemy import select
@@ -128,30 +129,30 @@ async def test_resource_detection(
             detail="Cloud account not found or not authorized",
         )
 
-    # Decrypt credentials
-    try:
-        credentials_json = credential_encryption.decrypt(account.credentials_encrypted)
-        credentials = json.loads(credentials_json)
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to decrypt credentials: {str(e)}",
-        )
+    # Decrypt credentials (AWS goes through its session factory instead)
+    credentials: dict = {}
+    if account.provider != "aws":
+        try:
+            credentials_json = credential_encryption.decrypt(account.credentials_encrypted)
+            credentials = json.loads(credentials_json)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to read account connection",
+            )
 
     # Initialize provider
     if account.provider == "aws":
         # Create pricing service
         pricing_service = PricingService(db)
 
-        provider = AWSProvider(
-            access_key=credentials["access_key_id"],
-            secret_key=credentials["secret_access_key"],
-            regions=[request.region],
-            pricing_service=pricing_service,
-        )
-
         # Validate credentials
         try:
+            provider = AWSProvider(
+                session=await build_aws_session(account),
+                regions=[request.region],
+                pricing_service=pricing_service,
+            )
             await provider.validate_credentials()
         except Exception as e:
             raise HTTPException(

@@ -4,6 +4,8 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
+
+from tests.factories import create_account
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import scan as scan_crud
@@ -28,7 +30,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -60,7 +62,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -85,7 +87,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -118,7 +120,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -148,7 +150,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -185,7 +187,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        account1 = await cloud_account_crud.create_cloud_account(
+        account1 = await create_account(
             db_session, test_user.id, account1_data
         )
 
@@ -196,7 +198,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        account2 = await cloud_account_crud.create_cloud_account(
+        account2 = await create_account(
             db_session, test_user.id, account2_data
         )
 
@@ -226,7 +228,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -274,7 +276,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -311,7 +313,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        account1 = await cloud_account_crud.create_cloud_account(
+        account1 = await create_account(
             db_session, test_user.id, account1_data
         )
 
@@ -322,7 +324,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        account2 = await cloud_account_crud.create_cloud_account(
+        account2 = await create_account(
             db_session, test_user.id, account2_data
         )
 
@@ -398,7 +400,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        account1 = await cloud_account_crud.create_cloud_account(
+        account1 = await create_account(
             db_session, test_user.id, account1_data
         )
 
@@ -409,7 +411,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        account2 = await cloud_account_crud.create_cloud_account(
+        account2 = await create_account(
             db_session, test_user.id, account2_data
         )
 
@@ -464,7 +466,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        account1 = await cloud_account_crud.create_cloud_account(
+        account1 = await create_account(
             db_session, test_user.id, account1_data
         )
 
@@ -476,7 +478,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        account2 = await cloud_account_crud.create_cloud_account(
+        account2 = await create_account(
             db_session, test_superuser.id, account2_data
         )
 

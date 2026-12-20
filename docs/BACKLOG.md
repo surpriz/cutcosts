@@ -7,14 +7,12 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Sujet | Détail | Livrable |
 | --- | --- | --- |
 | `cloud_accounts.organization_id` obligatoire | Colonne nullable aujourd'hui. À passer en `NOT NULL` quand toutes les routes écrivent par l'organisation | V0-06 |
-| Unicité d'un compte cloud | Contrainte unique (organisation, fournisseur, identifiant) à ajouter avec la connexion par rôle | V0-04 |
 | Bascule des routes sur `get_current_org` | Les routes filtrent encore par `user_id`, avec vérification à la main. Remplacer par `core/tenancy.py`, un test d'isolation par route | V0-06 |
 | CRUD de statistiques avec `user_id` optionnel | `crud/orphan_resource.py`, `crud/scan.py` : sans l'argument, aucune restriction | V0-06 |
 | Source de taux de change | `StaticFxRates` ne sert qu'aux tests. Il faut une source datée (BCE) et un cache | V0-12 |
 | Montants legacy en `Float` | `orphan_resources`, `scans.estimated_monthly_waste`, tables ML : à convertir au moment du rattachement | V0-07 |
 | `$` et `€` écrits en dur | ~47 endroits dans le frontend, à remplacer par `formatMoney` écran par écran | au fil de V0 |
 | Textes d'interface en dur | Seul l'écran de choix du fournisseur est traduit. Le reste suit, écran par écran | au fil de V0, fin en V1-12 |
-| Policy AWS trop large | `s3:Get*`, `lambda:GetFunction` dans l'aide de connexion | V0-04 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
 
@@ -39,6 +37,8 @@ Renommage possible plus tard, lors d'une migration de serveur, jamais à chaud.
 | `app/temp_fargate_method.py` | Fichier égaré dans le paquet applicatif |
 | Écart Alembic legacy | `alembic check` signale des commentaires de colonnes et d'anciennes contraintes d'unicité sur les tables legacy |
 | Endpoints de test montés en production | `test_detection.py`, `test_sentry.py` : inactifs hors `DEBUG`, à retirer du routeur |
+| Nom du rôle AWS fixe | `CutCostsReadOnlyRole` par défaut ; un client qui le renomme doit coller l'ARN, et la policy de l'identité CutCosts doit alors autoriser ce nom |
+| Comptes `legacy_keys` AWS | Encore scannés. À migrer vers un rôle puis à supprimer avec `credentials_encrypted` pour AWS |
 | Tests | Aucun test sur `tasks.py`, les fournisseurs, Stripe. Aucun test de composant côté frontend |
 | Build frontend | Erreurs ESLint et TypeScript ignorées au build ; lint et types non bloquants en CI sur le legacy |
 | Rendu statique | La langue est lue dans un cookie par le layout racine : toutes les pages sont rendues à la demande. À revoir si la page d'accueil doit être mise en cache (V0-15) |

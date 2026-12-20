@@ -230,21 +230,26 @@ class AWSProvider(CloudProviderBase):
 
     def __init__(
         self,
-        access_key: str,
-        secret_key: str,
+        access_key: str | None = None,
+        secret_key: str | None = None,
         regions: list[str] | None = None,
         pricing_service: Any | None = None,
+        session: aioboto3.Session | None = None,
     ) -> None:
         """
         Initialize AWS provider.
 
         Args:
-            access_key: AWS Access Key ID
-            secret_key: AWS Secret Access Key
+            access_key: AWS Access Key ID (legacy accounts only)
+            secret_key: AWS Secret Access Key (legacy accounts only)
             regions: List of AWS regions to scan (None = all regions)
             pricing_service: Optional PricingService for dynamic pricing (uses hardcoded fallback if None)
+            session: Ready-made session, e.g. from an assumed role (see aws_session.py).
+                Takes precedence over the keys.
         """
-        super().__init__(access_key, secret_key, regions)
+        if session is None and not (access_key and secret_key):
+            raise ValueError("AWSProvider needs a session or a key pair")
+        super().__init__(access_key or "", secret_key or "", regions)
 
         # Configure boto3 with longer timeouts for VPS environments
         self.config = Config(
@@ -253,7 +258,7 @@ class AWSProvider(CloudProviderBase):
             retries={'max_attempts': 5, 'mode': 'adaptive'}  # More retries with adaptive backoff
         )
 
-        self.session = aioboto3.Session(
+        self.session = session or aioboto3.Session(
             aws_access_key_id=access_key,
             aws_secret_access_key=secret_key,
         )

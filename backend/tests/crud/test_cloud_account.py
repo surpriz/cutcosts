@@ -4,6 +4,8 @@ import json
 import uuid
 
 import pytest
+
+from tests.factories import create_account
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import cloud_account as cloud_account_crud
@@ -17,8 +19,26 @@ class TestCloudAccountCRUD:
     """Test CRUD operations for CloudAccount model."""
 
     @pytest.mark.asyncio
-    async def test_create_aws_cloud_account(self, db_session: AsyncSession, test_user: User):
-        """Test creating an AWS cloud account with encrypted credentials."""
+    async def test_new_aws_account_with_keys_is_refused(
+        self, db_session: AsyncSession, test_user: User
+    ):
+        """V0-04: AWS connects by role; the CRUD never stores AWS keys again."""
+        account_data = CloudAccountCreate(
+            provider="aws",
+            account_name="Test AWS Account",
+            account_identifier="123456789012",
+            aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
+            aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        )
+
+        with pytest.raises(ValueError, match="connect by role"):
+            await cloud_account_crud.create_cloud_account(db_session, test_user.id, account_data)
+
+    @pytest.mark.asyncio
+    async def test_legacy_aws_account_keeps_encrypted_keys(
+        self, db_session: AsyncSession, test_user: User
+    ):
+        """Accounts connected before V0-04 still hold their encrypted keys."""
         account_data = CloudAccountCreate(
             provider="aws",
             account_name="Test AWS Account",
@@ -26,23 +46,12 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
             regions=["us-east-1", "eu-west-1"],
-            description="Test AWS account",
         )
 
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user.id, account_data)
 
-        assert account.id is not None
-        assert account.user_id == test_user.id
-        assert account.provider == "aws"
-        assert account.account_name == "Test AWS Account"
-        assert account.account_identifier == "123456789012"
-        assert account.regions == ["us-east-1", "eu-west-1"]
+        assert account.connection_method == "legacy_keys"
         assert account.credentials_encrypted is not None
-        assert account.is_active is True
-
-        # Verify credentials are encrypted (not plain text)
         assert b"AKIAIOSFODNN7EXAMPLE" not in account.credentials_encrypted
 
     @pytest.mark.asyncio
@@ -59,7 +68,7 @@ class TestCloudAccountCRUD:
             description="Test Azure account",
         )
 
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -81,7 +90,7 @@ class TestCloudAccountCRUD:
             # Missing credentials
         )
 
-        with pytest.raises(ValueError, match="AWS credentials .* are required"):
+        with pytest.raises(ValueError, match="connect by role"):
             await cloud_account_crud.create_cloud_account(
                 db_session, test_user.id, account_data
             )
@@ -100,7 +109,7 @@ class TestCloudAccountCRUD:
         )
 
         with pytest.raises(ValueError, match="Azure credentials .* are required"):
-            await cloud_account_crud.create_cloud_account(
+            await create_account(
                 db_session, test_user.id, account_data
             )
 
@@ -116,7 +125,7 @@ class TestCloudAccountCRUD:
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
             regions=["us-east-1"],
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -140,7 +149,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -164,7 +173,7 @@ class TestCloudAccountCRUD:
                 aws_access_key_id=f"AKIAIOSFODNN7EXAMPLE{i}",
                 aws_secret_access_key=f"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE{i}",
             )
-            await cloud_account_crud.create_cloud_account(
+            await create_account(
                 db_session, test_user.id, account_data
             )
 
@@ -193,7 +202,7 @@ class TestCloudAccountCRUD:
                 aws_access_key_id=f"AKIAIOSFODNN7EXAMPLE{i}",
                 aws_secret_access_key=f"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE{i}",
             )
-            await cloud_account_crud.create_cloud_account(
+            await create_account(
                 db_session, test_user.id, account_data
             )
 
@@ -227,7 +236,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -256,7 +265,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAOLDKEYEXAMPLE",
             aws_secret_access_key="oldSecretKeyExample123456789",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
         original_encrypted = account.credentials_encrypted
@@ -290,7 +299,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
         account_id = account.id
@@ -319,7 +328,7 @@ class TestCloudAccountCRUD:
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
             regions=["us-east-1", "eu-west-1"],
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -349,7 +358,7 @@ class TestCloudAccountCRUD:
             azure_client_secret="azure-secret-123-very-long-key",
             azure_subscription_id="abcdef12-3456-7890-abcd-ef1234567890",
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -378,7 +387,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id=original_access_key,
             aws_secret_access_key=original_secret_key,
         )
-        account = await cloud_account_crud.create_cloud_account(
+        account = await create_account(
             db_session, test_user.id, account_data
         )
 
@@ -402,7 +411,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        await cloud_account_crud.create_cloud_account(db_session, test_user.id, account_data1)
+        await create_account(db_session, test_user.id, account_data1)
 
         # Create account for test_superuser
         account_data2 = CloudAccountCreate(
@@ -412,7 +421,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        await cloud_account_crud.create_cloud_account(
+        await create_account(
             db_session, test_superuser.id, account_data2
         )
 

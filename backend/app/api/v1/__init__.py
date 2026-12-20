@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     accounts,
+    aws_connection,
     admin,
     admin_pricing,
     auth,
@@ -24,6 +25,8 @@ api_router = APIRouter()
 
 # Include all v1 routers
 api_router.include_router(auth.router, prefix="/auth", tags=["authentication"])
+# Role connection first: its literal paths must win over /accounts/{account_id}.
+api_router.include_router(aws_connection.router, prefix="/accounts", tags=["cloud-accounts"])
 api_router.include_router(accounts.router, prefix="/accounts", tags=["cloud-accounts"])
 api_router.include_router(scans.router, prefix="/scans", tags=["scans"])
 api_router.include_router(resources.router, prefix="/resources", tags=["resources"])

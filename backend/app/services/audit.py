@@ -13,6 +13,8 @@ _FORBIDDEN_KEY_PARTS = ("secret", "password", "token", "credential", "private_ke
 ACCOUNT_CONNECTED = "cloud_account.connected"
 ACCOUNT_DELETED = "cloud_account.deleted"
 ACCOUNT_CONNECTION_REFUSED = "cloud_account.connection_refused"
+ACCOUNT_ROLE_ISSUED = "cloud_account.role_issued"  # ExternalId issued, role pending
+ACCOUNT_VERIFICATION_FAILED = "cloud_account.verification_failed"
 
 
 def _scrub(details: dict[str, Any] | None) -> dict[str, Any] | None:
