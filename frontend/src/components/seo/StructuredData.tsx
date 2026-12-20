@@ -10,7 +10,7 @@ interface StructuredDataProps {
 }
 
 export function StructuredData({ type = 'all' }: StructuredDataProps) {
-  const baseUrl = 'https://cloudwaste.com';
+  const baseUrl = 'https://cutcosts.tech';
 
   // Organization Schema
   const organizationSchema = {
@@ -23,15 +23,11 @@ export function StructuredData({ type = 'all' }: StructuredDataProps) {
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'Customer Support',
-      email: 'privacy@cloudwaste.com',
+      email: 'support@cutcosts.tech',
       availableLanguage: ['en'],
     },
-    sameAs: [
-      // Add social media links when available
-      // 'https://twitter.com/cloudwaste',
-      // 'https://linkedin.com/company/cloudwaste',
-      // 'https://github.com/cloudwaste',
-    ],
+    // sameAs: add official social profiles once they exist
+    sameAs: [],
   };
 
   // Website Schema

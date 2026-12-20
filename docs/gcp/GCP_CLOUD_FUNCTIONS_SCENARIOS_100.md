@@ -3084,8 +3084,8 @@ wait
 echo "✅ Fonctions test créées, attente 5 minutes pour métriques..."
 sleep 300
 
-# 8. Exécuter détection CloudWaste
-echo "8️⃣  Exécuter détection CloudWaste..."
+# 8. Exécuter détection CutCosts
+echo "8️⃣  Exécuter détection CutCosts..."
 python -m pytest tests/integration/test_gcp_functions_integration.py -v
 
 # 9. Cleanup
@@ -3407,6 +3407,6 @@ print(f"2nd Gen: ${cost_2nd:.2f}/mois")
 
 **Document Version:** 1.0
 **Date:** 2025-01-03
-**Auteur:** CloudWaste Team
+**Auteur:** CutCosts Team
 **Statut:** ✅ Complete
 

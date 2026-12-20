@@ -17,7 +17,9 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | AWS-20 sans détection | Contrôle déclaré, rien n'est émis : aucun code ne mesure la couverture Savings Plans / instances réservées. À écrire nativement (Cost Explorer, nouvelles permissions à publier) | V0-11 |
 | Détections AWS legacy hors AWS-14 à AWS-19 | ~50 types (gp2→gp3, NAT, RDS, S3, Lambda…) restent dans `orphan_resources` seulement. À rattacher contrôle par contrôle, avec un `ControlSpec` et un `fix_guidance` | V1-01 |
 | Interface sur `findings` | Les constats AWS FinOps sont écrits en double (`orphan_resources` + `findings`). Basculer les écrans puis arrêter l'écriture legacy | V0-12 |
-| Policy AWS trop large | `s3:Get*`, `lambda:GetFunction` dans l'aide de connexion | V0-04 |
+| Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
+| Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
+| Permission Lambda manquante | Le scanner appelle `list_provisioned_concurrency_configs` (`lambda:ListProvisionedConcurrencyConfigs`), absent de la policy : ce contrôle échoue sans bruit | V0-11 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
 
@@ -31,6 +33,12 @@ Internes, invisibles pour un client, risqués à renommer en production :
 - nom du paquet `cloudwaste-frontend`.
 
 Renommage possible plus tard, lors d'une migration de serveur, jamais à chaud.
+
+`backend/tests/test_brand_name.py` échoue si « cloudwaste » réapparaît sur une surface visible (interface, SEO, OpenAPI, e-mails, README, exemples de config) en dehors de cette liste. Ajouter un identifiant ici = ajouter son motif dans `ALLOWED` du test, et inversement.
+
+Le domaine `cloudwaste.com` n'appartient pas à CutCosts : aucune redirection possible, plus aucun lien ni adresse ne doit y pointer. Adresses existantes : `support@`, `contact@`, `privacy@`, `legal@`, `dpo@`, `noreply@cutcosts.tech`. Aucun compte social officiel pour l'instant.
+
+Reste hors du périmètre du test (dépôt public, mais pas lu par un client) : ~80 fichiers de `docs/` (spécifications de détection) et `deployment/` (commentaires et README des scripts serveur).
 
 ## Dette technique
 

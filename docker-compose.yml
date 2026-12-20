@@ -117,7 +117,7 @@ services:
       - /app/.next
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8000
-      - NEXT_PUBLIC_APP_NAME=CloudWaste
+      - NEXT_PUBLIC_APP_NAME=CutCosts
     depends_on:
       - backend
 

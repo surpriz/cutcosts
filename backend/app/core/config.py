@@ -215,13 +215,13 @@ class Settings(BaseSettings):
             if not parsed.scheme:
                 raise ValueError(
                     f"CORS origin '{origin}' must include scheme (http:// or https://). "
-                    f"Example: https://cloudwaste.com"
+                    f"Example: https://cutcosts.tech"
                 )
 
             if not parsed.netloc:
                 raise ValueError(
                     f"CORS origin '{origin}' must include hostname. "
-                    f"Example: https://cloudwaste.com"
+                    f"Example: https://cutcosts.tech"
                 )
 
             # Rule 4: Production must use HTTPS (except localhost)

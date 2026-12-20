@@ -1,4 +1,4 @@
-"""Pytest configuration and fixtures for CloudWaste tests."""
+"""Pytest configuration and fixtures for CutCosts tests."""
 
 import asyncio
 import os
@@ -290,9 +290,9 @@ def mock_azure_credentials() -> dict:
 def mock_gcp_credentials() -> dict:
     """Mock GCP credentials for testing."""
     return {
-        "project_id": "cloudwaste-test-project",
+        "project_id": "cutcosts-test-project",
         "private_key_id": "1234567890abcdef1234567890abcdef12345678",
         "private_key": "-----BEGIN PRIVATE KEY-----\nMOCK_PRIVATE_KEY\n-----END PRIVATE KEY-----\n",
-        "client_email": "test@cloudwaste-test-project.iam.gserviceaccount.com",
+        "client_email": "test@cutcosts-test-project.iam.gserviceaccount.com",
         "client_id": "123456789012345678901",
     }

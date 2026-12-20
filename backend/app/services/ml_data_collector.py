@@ -20,6 +20,7 @@ from app.models.orphan_resource import OrphanResource
 from app.models.resource_lifecycle_event import ResourceLifecycleEvent
 from app.models.scan import Scan
 from app.models.user import User
+from app.models.user_preferences import UserPreferences
 from app.services.ml_anonymization import (
     anonymize_account_id,
     anonymize_metrics,
@@ -28,6 +29,16 @@ from app.services.ml_anonymization import (
     anonymize_resource_id,
     calculate_resource_age_days,
 )
+
+
+async def has_ml_consent(db: AsyncSession, user_id: UUID) -> bool:
+    """True only if the user explicitly opted in to ML data collection."""
+    consent = await db.scalar(
+        select(UserPreferences.ml_data_collection_consent).where(
+            UserPreferences.user_id == user_id
+        )
+    )
+    return bool(consent)
 
 
 async def collect_ml_training_data(
@@ -48,8 +59,9 @@ async def collect_ml_training_data(
     Returns:
         Number of ML training records created
     """
-    # Data collection is automatic (mentioned in CGV/Terms of Service)
-    # No frontend opt-in required - user agreed via CGV
+    if not await has_ml_consent(db, user.id):
+        return 0
+
     records_created = 0
 
     for resource in orphan_resources:
@@ -259,6 +271,9 @@ async def aggregate_monthly_cost_trends(
         orphan_resources: List of orphan resources found in scan
         db: Database session
     """
+    if not await has_ml_consent(db, cloud_account.user_id):
+        return
+
     try:
         # Calculate waste by resource type
         waste_by_type: Dict[str, float] = {}

@@ -35,5 +35,67 @@
       "securityNote": "Your credentials are encrypted before they are stored.",
       "moreProvidersSoon": "Azure and Google Cloud are coming back with a connection that stores no secret."
     }
+  },
+  "security": {
+    "meta": {
+      "title": "Security and data",
+      "description": "What CutCosts reads in your AWS account, what it stores, where, and for how long."
+    },
+    "title": "Security and data",
+    "intro": "What CutCosts reads in your AWS account, what it stores, where it is hosted and how long it keeps it. If something here is wrong, tell us and we fix it.",
+    "access": {
+      "title": "How you connect today",
+      "keys": "You create an IAM user with the read-only policy below and give CutCosts its access keys. We store those keys encrypted (Fernet: AES-128 with an HMAC signature) in our database in France.",
+      "role": "We are replacing this with role-based access (an IAM role and an external ID), which stores no keys at all.",
+      "revoke": "To cut access, remove the cloud account in CutCosts, which deletes the keys, or delete the IAM user or its keys in AWS."
+    },
+    "permissions": {
+      "title": "Exact permissions we ask for",
+      "intro": "This is the full list of IAM actions in our policy. It is the same list we show when you connect an account.",
+      "noWrite": "No action creates, modifies or deletes anything in your account.",
+      "noContent": "No action returns the content of your data: no S3 object reads, no database rows, no Lambda code.",
+      "s3": "S3: we read bucket configuration (location, tags, versioning, lifecycle, replication, transfer acceleration) and list object names and sizes. We never read the objects themselves.",
+      "lambda": "Lambda: listing functions returns their configuration, which includes environment variables. CutCosts does not store them."
+    },
+    "reads": {
+      "title": "What we read",
+      "item1": "Resource metadata and configuration (type, region, size, state, tags, creation date)",
+      "item2": "Usage metrics from CloudWatch (CPU, network, invocations…)",
+      "item3": "Your costs from AWS Cost Explorer"
+    },
+    "stored": {
+      "title": "What we store",
+      "item1": "Your account: email, name, password hashed with bcrypt",
+      "item2": "Your AWS access keys, encrypted",
+      "item3": "Scan results: resource identifiers, types, regions, estimated costs and the metrics behind each detection",
+      "item4": "Your conversations with the in-app assistant, if you use it",
+      "item5": "Anonymized ML data, only if you opted in"
+    },
+    "notStored": {
+      "title": "What we never store",
+      "item1": "The content of your files, databases or functions",
+      "item2": "Lambda environment variables",
+      "item3": "Card numbers: payments go straight to Stripe"
+    },
+    "where": {
+      "title": "Where it runs",
+      "hosting": "Application and database: Amazon Web Services, Europe (Paris) region, France.",
+      "email": "Transactional emails: Amazon SES, Europe (Stockholm) region, Sweden.",
+      "processors": "The other providers we use (Stripe, Google sign-in, Sentry, Anthropic for the assistant) are listed in our privacy policy."
+    },
+    "retention": {
+      "title": "How long we keep it",
+      "keys": "AWS access keys: until you remove the cloud account.",
+      "scans": "Scans and detected resources: until you remove the cloud account, or your account is deleted.",
+      "chat": "Assistant conversations: until you delete them, or your account is deleted.",
+      "ml": "ML data: only with your consent, deleted automatically after 3 years.",
+      "unverified": "Sign-ups never verified by email: deleted after 14 days.",
+      "account": "Your account: until it is deleted. Email privacy@cutcosts.tech to delete it."
+    },
+    "contact": {
+      "title": "Questions or a security issue",
+      "text": "Write to privacy@cutcosts.tech."
+    },
+    "privacyLink": "Privacy policy"
   }
 }

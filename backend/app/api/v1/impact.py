@@ -5,9 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, get_db
+from app.api.deps import get_current_org, get_db
 from app.core.subscription_dependencies import require_impact_tracking_access
 from app.crud import impact as impact_crud
+from app.models.organization import Organization
 from app.models.user import User
 from app.schemas.impact import (
     ImpactSummary,
@@ -23,6 +24,7 @@ router = APIRouter()
 async def get_impact_summary(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_impact_tracking_access)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> ImpactSummary:
     """
     Get comprehensive impact summary for user.
@@ -47,13 +49,14 @@ async def get_impact_summary(
     - Last cleanup date
     - Current cleanup streak
     """
-    return await impact_crud.get_impact_summary(db, current_user.id)
+    return await impact_crud.get_impact_summary(db, organization.id)
 
 
 @router.get("/timeline", response_model=ImpactTimeline)
 async def get_impact_timeline(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_impact_tracking_access)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     period: str = Query(
         "month",
         description="Period grouping: 'day', 'week', 'month', 'year', 'all'",
@@ -83,13 +86,14 @@ async def get_impact_timeline(
       - `year`: Yearly data points (all years)
       - `all`: All-time data grouped by month
     """
-    return await impact_crud.get_impact_timeline(db, current_user.id, period)
+    return await impact_crud.get_impact_timeline(db, organization.id, period)
 
 
 @router.get("/achievements", response_model=UserAchievements)
 async def get_user_achievements(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_impact_tracking_access)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> UserAchievements:
     """
     Get user achievements and badges (gamification).
@@ -120,13 +124,14 @@ async def get_user_achievements(
     - Unlock dates for completed achievements
     - Overall completion rate
     """
-    return await impact_crud.get_user_achievements(db, current_user.id)
+    return await impact_crud.get_user_achievements(db, organization.id)
 
 
 @router.get("/quick-stats", response_model=QuickStats)
 async def get_quick_stats(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_impact_tracking_access)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> QuickStats:
     """
     Get quick interesting statistics for user.
@@ -143,4 +148,4 @@ async def get_quick_stats(
     - Highlight user's biggest wins
     - Show patterns in user's cloud waste
     """
-    return await impact_crud.get_quick_stats(db, current_user.id)
+    return await impact_crud.get_quick_stats(db, organization.id)

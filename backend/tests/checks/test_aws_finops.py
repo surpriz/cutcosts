@@ -363,14 +363,6 @@ class TestSync:
         [finding] = await _findings(db_session)
         assert finding.status == FindingStatus.OPEN.value
 
-    async def test_account_without_organization_is_skipped(self, db_session: AsyncSession) -> None:
-        tenant = await make_tenant(db_session, "a@example.com")
-        tenant.account.organization_id = None
-        result = await _sync(db_session, tenant, [unattached_volume()])
-
-        assert result.skipped_reason == "no_organization"
-        assert await _findings(db_session) == []
-
     async def test_other_tenant_findings_are_never_resolved(self, db_session: AsyncSession) -> None:
         a = await make_tenant(db_session, "a@example.com")
         b = await make_tenant(db_session, "b@example.com")

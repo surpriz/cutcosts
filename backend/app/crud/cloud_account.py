@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import credential_encryption
 from app.domain.enums import ConnectionMethod
+from app.core.tenancy import get_owned, scoped
 from app.models.cloud_account import CloudAccount
-from app.models.user import User
-from app.services.organizations import ensure_personal_organization, get_default_client
+from app.services.organizations import get_default_client
 from app.schemas.cloud_account import (
     AWSCredentials,
     AzureCredentials,
@@ -25,49 +25,21 @@ from app.schemas.cloud_account import (
 async def get_cloud_account_by_id(
     db: AsyncSession,
     account_id: uuid.UUID,
-    user_id: uuid.UUID,
+    organization_id: uuid.UUID,
 ) -> CloudAccount | None:
-    """
-    Get cloud account by ID for a specific user.
-
-    Args:
-        db: Database session
-        account_id: Cloud account UUID
-        user_id: User UUID (for security check)
-
-    Returns:
-        CloudAccount object or None if not found
-    """
-    result = await db.execute(
-        select(CloudAccount).where(
-            CloudAccount.id == account_id,
-            CloudAccount.user_id == user_id,
-        )
-    )
-    return result.scalar_one_or_none()
+    """The organization's cloud account with this id, or None if missing or foreign."""
+    return await get_owned(db, CloudAccount, account_id, organization_id)
 
 
-async def get_cloud_accounts_by_user(
+async def get_cloud_accounts_by_organization(
     db: AsyncSession,
-    user_id: uuid.UUID,
+    organization_id: uuid.UUID,
     skip: int = 0,
     limit: int = 100,
 ) -> list[CloudAccount]:
-    """
-    Get all cloud accounts for a user.
-
-    Args:
-        db: Database session
-        user_id: User UUID
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of CloudAccount objects
-    """
+    """The organization's cloud accounts, newest first."""
     result = await db.execute(
-        select(CloudAccount)
-        .where(CloudAccount.user_id == user_id)
+        scoped(select(CloudAccount), CloudAccount, organization_id)
         .offset(skip)
         .limit(limit)
         .order_by(CloudAccount.created_at.desc())
@@ -77,6 +49,7 @@ async def get_cloud_accounts_by_user(
 
 async def create_cloud_account(
     db: AsyncSession,
+    organization_id: uuid.UUID,
     user_id: uuid.UUID,
     account_in: CloudAccountCreate,
 ) -> CloudAccount:
@@ -85,7 +58,8 @@ async def create_cloud_account(
 
     Args:
         db: Database session
-        user_id: User UUID
+        organization_id: Organization that owns the account
+        user_id: User who connects it
         account_in: Cloud account creation schema
 
     Returns:
@@ -150,15 +124,9 @@ async def create_cloud_account(
     credentials_json = json.dumps(credentials_dict)
     encrypted_credentials = credential_encryption.encrypt(credentials_json)
 
-    # Attach the account to the user's organization and its default client
-    user = await db.get(User, user_id)
-    organization_id = None
-    client_id = None
-    if user is not None:
-        organization = await ensure_personal_organization(db, user)
-        organization_id = organization.id
-        default_client = await get_default_client(db, organization.id)
-        client_id = default_client.id if default_client else None
+    # Attach the account to the organization's default client
+    default_client = await get_default_client(db, organization_id)
+    client_id = default_client.id if default_client else None
 
     # Create cloud account
     db_account = CloudAccount(

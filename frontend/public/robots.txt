@@ -1,4 +1,4 @@
-# robots.txt for CloudWaste
+# robots.txt for CutCosts
 # Allow all crawlers to index public pages
 
 User-agent: *
@@ -18,4 +18,4 @@ Allow: /auth/register
 Allow: /legal/
 
 # Sitemap location
-Sitemap: https://cloudwaste.com/sitemap.xml
+Sitemap: https://cutcosts.tech/sitemap.xml

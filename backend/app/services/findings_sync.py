@@ -32,7 +32,6 @@ def configured_fx_rates() -> FxRates:
 
 @dataclass
 class FindingsSyncResult:
-    skipped_reason: str | None = None
     stored: dict[str, int] = field(default_factory=dict)
     resolved: dict[str, int] = field(default_factory=dict)
 
@@ -67,11 +66,6 @@ async def sync_aws_legacy_findings(
     Flushes but does not commit. A finding is resolved only in a region where
     every legacy scan feeding its control ran to the end.
     """
-    if account.organization_id is None:
-        # Invisible to org-scoped queries anyway; V0-06 backfills these.
-        logger.warning("findings_sync.skipped_no_organization", cloud_account_id=str(account.id))
-        return FindingsSyncResult(skipped_reason="no_organization")
-
     context = CheckContext(
         organization_id=account.organization_id,
         cloud_account_id=account.id,
@@ -141,6 +135,5 @@ async def sync_aws_legacy_findings_safely(
         "findings_sync.done",
         stored=result.stored,
         resolved=result.resolved,
-        skipped=result.skipped_reason,
     )
     return result

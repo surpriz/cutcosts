@@ -1,6 +1,6 @@
-# CloudWaste - Cloud Resource Waste Detection Platform
+# CutCosts - Cloud Resource Waste Detection Platform
 
-**CloudWaste** is a SaaS platform that detects and identifies orphaned or unused cloud resources (zombies) to help businesses reduce unnecessary costs. Studies show that 30-35% of cloud spending is wasted.
+**CutCosts** is a SaaS platform that detects and identifies orphaned or unused cloud resources (zombies) to help businesses reduce unnecessary costs. Studies show that 30-35% of cloud spending is wasted.
 
 ## 🌐 Production Site
 
@@ -71,14 +71,14 @@
 
 ### ⚠️ CRITICAL - READ BEFORE FIRST STARTUP
 
-**CloudWaste uses `ENCRYPTION_KEY` to encrypt ALL cloud account credentials** (AWS access keys, Azure client secrets, etc.).
+**CutCosts uses `ENCRYPTION_KEY` to encrypt ALL cloud account credentials** (AWS access keys, Azure client secrets, etc.).
 
 **IF THIS KEY IS LOST OR CHANGED:**
 - ❌ **ALL cloud accounts become permanently UNRECOVERABLE**
 - ❌ **ALL users must re-enter their credentials**
 - ❌ **Complete data loss** for encrypted cloud credentials
 
-**CloudWaste now auto-protects against key loss:**
+**CutCosts now auto-protects against key loss:**
 - ✅ Key generated ONCE on first startup (`init_encryption.sh`)
 - ✅ Stored in persistent Docker volume (`encryption_key`)
 - ✅ Validated on every startup (blocks if key changed)
@@ -98,7 +98,7 @@
 
 ```bash
 git clone <repository-url>
-cd CloudWaste
+cd cutcosts
 ```
 
 ### 2. Start the Application (First Time)
@@ -249,7 +249,7 @@ Now hooks will run automatically on every commit.
 
 ## 📋 Resource Detection - AWS & Azure
 
-CloudWaste detects **25 types of orphaned AWS resources** + **Azure managed disks** with intelligent CloudWatch-based detection:
+CutCosts detects **25 types of orphaned AWS resources** + **Azure managed disks** with intelligent CloudWatch-based detection:
 
 ### Core AWS Resources (7 types)
 1. **EBS Volumes** - Unattached + idle volumes with I/O analysis (~$0.08-0.10/GB/month)
@@ -304,58 +304,17 @@ CloudWaste detects **25 types of orphaned AWS resources** + **Azure managed disk
 
 ### Required AWS IAM Permissions (Read-Only)
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": [
-      "ec2:Describe*",
-      "rds:Describe*",
-      "s3:List*",
-      "s3:Get*",
-      "elasticloadbalancing:Describe*",
-      "fsx:Describe*",
-      "neptune:Describe*",
-      "kafka:Describe*",
-      "kafka:List*",
-      "eks:Describe*",
-      "eks:List*",
-      "sagemaker:Describe*",
-      "redshift:Describe*",
-      "elasticache:Describe*",
-      "ec2:DescribeVpnConnections",
-      "ec2:DescribeTransitGatewayAttachments",
-      "es:Describe*",
-      "globalaccelerator:Describe*",
-      "kinesis:Describe*",
-      "kinesis:List*",
-      "ec2:DescribeVpcEndpoints",
-      "docdb:Describe*",
-      "lambda:List*",
-      "lambda:Get*",
-      "dynamodb:Describe*",
-      "dynamodb:List*",
-      "ce:GetCostAndUsage",
-      "ce:GetCostForecast",
-      "cloudwatch:GetMetricStatistics",
-      "cloudwatch:ListMetrics",
-      "sts:GetCallerIdentity"
-    ],
-    "Resource": "*"
-  }]
-}
-```
+The policy lives in `frontend/src/lib/awsPolicy.ts`. The connection screen, the in-app docs and the public `/security` page all read it from there, so edit it in that file only. Metadata only: no `s3:GetObject`, no `lambda:GetFunction`.
 
 ### Required Azure Permissions (Read-Only)
 
-CloudWaste requires a **Service Principal** with the following permissions:
+CutCosts requires a **Service Principal** with the following permissions:
 - **Reader** role on subscription (for listing resources)
 - **Monitoring Reader** role (for Azure Monitor metrics)
 
 ```bash
 # Create Service Principal with Reader role
-az ad sp create-for-rbac --name "CloudWaste-Scanner" \
+az ad sp create-for-rbac --name "CutCosts-Scanner" \
   --role "Reader" \
   --scopes "/subscriptions/{subscription-id}"
 ```
@@ -407,7 +366,7 @@ npm run test:coverage                      # With coverage
 ## 📚 Project Structure
 
 ```
-cloudwaste/
+cutcosts/
 ├── backend/                     # FastAPI application
 │   ├── app/
 │   │   ├── main.py             # FastAPI entry point
@@ -661,7 +620,7 @@ aws sts get-caller-identity \
 
 # Check IAM permissions
 aws iam simulate-principal-policy \
-  --policy-source-arn arn:aws:iam::123456789012:user/cloudwaste-scanner \
+  --policy-source-arn arn:aws:iam::123456789012:user/cutcosts-scanner \
   --action-names ec2:DescribeVolumes rds:DescribeDBInstances
 
 # Common errors:
@@ -734,11 +693,11 @@ docs(readme): update setup instructions
 
 ## 🚀 Production Deployment
 
-CloudWaste is production-ready with full VPS deployment automation.
+CutCosts is production-ready with full VPS deployment automation.
 
 ### Quick Production Setup (30 minutes)
 
-Deploy CloudWaste on your Ubuntu VPS with automated scripts:
+Deploy CutCosts on your Ubuntu VPS with automated scripts:
 
 ```bash
 # 1. Copy setup script to VPS
@@ -750,9 +709,9 @@ ssh administrator@155.117.43.17
 sudo bash ~/setup-vps.sh
 
 # 3. Clone and deploy
-ssh cloudwaste@YOUR_VPS_IP
+ssh root@YOUR_VPS_IP
 cd /opt/cloudwaste
-git clone https://github.com/YOUR_USERNAME/CloudWaste.git .
+git clone https://github.com/surpriz/cutcosts.git .
 bash deployment/deploy.sh
 ```
 

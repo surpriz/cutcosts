@@ -23,7 +23,7 @@ from app.ml.data_pipeline import export_all_ml_datasets
 async def main():
     """Export all ML data for training."""
 
-    print("🚀 CloudWaste ML Data Export")
+    print("🚀 CutCosts ML Data Export")
     print("=" * 50)
 
     # Export datasets (last 90 days)

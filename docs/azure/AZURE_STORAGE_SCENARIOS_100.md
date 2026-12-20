@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Storage Accounts
+# 📊 CutCosts - Couverture 100% Azure Storage Accounts
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Storage Accounts (Blob Storage) !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Storage Accounts (Blob Storage) !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -537,7 +537,7 @@ az storage account show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "storage_account_never_used",
@@ -617,7 +617,7 @@ done
 # 6. Attendre 30+ jours pour test
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "storage_account_empty",
@@ -694,7 +694,7 @@ for CONTAINER in active-data empty-archive empty-temp; do
 done
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "blob_container_empty",
@@ -778,7 +778,7 @@ az storage account show \
   --output json
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "storage_no_lifecycle_policy",
@@ -910,7 +910,7 @@ SAVINGS=$(echo "$GRS_COST - $LRS_COST" | bc -l)
 echo "Potential savings: \$$SAVINGS/month (50%)"
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "storage_unnecessary_grs",
@@ -1016,7 +1016,7 @@ az storage blob list \
   --output table
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "blob_snapshots_orphaned",
@@ -1110,7 +1110,7 @@ az storage blob list \
 # (En production, utiliser Azure Storage Explorer ou SDK Python pour stats précises)
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "soft_deleted_blobs_accumulated",
@@ -1223,7 +1223,7 @@ az monitor metrics list \
   --output table
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "blobs_hot_tier_unused",
@@ -1345,7 +1345,7 @@ az monitor metrics list \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "storage_account_no_transactions",
@@ -1448,7 +1448,7 @@ echo "Total versions for important-doc.txt: $VERSION_COUNT"
 # Hot tier: 5 GB × $0.018 = $0.09/mois pour UN seul fichier!
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "blob_old_versions_accumulated",
@@ -1834,7 +1834,7 @@ echo "📊 Summary:"
 az storage account list -g $RG --query "[].{Name:name, SKU:sku.name, Tier:accessTier, Tags:tags}" --output table
 
 echo ""
-echo "⏳ Now run CloudWaste scan to detect these scenarios!"
+echo "⏳ Now run CutCosts scan to detect these scenarios!"
 echo ""
 echo "🧹 Cleanup command:"
 echo "az group delete --name $RG --yes --no-wait"
@@ -1900,7 +1900,7 @@ chmod +x test-all-storage-scenarios.sh
 
 #### **6. Détection Automatisée = Gouvernance Cloud**
 
-> "CloudWaste identifie automatiquement tous ces scénarios via Azure Monitor et SDK, vous permettant de récupérer **$73,000+/an** sans effort manuel. ROI dès le premier mois."
+> "CutCosts identifie automatiquement tous ces scénarios via Azure Monitor et SDK, vous permettant de récupérer **$73,000+/an** sans effort manuel. ROI dès le premier mois."
 
 ---
 

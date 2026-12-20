@@ -1,4 +1,4 @@
-# CloudWaste - Couverture 100% GCP Compute Engine Instances
+# CutCosts - Couverture 100% GCP Compute Engine Instances
 
 **Resource Type:** `Compute : Compute Engine Instances`
 **Provider:** Google Cloud Platform (GCP)
@@ -1446,7 +1446,7 @@ already_wasted = $3.23 * (120/30) = $12.92
 ```bash
 # Créer projet GCP dédié testing
 gcloud projects create cloudwaste-test-$(date +%s) \
-  --name="CloudWaste Testing" \
+  --name="CutCosts Testing" \
   --labels=environment=test
 
 # Définir projet actif
@@ -1462,22 +1462,22 @@ gcloud services enable monitoring.googleapis.com
 
 ```bash
 # Créer Service Account
-gcloud iam service-accounts create cloudwaste-scanner \
-  --display-name="CloudWaste Scanner" \
+gcloud iam service-accounts create cutcosts-scanner \
+  --display-name="CutCosts Scanner" \
   --description="Read-only scanner for waste detection"
 
 # Attacher rôles read-only
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/compute.viewer"
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/monitoring.viewer"
 
 # Générer clé JSON
 gcloud iam service-accounts keys create cloudwaste-key.json \
-  --iam-account=cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com
+  --iam-account=cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com
 
 # Définir credentials
 export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/cloudwaste-key.json"
@@ -1924,7 +1924,7 @@ gcloud compute instances delete test-rightsizing --zone=us-east1-b --quiet
 gcloud compute instances delete test-burstable-waste --zone=us-west1-a --quiet
 
 # Supprimer Service Account
-gcloud iam service-accounts delete cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com --quiet
+gcloud iam service-accounts delete cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com --quiet
 
 # Supprimer projet test (optionnel)
 gcloud projects delete $PROJECT_ID --quiet
@@ -1943,7 +1943,7 @@ gcloud projects delete $PROJECT_ID --quiet
 - [Sustained Use Discounts](https://cloud.google.com/compute/docs/sustained-use-discounts)
 - [Committed Use Discounts](https://cloud.google.com/compute/docs/instances/signing-up-committed-use-discounts)
 
-### CloudWaste Documentation
+### CutCosts Documentation
 
 - [GCP.md](./GCP.md) - Listing complet 27 ressources GCP
 - [GCP.csv](./GCP.csv) - Tableau Excel ressources GCP
@@ -1963,4 +1963,4 @@ gcloud projects delete $PROJECT_ID --quiet
 **Dernière mise à jour :** 2 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

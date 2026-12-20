@@ -7,6 +7,7 @@ from typing import Literal
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.tenancy import scoped
 from app.models.cloud_account import CloudAccount
 from app.models.orphan_resource import OrphanResource, ResourceStatus
 from app.models.scan import Scan
@@ -18,7 +19,6 @@ from app.schemas.impact import (
     TimelineDataPoint,
     UserAchievements,
 )
-
 
 # Carbon intensity data (kg CO2 per kWh) by region
 AWS_CARBON_INTENSITY = {
@@ -238,7 +238,7 @@ def _calculate_home_days_equivalent(co2_kg: float) -> float:
 
 async def get_impact_summary(
     db: AsyncSession,
-    user_id: uuid.UUID,
+    organization_id: uuid.UUID,
 ) -> ImpactSummary:
     """
     Get comprehensive impact summary for a user.
@@ -248,14 +248,14 @@ async def get_impact_summary(
 
     Args:
         db: Database session
-        user_id: User UUID
+        organization_id: Organization whose accounts are counted
 
     Returns:
         ImpactSummary object with all metrics
     """
     # Get all cloud accounts for this user
     accounts_result = await db.execute(
-        select(CloudAccount).where(CloudAccount.user_id == user_id)
+        scoped(select(CloudAccount), CloudAccount, organization_id)
     )
     accounts = list(accounts_result.scalars().all())
     account_ids = [account.id for account in accounts]
@@ -475,7 +475,7 @@ def _create_empty_impact_summary() -> ImpactSummary:
 
 async def get_impact_timeline(
     db: AsyncSession,
-    user_id: uuid.UUID,
+    organization_id: uuid.UUID,
     period: Literal["day", "week", "month", "year", "all"] = "month",
 ) -> ImpactTimeline:
     """
@@ -485,7 +485,7 @@ async def get_impact_timeline(
 
     Args:
         db: Database session
-        user_id: User UUID
+        organization_id: Organization whose accounts are counted
         period: Time period granularity
 
     Returns:
@@ -493,7 +493,7 @@ async def get_impact_timeline(
     """
     # Get all cloud accounts
     accounts_result = await db.execute(
-        select(CloudAccount).where(CloudAccount.user_id == user_id)
+        scoped(select(CloudAccount), CloudAccount, organization_id)
     )
     accounts = list(accounts_result.scalars().all())
     account_ids = [account.id for account in accounts]
@@ -627,24 +627,24 @@ def _truncate_to_period(
 
 async def get_user_achievements(
     db: AsyncSession,
-    user_id: uuid.UUID,
+    organization_id: uuid.UUID,
 ) -> UserAchievements:
     """
     Calculate user achievement progress.
 
     Args:
         db: Database session
-        user_id: User UUID
+        organization_id: Organization whose accounts are counted
 
     Returns:
         UserAchievements with all achievement statuses
     """
     # Get impact summary for calculations
-    summary = await get_impact_summary(db, user_id)
+    summary = await get_impact_summary(db, organization_id)
 
     # Get all cloud accounts
     accounts_result = await db.execute(
-        select(CloudAccount).where(CloudAccount.user_id == user_id)
+        scoped(select(CloudAccount), CloudAccount, organization_id)
     )
     account_ids = [account.id for account in accounts_result.scalars().all()]
 
@@ -810,21 +810,21 @@ async def get_user_achievements(
 
 async def get_quick_stats(
     db: AsyncSession,
-    user_id: uuid.UUID,
+    organization_id: uuid.UUID,
 ) -> QuickStats:
     """
     Get quick interesting statistics for user.
 
     Args:
         db: Database session
-        user_id: User UUID
+        organization_id: Organization whose accounts are counted
 
     Returns:
         QuickStats with interesting metrics
     """
     # Get all cloud accounts
     accounts_result = await db.execute(
-        select(CloudAccount).where(CloudAccount.user_id == user_id)
+        scoped(select(CloudAccount), CloudAccount, organization_id)
     )
     account_ids = [account.id for account in accounts_result.scalars().all()]
 

@@ -7,6 +7,7 @@ import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { UpgradeDialog } from "@/components/subscription";
 import { accountsAPI } from "@/lib/api";
 import { Plus, Trash2, RefreshCw, CheckCircle, XCircle, HelpCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Edit, Info, AlertCircle } from "lucide-react";
+import { AWS_IAM_POLICY_JSON } from "@/lib/awsPolicy";
 
 export default function AccountsPage() {
   const { accounts, fetchAccounts, deleteAccount, isLoading } = useAccountStore();
@@ -192,63 +193,7 @@ function AccountCard({ account, onEdit, onDelete }: any) {
 function AWSCredentialsHelp() {
   const [copiedPolicy, setCopiedPolicy] = useState(false);
 
-  const iamPolicy = `{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": [
-      "ec2:Describe*",
-      "rds:Describe*",
-      "s3:List*",
-      "s3:Get*",
-      "s3:GetBucketLocation",
-      "s3:ListBucket",
-      "s3:ListBucketMultipartUploads",
-      "s3:ListAllMyBuckets",
-      "elasticloadbalancing:Describe*",
-      "fsx:Describe*",
-      "neptune:Describe*",
-      "neptune:List*",
-      "kafka:ListClusters",
-      "kafka:ListClustersV2",
-      "kafka:DescribeCluster",
-      "kafka:DescribeClusterV2",
-      "eks:ListClusters",
-      "eks:DescribeCluster",
-      "eks:ListNodegroups",
-      "eks:DescribeNodegroup",
-      "sagemaker:ListEndpoints",
-      "sagemaker:DescribeEndpoint",
-      "sagemaker:DescribeEndpointConfig",
-      "redshift:DescribeClusters",
-      "elasticache:DescribeCacheClusters",
-      "elasticache:DescribeReplicationGroups",
-      "globalaccelerator:ListAccelerators",
-      "globalaccelerator:ListListeners",
-      "globalaccelerator:ListEndpointGroups",
-      "kinesis:ListStreams",
-      "kinesis:DescribeStream",
-      "kinesis:DescribeStreamSummary",
-      "es:DescribeDomains",
-      "es:ListDomainNames",
-      "docdb:DescribeDBClusters",
-      "docdb:DescribeDBInstances",
-      "lambda:ListFunctions",
-      "lambda:GetFunction",
-      "lambda:GetFunctionConfiguration",
-      "lambda:GetProvisionedConcurrencyConfig",
-      "dynamodb:ListTables",
-      "dynamodb:DescribeTable",
-      "dynamodb:DescribeTimeToLive",
-      "ce:GetCostAndUsage",
-      "ce:GetCostForecast",
-      "cloudwatch:GetMetricStatistics",
-      "cloudwatch:ListMetrics",
-      "sts:GetCallerIdentity"
-    ],
-    "Resource": "*"
-  }]
-}`;
+  const iamPolicy = AWS_IAM_POLICY_JSON;
 
   const copyPolicy = () => {
     navigator.clipboard.writeText(iamPolicy);
@@ -299,7 +244,7 @@ function AWSCredentialsHelp() {
           <div className="flex-1">
             <h4 className="font-semibold text-gray-900">Create IAM User</h4>
             <p className="text-sm text-gray-600 mt-1">
-              User name: <code className="bg-gray-200 px-2 py-0.5 rounded">cloudwaste-scanner</code>
+              User name: <code className="bg-gray-200 px-2 py-0.5 rounded">cutcosts-scanner</code>
               <br />
               Access type: ✓ Programmatic access (NOT Console access)
             </p>
@@ -1181,7 +1126,7 @@ function AzureCredentialsHelp() {
           <div className="flex-1">
             <h4 className="font-semibold text-gray-900">Create Service Principal</h4>
             <p className="text-sm text-gray-600 mt-1">
-              Name: <code className="bg-gray-200 px-2 py-0.5 rounded">cloudwaste-scanner</code>
+              Name: <code className="bg-gray-200 px-2 py-0.5 rounded">cutcosts-scanner</code>
               <br />
               Supported account types: Single tenant
               <br />
@@ -1225,7 +1170,7 @@ function AzureCredentialsHelp() {
             <ul className="text-sm text-gray-600 mt-2 space-y-1 list-disc list-inside">
               <li><strong>Role</strong>: Reader (read-only access)</li>
               <li><strong>Assign access to</strong>: User, group, or service principal</li>
-              <li><strong>Select</strong>: cloudwaste-scanner</li>
+              <li><strong>Select</strong>: cutcosts-scanner</li>
             </ul>
           </div>
         </div>
@@ -1755,7 +1700,7 @@ function AddGCPAccountForm({ onClose }: { onClose: () => void }) {
                 : "border-gray-300 focus:border-red-500 focus:ring-red-500/20"
             }`}
             rows={8}
-            placeholder='{\n  "type": "service_account",\n  "project_id": "my-project-123456",\n  "private_key_id": "...",\n  "private_key": "-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n",\n  "client_email": "cloudwaste@my-project.iam.gserviceaccount.com",\n  ...\n}'
+            placeholder='{\n  "type": "service_account",\n  "project_id": "my-project-123456",\n  "private_key_id": "...",\n  "private_key": "-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n",\n  "client_email": "cutcosts-scanner@my-project.iam.gserviceaccount.com",\n  ...\n}'
           />
           {jsonError && (
             <p className="mt-2 text-sm text-red-600">{jsonError}</p>

@@ -1,4 +1,4 @@
-# CloudWaste - Couverture 100% GCP Cloud Spanner
+# CutCosts - Couverture 100% GCP Cloud Spanner
 
 **Resource Type:** `Database : Cloud Spanner`
 **Provider:** Google Cloud Platform (GCP)
@@ -1702,7 +1702,7 @@ gcloud services enable monitoring.googleapis.com
 ```bash
 # Ajouter permissions Cloud Spanner
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/spanner.viewer"
 
 export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/cloudwaste-key.json"
@@ -2087,7 +2087,7 @@ gcloud spanner instances delete test-excessive-backups --quiet
 - [Instance Configurations](https://cloud.google.com/spanner/docs/instance-configurations)
 - [Monitoring Metrics](https://cloud.google.com/monitoring/api/metrics_gcp#gcp-spanner)
 
-### CloudWaste Documentation
+### CutCosts Documentation
 
 - [GCP.md](./GCP.md) - Listing 27 ressources GCP
 - [GCP_COMPUTE_ENGINE_SCENARIOS_100.md](./GCP_COMPUTE_ENGINE_SCENARIOS_100.md)
@@ -2106,4 +2106,4 @@ gcloud spanner instances delete test-excessive-backups --quiet
 **Dernière mise à jour :** 2 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

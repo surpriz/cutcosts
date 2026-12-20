@@ -35,5 +35,67 @@
       "securityNote": "Vos identifiants sont chiffrés avant d'être enregistrés.",
       "moreProvidersSoon": "Azure et Google Cloud reviennent avec une connexion qui ne stocke aucun secret."
     }
+  },
+  "security": {
+    "meta": {
+      "title": "Sécurité et données",
+      "description": "Ce que CutCosts lit dans votre compte AWS, ce qu'il stocke, où, et combien de temps."
+    },
+    "title": "Sécurité et données",
+    "intro": "Ce que CutCosts lit dans votre compte AWS, ce qu'il stocke, où il est hébergé et combien de temps il le garde. Si quelque chose ici est faux, dites-le-nous et on corrige.",
+    "access": {
+      "title": "Comment vous vous connectez aujourd'hui",
+      "keys": "Vous créez un utilisateur IAM avec la policy en lecture seule ci-dessous et vous donnez ses clés d'accès à CutCosts. Nous stockons ces clés chiffrées (Fernet : AES-128 avec signature HMAC) dans notre base de données, en France.",
+      "role": "Nous remplaçons ce mode par un accès par rôle (un rôle IAM et un identifiant externe), qui ne stocke aucune clé.",
+      "revoke": "Pour couper l'accès, supprimez le compte cloud dans CutCosts, ce qui efface les clés, ou supprimez l'utilisateur IAM ou ses clés dans AWS."
+    },
+    "permissions": {
+      "title": "Les permissions exactes que nous demandons",
+      "intro": "Voici la liste complète des actions IAM de notre policy. C'est la même liste que celle affichée quand vous connectez un compte.",
+      "noWrite": "Aucune action ne crée, ne modifie ni ne supprime quoi que ce soit dans votre compte.",
+      "noContent": "Aucune action ne renvoie le contenu de vos données : pas de lecture d'objets S3, pas de lignes de base de données, pas de code Lambda.",
+      "s3": "S3 : nous lisons la configuration des buckets (région, tags, versioning, cycle de vie, réplication, accélération de transfert) et la liste des noms et tailles d'objets. Jamais les objets eux-mêmes.",
+      "lambda": "Lambda : la liste des fonctions renvoie leur configuration, variables d'environnement comprises. CutCosts ne les stocke pas."
+    },
+    "reads": {
+      "title": "Ce que nous lisons",
+      "item1": "Les métadonnées et la configuration des ressources (type, région, taille, état, tags, date de création)",
+      "item2": "Les métriques d'usage de CloudWatch (CPU, réseau, invocations…)",
+      "item3": "Vos coûts, depuis AWS Cost Explorer"
+    },
+    "stored": {
+      "title": "Ce que nous stockons",
+      "item1": "Votre compte : e-mail, nom, mot de passe haché avec bcrypt",
+      "item2": "Vos clés d'accès AWS, chiffrées",
+      "item3": "Les résultats de scan : identifiants, types et régions des ressources, coûts estimés et métriques derrière chaque détection",
+      "item4": "Vos conversations avec l'assistant intégré, si vous l'utilisez",
+      "item5": "Des données ML anonymisées, seulement si vous l'avez accepté"
+    },
+    "notStored": {
+      "title": "Ce que nous ne stockons jamais",
+      "item1": "Le contenu de vos fichiers, bases de données ou fonctions",
+      "item2": "Les variables d'environnement Lambda",
+      "item3": "Les numéros de carte : les paiements vont directement chez Stripe"
+    },
+    "where": {
+      "title": "Où ça tourne",
+      "hosting": "Application et base de données : Amazon Web Services, région Europe (Paris), France.",
+      "email": "E-mails transactionnels : Amazon SES, région Europe (Stockholm), Suède.",
+      "processors": "Les autres prestataires (Stripe, connexion Google, Sentry, Anthropic pour l'assistant) sont listés dans notre politique de confidentialité."
+    },
+    "retention": {
+      "title": "Combien de temps nous gardons les données",
+      "keys": "Clés d'accès AWS : jusqu'à la suppression du compte cloud.",
+      "scans": "Scans et ressources détectées : jusqu'à la suppression du compte cloud, ou de votre compte.",
+      "chat": "Conversations avec l'assistant : jusqu'à ce que vous les supprimiez, ou à la suppression de votre compte.",
+      "ml": "Données ML : seulement avec votre accord, supprimées automatiquement au bout de 3 ans.",
+      "unverified": "Inscriptions jamais confirmées par e-mail : supprimées au bout de 14 jours.",
+      "account": "Votre compte : jusqu'à sa suppression. Écrivez à privacy@cutcosts.tech pour le supprimer."
+    },
+    "contact": {
+      "title": "Une question ou une faille de sécurité",
+      "text": "Écrivez à privacy@cutcosts.tech."
+    },
+    "privacyLink": "Politique de confidentialité"
   }
 }

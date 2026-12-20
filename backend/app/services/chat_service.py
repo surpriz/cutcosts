@@ -10,8 +10,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.tenancy import scoped
 from app.crud import chat as chat_crud
-from app.models.cloud_account import CloudAccount
 from app.models.orphan_resource import OrphanResource
 from app.models.scan import Scan
 from app.schemas.chat import ChatContextData
@@ -19,25 +19,23 @@ from app.schemas.chat import ChatContextData
 logger = structlog.get_logger()
 
 
-async def build_user_context(
+async def build_organization_context(
     db: AsyncSession,
-    user_id: uuid.UUID,
+    organization_id: uuid.UUID,
 ) -> ChatContextData:
     """
-    Build context data about user's cloud resources for the AI assistant.
+    Build context data about the organization's cloud resources for the AI assistant.
 
     Args:
         db: Database session
-        user_id: User ID
+        organization_id: Organization whose data the assistant may see
 
     Returns:
-        ChatContextData with user's resource summary
+        ChatContextData with the organization's resource summary
     """
-    # Get latest scan summary across all user's accounts
+    # Get latest scan summary across all the organization's accounts
     latest_scan_query = (
-        select(Scan)
-        .join(CloudAccount)
-        .where(CloudAccount.user_id == user_id)
+        scoped(select(Scan), Scan, organization_id)
         .where(Scan.status == "completed")
         .order_by(Scan.created_at.desc())
         .limit(1)
@@ -47,9 +45,10 @@ async def build_user_context(
 
     # Get all orphan resources from latest scans per account
     latest_scan_subquery = (
-        select(
-            Scan.cloud_account_id,
-            func.max(Scan.created_at).label("max_created_at")
+        scoped(
+            select(Scan.cloud_account_id, func.max(Scan.created_at).label("max_created_at")),
+            Scan,
+            organization_id,
         )
         .where(Scan.status == "completed")
         .group_by(Scan.cloud_account_id)
@@ -63,14 +62,12 @@ async def build_user_context(
             (Scan.cloud_account_id == latest_scan_subquery.c.cloud_account_id) &
             (Scan.created_at == latest_scan_subquery.c.max_created_at)
         )
-        .join(CloudAccount)
-        .where(CloudAccount.user_id == user_id)
         .subquery()
     )
 
     # Get all active orphan resources
     orphan_resources_query = (
-        select(OrphanResource)
+        scoped(select(OrphanResource), OrphanResource, organization_id)
         .where(OrphanResource.scan_id.in_(select(latest_scan_ids)))
         .where(OrphanResource.status == "active")
         .order_by(OrphanResource.estimated_monthly_cost.desc())

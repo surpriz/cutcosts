@@ -81,12 +81,12 @@ All endpoints (except `/api/v1/auth/register` and `/api/v1/auth/login`) require 
 
 ```bash
 # 1. Register
-curl -X POST https://api.cutcosts.com/api/v1/auth/register \\
+curl -X POST https://cutcosts.tech/api/v1/auth/register \\
   -H "Content-Type: application/json" \\
   -d '{"email": "user@example.com", "password": "securepass123", "full_name": "John Doe"}'
 
 # 2. Login after email verification
-curl -X POST https://api.cutcosts.com/api/v1/auth/login \\
+curl -X POST https://cutcosts.tech/api/v1/auth/login \\
   -H "Content-Type: application/x-www-form-urlencoded" \\
   -d "username=user@example.com&password=securepass123"
 
@@ -98,7 +98,7 @@ curl -X POST https://api.cutcosts.com/api/v1/auth/login \\
 # }
 
 # 3. Use token for authenticated requests
-curl -X GET https://api.cutcosts.com/api/v1/accounts \\
+curl -X GET https://cutcosts.tech/api/v1/accounts \\
   -H "Authorization: Bearer eyJhbGc..."
 ```
 
@@ -168,8 +168,7 @@ Each provider requires specific credentials (see `/api/v1/accounts` endpoints fo
 
 - **Documentation**: `/api/docs` (Swagger UI) or `/api/redoc` (ReDoc)
 - **Health Check**: `/api/v1/health`
-- **Support**: support@cutcosts.com
-- **Status Page**: status.cutcosts.com
+- **Support**: support@cutcosts.tech
 """,
     version="1.0.0",
     docs_url="/api/docs",

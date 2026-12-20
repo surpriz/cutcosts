@@ -1,4 +1,4 @@
-# 📊 CloudWaste - Google Cloud Platform (GCP) Resources Inventory
+# 📊 CutCosts - Google Cloud Platform (GCP) Resources Inventory
 
 **Status:** 🚧 Phase 2 - Not Yet Implemented
 **Total Resources:** 27 ressources GCP
@@ -730,7 +730,7 @@ Google Cloud Platform (GCP) offre une infrastructure cloud complète avec des se
 
 ## 🔌 APIs GCP Requises
 
-Pour implémenter la détection de gaspillage, CloudWaste nécessite les APIs GCP suivantes:
+Pour implémenter la détection de gaspillage, CutCosts nécessite les APIs GCP suivantes:
 
 ### Core APIs (obligatoires):
 ```python
@@ -815,11 +815,11 @@ composer.googleapis.com              # Cloud Composer API
 
 ## 🔐 Permissions IAM Nécessaires
 
-CloudWaste nécessite un **Service Account** avec les permissions **READ-ONLY** suivantes:
+CutCosts nécessite un **Service Account** avec les permissions **READ-ONLY** suivantes:
 
 ### Custom Role recommandé: `cloudwaste.scanner`
 ```yaml
-title: "CloudWaste Scanner"
+title: "CutCosts Scanner"
 description: "Read-only access for waste detection"
 stage: "GA"
 includedPermissions:
@@ -883,18 +883,18 @@ includedPermissions:
 ### Commande création Service Account:
 ```bash
 # Créer Service Account
-gcloud iam service-accounts create cloudwaste-scanner \
-  --display-name="CloudWaste Scanner" \
-  --description="Read-only scanner for CloudWaste waste detection"
+gcloud iam service-accounts create cutcosts-scanner \
+  --display-name="CutCosts Scanner" \
+  --description="Read-only scanner for CutCosts waste detection"
 
 # Attacher custom role au projet
 gcloud projects add-iam-policy-binding PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com" \
   --role="projects/PROJECT_ID/roles/cloudwaste.scanner"
 
 # Générer JSON key
 gcloud iam service-accounts keys create cloudwaste-key.json \
-  --iam-account=cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com
+  --iam-account=cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com
 ```
 
 **⚠️ SÉCURITÉ CRITIQUE:**
@@ -954,7 +954,7 @@ gcloud iam service-accounts keys create cloudwaste-key.json \
 
 ### Par Taille d'Organisation:
 
-| Taille Organisation | Infra GCP | Waste Detecté | Économies/An | ROI CloudWaste |
+| Taille Organisation | Infra GCP | Waste Detecté | Économies/An | ROI CutCosts |
 |---------------------|-----------|---------------|--------------|----------------|
 | **Startup (10-50 employees)** | $5K-20K/mois | 20-35% | **$12K-84K** | 10-50x |
 | **PME (50-200 employees)** | $20K-100K/mois | 25-40% | **$60K-480K** | 20-100x |
@@ -977,7 +977,7 @@ gcloud iam service-accounts keys create cloudwaste-key.json \
 
 ## 🎯 Conclusion
 
-Ce document constitue le **référentiel complet** pour l'implémentation GCP dans CloudWaste:
+Ce document constitue le **référentiel complet** pour l'implémentation GCP dans CutCosts:
 
 - ✅ **27 ressources GCP** identifiées et documentées
 - ✅ **270 scénarios** de gaspillage (10 par ressource)
@@ -996,5 +996,5 @@ Ce document constitue le **référentiel complet** pour l'implémentation GCP da
 
 **Dernière mise à jour:** 2 novembre 2025
 **Version:** 1.0
-**Auteur:** CloudWaste Team + Claude Code
+**Auteur:** CutCosts Team + Claude Code
 **Status:** 🚧 Documentation Phase - Ready for Implementation
