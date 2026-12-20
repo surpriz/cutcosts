@@ -29,25 +29,6 @@ export function HeroSection() {
         ref={ref}
         className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center"
       >
-        {/* Trust Badge */}
-        <div
-          className={`
-            inline-flex items-center gap-2 mb-8
-            px-4 py-2
-            bg-zinc-900/60 backdrop-blur-sm
-            border border-zinc-800
-            rounded-full
-            transition-all duration-700
-            ${isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}
-          `}
-        >
-          <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-sm text-zinc-400">
-            Trusted by <span className="text-zinc-50 font-medium">500+</span>{" "}
-            teams worldwide
-          </span>
-        </div>
-
         {/* Main Headline */}
         <h1
           className={`
@@ -72,7 +53,7 @@ export function HeroSection() {
           Scan your cloud for free.{" "}
           <span className="text-zinc-50">Only pay when we find waste.</span>
           <br className="hidden sm:block" />
-          400+ resource types across AWS, Azure & GCP.
+          Built for AWS.
         </p>
 
         {/* CTAs */}
@@ -130,7 +111,7 @@ export function HeroSection() {
           `}
         >
           <TrustSignal icon={Zap} text="Unlimited Free Scans" />
-          <TrustSignal icon={Shield} text="100% Read-Only" />
+          <TrustSignal icon={Shield} text="Read-Only Access" />
           <TrustSignal icon={Lock} text="Pay Only for Value" />
         </div>
       </div>

@@ -19,7 +19,7 @@ export function StructuredData({ type = 'all' }: StructuredDataProps) {
     name: 'CutCosts',
     url: baseUrl,
     logo: `${baseUrl}/icon-512.png`,
-    description: 'Detect orphaned cloud resources and reduce costs across AWS, Azure, and GCP with automated waste detection and intelligent cost optimization.',
+    description: 'Find unused and oversized AWS resources and see what they cost you.',
     foundingDate: '2024',
     contactPoint: {
       '@type': 'ContactPoint',
@@ -41,7 +41,7 @@ export function StructuredData({ type = 'all' }: StructuredDataProps) {
     '@type': 'WebSite',
     name: 'CutCosts',
     url: baseUrl,
-    description: 'Detect orphaned cloud resources and reduce costs across AWS, Azure, and GCP',
+    description: 'Find unused and oversized AWS resources and see what they cost you',
     potentialAction: {
       '@type': 'SearchAction',
       target: {
@@ -63,25 +63,15 @@ export function StructuredData({ type = 'all' }: StructuredDataProps) {
       '@type': 'Offer',
       price: '0',
       priceCurrency: 'USD',
-      priceValidUntil: '2025-12-31',
       availability: 'https://schema.org/InStock',
-      description: 'Free trial available',
+      description: 'Free plan with unlimited scans',
     },
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: '4.8',
-      ratingCount: '127',
-    },
-    description: 'CutCosts helps businesses detect and eliminate orphaned cloud resources across AWS, Azure, and GCP. Save up to 40% on cloud costs with intelligent, CloudWatch-powered detection of unused resources.',
+    description: 'CutCosts helps businesses find unused and oversized AWS resources, using CloudWatch metrics, and shows what they cost.',
     featureList: [
-      'Multi-cloud support (AWS, Azure, GCP)',
-      '400+ resource types detection',
+      'AWS support',
       'CloudWatch-based usage analysis',
-      'Real-time cost calculations',
-      'Automated daily scans',
-      'AI-powered recommendations',
-      'Read-only security',
-      'GDPR compliant',
+      'Cost estimate per resource',
+      'Read-only access',
     ],
     screenshot: `${baseUrl}/og-image.png`,
   };

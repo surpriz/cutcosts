@@ -16,7 +16,7 @@ const steps: Step[] = [
     number: "01",
     title: "Connect & Scan for Free",
     description:
-      "Add your AWS, Azure or GCP credentials with read-only permissions. Run unlimited scans at no cost.",
+      "Add your AWS credentials with read-only permissions. Run unlimited scans at no cost.",
     icon: CloudCog,
   },
   {

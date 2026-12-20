@@ -194,14 +194,6 @@ export function Footer() {
               <span className="flex items-center gap-1">
                 <span className="text-emerald-400">●</span> GDPR Compliant
               </span>
-              <span className="text-zinc-700">•</span>
-              <span className="flex items-center gap-1">
-                <span className="text-cyan-400">●</span> ISO 27001
-              </span>
-              <span className="text-zinc-700">•</span>
-              <span className="flex items-center gap-1">
-                <span className="text-violet-400">●</span> SOC 2 Type II
-              </span>
             </div>
           </div>
 

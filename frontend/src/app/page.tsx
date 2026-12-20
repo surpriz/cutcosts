@@ -1,7 +1,6 @@
 import {
   LandingNav,
   HeroSection,
-  StatsGrid,
   FeaturesSection,
   HowItWorks,
   CTASection,
@@ -13,7 +12,6 @@ export default function Home() {
     <main className="flex min-h-screen flex-col bg-landing-deep">
       <LandingNav />
       <HeroSection />
-      <StatsGrid />
       <FeaturesSection />
       <HowItWorks />
       <CTASection />
