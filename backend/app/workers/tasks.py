@@ -21,6 +21,7 @@ from app.providers.azure import AzureProvider
 from app.providers.gcp import GCPProvider
 from app.providers.microsoft365 import Microsoft365Provider
 from app.services.email_service import send_scan_summary_email
+from app.services.findings_sync import configured_fx_rates, sync_aws_legacy_findings_safely
 from app.services.ml_data_collector import (
     aggregate_monthly_cost_trends,
     collect_ml_training_data,
@@ -288,6 +289,19 @@ async def _scan_cloud_account_async(
                 account.last_scan_at = datetime.now()
 
                 await db.commit()
+
+                # Dual write into the unified findings table (V0-07). Never
+                # fails the scan: errors are logged and rolled back.
+                await sync_aws_legacy_findings_safely(
+                    db,
+                    account=account,
+                    scan_id=scan.id,
+                    orphans=all_orphans,
+                    regions_scanned=regions_to_scan,
+                    incomplete_scans=provider.incomplete_scans,
+                    fx=configured_fx_rates(),
+                    is_demo=scan.is_demo,
+                )
 
                 # Collect ML training data if user has consented
                 result = await db.execute(select(User).where(User.id == account.user_id))
