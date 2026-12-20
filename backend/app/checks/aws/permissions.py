@@ -1,11 +1,13 @@
 """What the CutCosts connection role grants, for the controls' own check.
 
+The role is defined in ``infra/aws/cutcosts-readonly-role.yaml``, the single
+source of what /security shows. A test checks every ``required_actions`` of
+every control against the managed policies below and the template itself.
+
 The role is ``ViewOnlyAccess`` + ``SecurityAudit`` + explicit billing, metrics
 and pricing reads (decision 35). Below: the managed-policy entries the native
 controls rely on, read on the AWS managed policy reference pages
-(SecurityAudit v96, ViewOnlyAccess v50, both edited 2026-12-09). A test
-checks every ``required_actions`` of every control against this table, and
-against the CloudFormation template when it is in the tree.
+(SecurityAudit v96, ViewOnlyAccess v50, both edited 2026-12-09).
 
 Re-read the two pages when AWS publishes a new version of either policy.
 """

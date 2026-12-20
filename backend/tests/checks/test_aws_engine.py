@@ -1,9 +1,9 @@
 """Plumbing of the native AWS controls: retries, pagination, prices, the
 engine run (failures never look clean), registration and permissions."""
 
+import fnmatch
 import sys
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -236,40 +236,26 @@ class TestRegistration:
         app.checks.aws.register_aws_checks()
         assert len(registry) == before
 
-    def test_every_required_action_is_granted_by_the_role(self) -> None:
+    def test_role_template_policies_grant_every_required_action(self) -> None:
         for check_class in EXPOSURE_CHECKS:
             assert check_class.required_actions, check_class.spec.id
             missing = [a for a in check_class.required_actions if not is_granted(a)]
             assert missing == [], f"{check_class.spec.id} needs {missing}"
 
 
-TEMPLATE = Path(__file__).resolve().parents[2] / "app/connection_templates/aws-cutcosts-role.yaml"
-
-
-@pytest.mark.skipif(not TEMPLATE.exists(), reason="role template arrives with V0-04/V0-05")
-def test_template_grants_what_the_controls_need() -> None:
-    import fnmatch
-
-    import yaml
-
+def test_role_template_grants_what_the_controls_need() -> None:
+    """The deployed role (infra/aws, source of /security) is enough for every control."""
     from app.checks.aws.permissions import EXPLICIT_GRANTS, MANAGED_POLICIES
+    from scripts.sync_aws_role_permissions import TEMPLATE, build
 
-    role = yaml.safe_load(TEMPLATE.read_text())["Resources"]["CutCostsReadOnlyRole"]["Properties"]
-    assert set(MANAGED_POLICIES) <= set(role["ManagedPolicyArns"])
-    allowed: set[str] = set()
-    denied: list[str] = []
-    for policy in role["Policies"]:
-        for statement in policy["PolicyDocument"]["Statement"]:
-            actions = statement["Action"]
-            target = allowed if statement["Effect"] == "Allow" else denied
-            if isinstance(target, set):
-                target.update(actions)
-            else:
-                target.extend(actions)
-    assert set(EXPLICIT_GRANTS) <= allowed
+    role = build(TEMPLATE.read_text(encoding="utf-8"))
+    managed = {arn.rsplit("/", 1)[-1] for arn in MANAGED_POLICIES}
+    assert managed <= set(role["managedPolicies"])
+    assert set(EXPLICIT_GRANTS) <= set(role["allow"])
     for check_class in EXPOSURE_CHECKS:
         for action in check_class.required_actions:
-            assert not any(fnmatch.fnmatchcase(action, d) for d in denied), action
+            denied = [d for d in role["deny"] if fnmatch.fnmatchcase(action, d)]
+            assert denied == [], f"{check_class.spec.id}: {action} is denied by the role"
 
 
 def test_zero_converts_without_a_rate() -> None:

@@ -10,6 +10,7 @@
     "cloudwatch:GetMetricStatistics",
     "cloudwatch:GetMetricData",
     "cloudwatch:ListMetrics",
+    "pricing:GetProducts",
     "s3:ListBucketMultipartUploads",
     "s3:ListBucketVersions"
   ],

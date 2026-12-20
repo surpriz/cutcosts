@@ -75,6 +75,12 @@ Resources:
                   - cloudwatch:GetMetricData
                   - cloudwatch:ListMetrics
                 Resource: "*"
+              - Sid: PricingRead
+                # Public AWS list prices, to put a monthly cost on each finding.
+                Effect: Allow
+                Action:
+                  - pricing:GetProducts
+                Resource: "*"
               - Sid: S3StorageWasteMetadata
                 # Lists keys, sizes and dates of incomplete uploads and old
                 # versions to price hidden storage. Never reads object content.

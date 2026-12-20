@@ -99,7 +99,7 @@
     "reads": {
       "costs": {
         "title": "Vos coûts AWS",
-        "body": "Dépenses et prévisions de Cost Explorer."
+        "body": "Dépenses et prévisions de Cost Explorer, et prix publics d'AWS pour chiffrer chaque constat."
       },
       "metrics": {
         "title": "Les métriques d'usage",

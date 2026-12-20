@@ -99,7 +99,7 @@
     "reads": {
       "costs": {
         "title": "Your AWS costs",
-        "body": "Spending and forecast from Cost Explorer."
+        "body": "Spending and forecast from Cost Explorer, and AWS public list prices to put a cost on each finding."
       },
       "metrics": {
         "title": "Usage metrics",
