@@ -178,6 +178,10 @@ services:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - nginx_cache:/var/cache/nginx
+      # ACME webroot, so certbot can issue/renew certs without stopping nginx
+      - /var/www/certbot:/var/www/certbot:ro
+      # Optional server blocks (staging). Empty dir = nothing loaded, see deployment/README.md
+      - /etc/cutcosts/nginx:/etc/nginx/extra:ro
     depends_on:
       - frontend
       - backend
@@ -188,6 +192,7 @@ services:
       retries: 3
     networks:
       - cloudwaste_network
+      - edge
 
 volumes:
   postgres_data:
@@ -201,4 +206,9 @@ volumes:
 
 networks:
   cloudwaste_network:
+    driver: bridge
+  # Shared with the staging stack: only nginx (here) and the staging
+  # backend/frontend join it. Fixed name so the staging compose can find it.
+  edge:
+    name: cutcosts_edge
     driver: bridge
