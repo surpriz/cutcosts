@@ -350,7 +350,7 @@ export default function PrivacyPolicyPage() {
             <strong>Hosting:</strong> Amazon Web Services (AWS Europe (Paris) region, France), for infrastructure
           </li>
           <li>
-            <strong>Email:</strong> Amazon SES (EU region), for transactional emails
+            <strong>Email:</strong> Amazon SES (AWS Europe (Stockholm) region, Sweden), for transactional emails
           </li>
           <li>
             <strong>Payments:</strong> Stripe, for subscriptions and billing. Card details go directly to Stripe and
