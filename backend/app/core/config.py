@@ -187,7 +187,8 @@ class Settings(BaseSettings):
 
         # Get APP_ENV from the validation context
         app_env = info.data.get("APP_ENV", "development")
-        is_production = app_env == "production"
+        # Staging is public too: same HTTPS rule as production.
+        is_production = app_env in ("production", "staging")
 
         validated_origins = []
 

@@ -30,6 +30,11 @@ NC='\033[0m'
 ERRORS=0
 WARNINGS=0
 
+# Set by zero-downtime-deploy.sh; defaults keep the old prod behaviour
+ENV_FILE="${ENV_FILE:-.env.prod}"
+COMPOSE_FILE="${COMPOSE_FILE:-deployment/docker-compose.prod.yml}"
+APP_DIR="${APP_DIR:-/opt/cloudwaste}"
+
 print_check() {
     echo -e "${GREEN}✓${NC} $1"
 }
@@ -129,9 +134,9 @@ echo ""
 echo "📋 Checking debug mode..."
 
 if [ "$DEBUG" == "True" ] || [ "$DEBUG" == "true" ] || [ "$DEBUG" == "1" ]; then
-    print_error "DEBUG is enabled! Must be False in production"
+    print_error "DEBUG is enabled! Must be False on a public server"
 else
-    print_check "DEBUG is disabled (correct for production)"
+    print_check "DEBUG is disabled"
 fi
 
 echo ""
@@ -142,16 +147,16 @@ echo ""
 
 echo "📋 Checking required files..."
 
-if [ -f ".env.prod" ]; then
-    print_check ".env.prod exists"
+if [ -f "$ENV_FILE" ]; then
+    print_check "$ENV_FILE exists"
 else
-    print_error ".env.prod not found"
+    print_error "$ENV_FILE not found"
 fi
 
-if [ -f "deployment/docker-compose.prod.yml" ]; then
-    print_check "docker-compose.prod.yml exists"
+if [ -f "$COMPOSE_FILE" ]; then
+    print_check "$COMPOSE_FILE exists"
 else
-    print_error "docker-compose.prod.yml not found"
+    print_error "$COMPOSE_FILE not found"
 fi
 
 if [ -f "deployment/zero-downtime-deploy.sh" ]; then
@@ -188,7 +193,7 @@ echo ""
 
 echo "📋 Checking disk space..."
 
-DISK_USAGE=$(df /opt/cloudwaste 2>/dev/null | tail -1 | awk '{print $5}' | sed 's/%//' || echo "0")
+DISK_USAGE=$(df "$APP_DIR" 2>/dev/null | tail -1 | awk '{print $5}' | sed 's/%//' || echo "0")
 
 if [ "$DISK_USAGE" -gt 90 ]; then
     print_error "Disk usage is critical: ${DISK_USAGE}%"
