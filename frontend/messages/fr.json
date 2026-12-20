@@ -185,5 +185,62 @@
         }
       }
     }
+  },
+  "security": {
+    "footerLink": "Sécurité et données",
+    "metaTitle": "Sécurité et données",
+    "metaDescription": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où il est hébergé et pendant combien de temps.",
+    "title": "Sécurité et données",
+    "intro": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où et pendant combien de temps. Cette page décrit le produit tel qu'il fonctionne aujourd'hui, pas tel qu'il fonctionnera.",
+    "lastUpdated": "Dernière mise à jour : 20 décembre 2026",
+    "connection": {
+      "title": "Comment CutCosts se connecte à votre cloud",
+      "current": "Aujourd'hui, vous connectez un compte AWS avec la clé d'accès d'un utilisateur IAM que vous créez et auquel vous attachez la policy en lecture seule ci-dessous. Les comptes Azure, Microsoft 365 et Google Cloud se connectent avec un secret d'application ou une clé de compte de service.",
+      "stored": "Ces clés et secrets sont stockés dans notre base de données, chiffrés avec Fernet (AES-128 et HMAC-SHA256), parce que le scanner en a besoin pour fonctionner. Une connexion où CutCosts endosse un rôle dans votre compte AWS, sans stocker aucun secret, est en cours de développement.",
+      "frozen": "Les nouvelles connexions Azure, Microsoft 365 et Google Cloud sont suspendues jusqu'à ce qu'elles puissent fonctionner sans secret stocké. Les comptes déjà connectés continuent d'être scannés.",
+      "revoke": "Vous pouvez couper l'accès à tout moment en supprimant la clé d'accès dans AWS IAM, ou le secret chez votre fournisseur. Supprimer le compte cloud dans CutCosts supprime aussi ses clés stockées."
+    },
+    "permissions": {
+      "title": "Permissions demandées sur AWS",
+      "intro": "Voici la policy IAM exacte que CutCosts vous demande d'attacher, la même que celle affichée à l'ajout d'un compte. Elle lit les métadonnées, la configuration, les métriques et la facturation. Elle ne contient aucune action d'écriture.",
+      "service": "Service",
+      "actions": "Actions",
+      "rawPolicy": "Afficher la policy en JSON",
+      "olderPolicy": "Les comptes connectés avec une version antérieure de cette policy ont accordé un accès plus large, dont s3:Get* et lambda:GetFunction. Le scanner n'appelle pas les API qui lisent le contenu des objets ou le code des fonctions, mais vous pouvez remplacer votre policy par celle ci-dessus pour retirer cet accès.",
+      "otherProviders": "Cette page couvre AWS. Les permissions pour Azure, Microsoft 365 et Google Cloud seront publiées ici avant la réouverture des nouvelles connexions."
+    },
+    "hosting": {
+      "title": "Où vos données sont hébergées",
+      "body": "CutCosts tourne sur {provider}, dans la région de {city} ({region}), en {country}. L'application, sa base de données et les workers de scan y sont hébergés.",
+      "thirdPartiesTitle": "Services tiers qui reçoivent des données",
+      "anthropic": "Anthropic (États-Unis), uniquement si vous utilisez l'assistant intégré : votre question, votre gaspillage total et, pour vos 10 constats les plus coûteux, le type de ressource, son nom, son identifiant raccourci, sa région, son coût mensuel et les métadonnées collectées par le scan.",
+      "stripe": "Stripe, pour les paiements. CutCosts ne voit ni ne stocke jamais votre numéro de carte.",
+      "sentry": "Sentry, pour les rapports d'erreurs de l'application.",
+      "google": "Google, uniquement si vous vous connectez avec Google."
+    },
+    "stored": {
+      "title": "Ce que nous conservons",
+      "account": "Votre compte : adresse e-mail, nom et empreinte du mot de passe (ou votre identifiant de connexion Google).",
+      "cloudAccounts": "Vos comptes cloud : fournisseur, identifiant du compte et les clés chiffrées décrites plus haut.",
+      "resources": "Les résultats de scan : type de ressource, identifiant, nom, région, tags, configuration, métriques d'usage et coût estimé.",
+      "findings": "Les constats et l'historique des scans, pour suivre ce qui a été corrigé.",
+      "chat": "Vos conversations avec l'assistant, si vous l'utilisez.",
+      "billing": "Votre offre et les identifiants Stripe de votre abonnement."
+    },
+    "notStored": {
+      "title": "Ce que nous ne lisons ni ne conservons jamais",
+      "objects": "Le contenu de vos buckets de stockage (fichiers, objets).",
+      "databases": "Les lignes de vos bases de données et de vos tables.",
+      "code": "Le code source de vos fonctions.",
+      "logs": "Le contenu de vos journaux.",
+      "cards": "Votre numéro de carte."
+    },
+    "retention": {
+      "title": "Combien de temps nous les gardons",
+      "active": "Tant que votre compte est actif, l'historique des scans est conservé pour que vous voyiez vos progrès dans le temps.",
+      "cloudAccount": "Quand vous supprimez un compte cloud dans CutCosts, ses scans, ses ressources et ses clés stockées sont effacés de la base immédiatement.",
+      "account": "Sur demande, votre compte CutCosts et toutes ses données sont supprimés sous {days} jours.",
+      "anonymized": "Si vous l'avez accepté, des statistiques anonymisées, sans identifiant de compte, sont collectées pour améliorer la détection. Elles ne sont pas rattachées à votre compte."
+    }
   }
 }

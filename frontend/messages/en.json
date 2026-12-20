@@ -185,5 +185,62 @@
         }
       }
     }
+  },
+  "security": {
+    "footerLink": "Security & data",
+    "metaTitle": "Security & data",
+    "metaDescription": "What CutCosts reads in your cloud, what it stores, where it is hosted and for how long.",
+    "title": "Security & data",
+    "intro": "What CutCosts reads in your cloud, what it stores, where, and for how long. This page describes the product as it works today, not as it will.",
+    "lastUpdated": "Last updated: 20 December 2026",
+    "connection": {
+      "title": "How CutCosts connects to your cloud",
+      "current": "Today, you connect an AWS account with an access key of an IAM user that you create and attach the read-only policy below to. Azure, Microsoft 365 and Google Cloud accounts connect with an application secret or a service account key.",
+      "stored": "These keys and secrets are stored in our database, encrypted with Fernet (AES-128 and HMAC-SHA256), because the scanner needs them to run. A connection where CutCosts assumes a role in your AWS account and stores no secret is in development.",
+      "frozen": "New Azure, Microsoft 365 and Google Cloud connections are paused until they can work without a stored secret. Accounts already connected are still scanned.",
+      "revoke": "You can cut access at any time by deleting the access key in AWS IAM, or the secret at your provider. Deleting the cloud account in CutCosts also deletes its stored keys."
+    },
+    "permissions": {
+      "title": "Permissions requested on AWS",
+      "intro": "This is the exact IAM policy CutCosts asks you to attach, the same one shown in the account setup screen. It reads metadata, configuration, metrics and billing. It contains no write action.",
+      "service": "Service",
+      "actions": "Actions",
+      "rawPolicy": "Show the policy as JSON",
+      "olderPolicy": "Accounts connected with an earlier version of this policy granted wider access, including s3:Get* and lambda:GetFunction. The scanner does not call the APIs that read object contents or function code, but you can replace your policy with the one above to remove that access.",
+      "otherProviders": "This page covers AWS. Permissions for Azure, Microsoft 365 and Google Cloud will be published here before new connections reopen."
+    },
+    "hosting": {
+      "title": "Where your data is hosted",
+      "body": "CutCosts runs on {provider}, in the {city} region ({region}), {country}. The application, its database and the scan workers run there.",
+      "thirdPartiesTitle": "Third-party services that receive data",
+      "anthropic": "Anthropic (United States), only if you use the in-app assistant: your question, your total waste and, for your 10 most expensive findings, the resource type, name, shortened ID, region, monthly cost and metadata collected by the scan.",
+      "stripe": "Stripe, for payments. CutCosts never sees or stores your card number.",
+      "sentry": "Sentry, for error reports from the application.",
+      "google": "Google, only if you sign in with Google."
+    },
+    "stored": {
+      "title": "What we store",
+      "account": "Your account: email address, name, and a password hash (or your Google sign-in identifier).",
+      "cloudAccounts": "Your cloud accounts: provider, account ID, and the encrypted keys described above.",
+      "resources": "Scan results: resource type, ID, name, region, tags, configuration, usage metrics and estimated cost.",
+      "findings": "Findings and scan history, so you can follow what was fixed.",
+      "chat": "Your conversations with the assistant, if you use it.",
+      "billing": "Your plan and the Stripe identifiers of your subscription."
+    },
+    "notStored": {
+      "title": "What we never read or store",
+      "objects": "The contents of your storage buckets (files, objects).",
+      "databases": "The rows of your databases and tables.",
+      "code": "The source code of your functions.",
+      "logs": "The contents of your logs.",
+      "cards": "Your card number."
+    },
+    "retention": {
+      "title": "How long we keep it",
+      "active": "While your account is active, scan history is kept so you can see your progress over time.",
+      "cloudAccount": "When you delete a cloud account in CutCosts, its scans, resources and stored keys are deleted from the database straight away.",
+      "account": "On request, your CutCosts account and all its data are deleted within {days} days.",
+      "anonymized": "If you opted in, anonymized statistics with no account identifier are collected to improve detection. They are not linked to your account."
+    }
   }
 }
