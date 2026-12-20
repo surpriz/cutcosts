@@ -53,6 +53,9 @@ export interface CloudAccount {
   provider: "aws" | "azure" | "gcp" | "microsoft365";
   account_name: string;
   account_identifier: string;
+  connection_method?: "legacy_keys" | "role";
+  connection_status?: "pending" | "connected" | "error";
+  role_arn?: string | null;
   regions: string[] | null;
   resource_groups: string[] | null;
   description: string | null;
@@ -65,6 +68,15 @@ export interface CloudAccount {
   scheduled_scan_day_of_month: number | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface AWSRoleConnectionStart {
+  account: CloudAccount;
+  external_id: string;
+  launch_url: string | null;
+  template_url: string | null;
+  cutcosts_principal_arn: string | null;
+  role_name: string;
 }
 
 export interface CloudAccountCreate {

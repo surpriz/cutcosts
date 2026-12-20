@@ -216,19 +216,15 @@ function GettingStartedSection() {
         >
           <div className="space-y-4 text-sm text-gray-700">
             <div>
-              <p className="font-semibold text-gray-900 mb-2">🔵 AWS - Required IAM Permissions:</p>
+              <p className="font-semibold text-gray-900 mb-2">🔵 AWS - Read-only role, no access key:</p>
               <ul className="list-disc list-inside space-y-1 ml-4">
-                <li>ec2:Describe*</li>
-                <li>rds:Describe*</li>
-                <li>s3:List*, s3:Get*</li>
-                <li>elasticloadbalancing:Describe*</li>
-                <li>fsx:Describe*, lambda:List*, dynamodb:Describe*</li>
-                <li>cloudwatch:GetMetricStatistics, cloudwatch:ListMetrics</li>
-                <li>sts:GetCallerIdentity</li>
+                <li>One-click CloudFormation stack that creates a role CutCosts assumes with a unique External ID</li>
+                <li>AWS managed policies ViewOnlyAccess and SecurityAudit (never ReadOnlyAccess)</li>
+                <li>Plus: Cost Explorer reads, CloudWatch metrics, S3 incomplete uploads and version listings</li>
+                <li>Explicit deny on content reads: S3 objects, Lambda code, table items, secrets, log events</li>
               </ul>
               <p className="mt-2 text-blue-600">
-                💡 <strong>Tip:</strong> Use AWS IAM to create a dedicated user with these permissions
-                and generate access keys for CutCosts.
+                💡 <strong>Tip:</strong> Delete the CloudFormation stack at any time to revoke access.
               </p>
             </div>
 
@@ -803,7 +799,7 @@ function FAQSection() {
     },
     {
       q: "Is my cloud data secure?",
-      a: "Yes. All credentials are encrypted with Fernet encryption. We use read-only permissions (AWS IAM / Azure Service Principal / GCP Service Account). Your data never leaves our secure infrastructure except for AWS, Azure & GCP API calls."
+      a: "Yes. AWS accounts connect through a read-only IAM role: no access key is stored. Older connections (Azure, GCP, Microsoft 365) keep encrypted credentials until they move to a keyless connection. Your data never leaves our secure infrastructure except for AWS, Azure & GCP API calls."
     },
   ];
 

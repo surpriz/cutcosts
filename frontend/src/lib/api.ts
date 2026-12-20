@@ -3,6 +3,7 @@
  */
 
 import type {
+  AWSRoleConnectionStart,
   AuthTokens,
   CloudAccount,
   CloudAccountCreate,
@@ -311,6 +312,25 @@ export const accountsAPI = {
   async validate(id: string): Promise<any> {
     return fetchAPI<any>(`/api/v1/accounts/${id}/validate`, {
       method: "POST",
+    });
+  },
+
+  /** V0-04: start an AWS connection by role. No key is sent. */
+  async startAwsRole(data: {
+    aws_account_id: string;
+    account_name: string;
+    regions?: string[];
+  }): Promise<AWSRoleConnectionStart> {
+    return fetchAPI<AWSRoleConnectionStart>("/api/v1/accounts/aws/role", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async verifyAwsRole(id: string, roleArn?: string): Promise<CloudAccount> {
+    return fetchAPI<CloudAccount>(`/api/v1/accounts/${id}/aws/role/verify`, {
+      method: "POST",
+      body: roleArn ? JSON.stringify({ role_arn: roleArn }) : undefined,
     });
   },
 
