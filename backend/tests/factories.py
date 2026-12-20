@@ -14,6 +14,7 @@ from app.models.cloud_account import CloudAccount
 from app.models.finding import Control
 from app.models.organization import ManagedClient, Organization
 from app.models.user import User
+from app.schemas.cloud_account import CloudAccountCreate
 from app.services.organizations import ensure_personal_organization, get_default_client
 
 FX = StaticFxRates("EUR", {"USD": Decimal("1.25")})
@@ -130,3 +131,11 @@ def volume_draft(
         evidence={"state": "available", "attachments": []},
         fix_guidance=guidance(resource_id),
     )
+
+
+async def create_account(db: AsyncSession, user: User, data: CloudAccountCreate) -> CloudAccount:
+    """Connect a cloud account the way the API does: in the user's organization."""
+    from app.crud import cloud_account as cloud_account_crud
+
+    organization = await ensure_personal_organization(db, user)
+    return await cloud_account_crud.create_cloud_account(db, organization.id, user.id, data)

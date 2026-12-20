@@ -12,6 +12,7 @@ from app.models.user import User
 from app.models.scan import ScanStatus, ScanType
 from app.schemas.scan import ScanCreate, ScanUpdate
 from app.schemas.cloud_account import CloudAccountCreate
+from tests.factories import create_account
 
 
 class TestScanCRUD:
@@ -28,9 +29,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         # Create scan
         scan_data = ScanCreate(
@@ -60,9 +59,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         # Create scheduled scan
         scan_data = ScanCreate(
@@ -85,15 +82,13 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         scan_data = ScanCreate(cloud_account_id=account.id)
         scan = await scan_crud.create_scan(db_session, scan_data)
 
         # Retrieve scan
-        retrieved = await scan_crud.get_scan_by_id(db_session, scan.id)
+        retrieved = await scan_crud.get_scan_by_id(db_session, scan.id, account.organization_id)
 
         assert retrieved is not None
         assert retrieved.id == scan.id
@@ -103,7 +98,7 @@ class TestScanCRUD:
     async def test_get_scan_by_id_not_found(self, db_session: AsyncSession):
         """Test retrieving a non-existent scan returns None."""
         non_existent_id = uuid.uuid4()
-        retrieved = await scan_crud.get_scan_by_id(db_session, non_existent_id)
+        retrieved = await scan_crud.get_scan_by_id(db_session, non_existent_id, uuid.uuid4())
 
         assert retrieved is None
 
@@ -118,9 +113,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         # Create multiple scans
         for i in range(3):
@@ -128,7 +121,7 @@ class TestScanCRUD:
             await scan_crud.create_scan(db_session, scan_data)
 
         # Retrieve scans
-        scans = await scan_crud.get_scans_by_account(db_session, account.id)
+        scans = await scan_crud.get_scans_by_account(db_session, account.id, account.organization_id)
 
         assert len(scans) == 3
         # All scans should belong to the same account
@@ -148,9 +141,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         # Create 5 scans
         for i in range(5):
@@ -159,13 +150,13 @@ class TestScanCRUD:
 
         # Get first page (2 scans)
         first_page = await scan_crud.get_scans_by_account(
-            db_session, account.id, skip=0, limit=2
+            db_session, account.id, account.organization_id, skip=0, limit=2
         )
         assert len(first_page) == 2
 
         # Get second page (2 scans)
         second_page = await scan_crud.get_scans_by_account(
-            db_session, account.id, skip=2, limit=2
+            db_session, account.id, account.organization_id, skip=2, limit=2
         )
         assert len(second_page) == 2
 
@@ -175,8 +166,8 @@ class TestScanCRUD:
         assert first_ids.isdisjoint(second_ids)
 
     @pytest.mark.asyncio
-    async def test_get_scans_by_user(self, db_session: AsyncSession, test_user: User):
-        """Test retrieving all scans for a user's cloud accounts."""
+    async def test_get_scans_by_organization(self, db_session: AsyncSession, test_user: User):
+        """Test retrieving all scans of the organization's cloud accounts."""
         # Create two cloud accounts
         account1_data = CloudAccountCreate(
             provider="aws",
@@ -185,9 +176,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        account1 = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account1_data
-        )
+        account1 = await create_account(db_session, test_user, account1_data)
 
         account2_data = CloudAccountCreate(
             provider="aws",
@@ -196,9 +185,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        account2 = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account2_data
-        )
+        account2 = await create_account(db_session, test_user, account2_data)
 
         # Create scans for both accounts
         scan1_data = ScanCreate(cloud_account_id=account1.id)
@@ -208,7 +195,7 @@ class TestScanCRUD:
         await scan_crud.create_scan(db_session, scan2_data)
 
         # Retrieve all scans for user
-        scans = await scan_crud.get_scans_by_user(db_session, test_user.id)
+        scans = await scan_crud.get_scans_by_organization(db_session, account1.organization_id)
 
         assert len(scans) == 2
         scan_account_ids = {s.cloud_account_id for s in scans}
@@ -226,9 +213,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         scan_data = ScanCreate(cloud_account_id=account.id)
         scan = await scan_crud.create_scan(db_session, scan_data)
@@ -274,29 +259,18 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         scan_data = ScanCreate(cloud_account_id=account.id)
         scan = await scan_crud.create_scan(db_session, scan_data)
         scan_id = scan.id
 
         # Delete scan
-        result = await scan_crud.delete_scan(db_session, scan_id)
-        assert result is True
+        await scan_crud.delete_scan(db_session, scan)
 
         # Verify scan is deleted
-        deleted = await scan_crud.get_scan_by_id(db_session, scan_id)
+        deleted = await scan_crud.get_scan_by_id(db_session, scan_id, account.organization_id)
         assert deleted is None
-
-    @pytest.mark.asyncio
-    async def test_delete_scan_not_found(self, db_session: AsyncSession):
-        """Test deleting a non-existent scan returns False."""
-        non_existent_id = uuid.uuid4()
-        result = await scan_crud.delete_scan(db_session, non_existent_id)
-
-        assert result is False
 
     @pytest.mark.asyncio
     async def test_get_scan_statistics(self, db_session: AsyncSession, test_user: User):
@@ -311,9 +285,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        account1 = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account1_data
-        )
+        account1 = await create_account(db_session, test_user, account1_data)
 
         account2_data = CloudAccountCreate(
             provider="aws",
@@ -322,9 +294,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        account2 = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account2_data
-        )
+        account2 = await create_account(db_session, test_user, account2_data)
 
         # Create scans with different statuses
         # Completed scan 1 (on account 1)
@@ -376,7 +346,7 @@ class TestScanCRUD:
         )
 
         # Get statistics
-        stats = await scan_crud.get_scan_statistics(db_session)
+        stats = await scan_crud.get_scan_statistics(db_session, account1.organization_id)
 
         assert stats["total_scans"] == 4
         assert stats["completed_scans"] == 2
@@ -398,9 +368,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        account1 = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account1_data
-        )
+        account1 = await create_account(db_session, test_user, account1_data)
 
         account2_data = CloudAccountCreate(
             provider="aws",
@@ -409,9 +377,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        account2 = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account2_data
-        )
+        account2 = await create_account(db_session, test_user, account2_data)
 
         # Create scans for account1
         scan1 = await scan_crud.create_scan(
@@ -444,7 +410,7 @@ class TestScanCRUD:
         )
 
         # Get statistics for account1 only
-        stats = await scan_crud.get_scan_statistics(db_session, account1.id)
+        stats = await scan_crud.get_scan_statistics(db_session, account1.organization_id, account1.id)
 
         assert stats["total_scans"] == 1
         assert stats["completed_scans"] == 1
@@ -452,10 +418,10 @@ class TestScanCRUD:
         assert stats["total_monthly_waste"] == 50.0
 
     @pytest.mark.asyncio
-    async def test_delete_all_scans_by_user(
+    async def test_delete_all_scans_by_organization(
         self, db_session: AsyncSession, test_user: User, test_superuser: User
     ):
-        """Test deleting all scans for a user's cloud accounts."""
+        """Deleting all scans of one organization leaves the other's alone."""
         # Create account for test_user
         account1_data = CloudAccountCreate(
             provider="aws",
@@ -464,9 +430,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        account1 = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account1_data
-        )
+        account1 = await create_account(db_session, test_user, account1_data)
 
         # Create account for test_superuser
         account2_data = CloudAccountCreate(
@@ -476,9 +440,7 @@ class TestScanCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        account2 = await cloud_account_crud.create_cloud_account(
-            db_session, test_superuser.id, account2_data
-        )
+        account2 = await create_account(db_session, test_superuser, account2_data)
 
         # Create scans for both users
         await scan_crud.create_scan(db_session, ScanCreate(cloud_account_id=account1.id))
@@ -486,15 +448,19 @@ class TestScanCRUD:
         await scan_crud.create_scan(db_session, ScanCreate(cloud_account_id=account2.id))
 
         # Delete all scans for test_user
-        deleted_count = await scan_crud.delete_all_scans_by_user(
-            db_session, test_user.id
+        deleted_count = await scan_crud.delete_all_scans_by_organization(
+            db_session, account1.organization_id
         )
 
         assert deleted_count == 2
 
         # Verify only test_user's scans are deleted
-        user1_scans = await scan_crud.get_scans_by_user(db_session, test_user.id)
-        user2_scans = await scan_crud.get_scans_by_user(db_session, test_superuser.id)
+        user1_scans = await scan_crud.get_scans_by_organization(
+            db_session, account1.organization_id
+        )
+        user2_scans = await scan_crud.get_scans_by_organization(
+            db_session, account2.organization_id
+        )
 
         assert len(user1_scans) == 0
         assert len(user2_scans) == 1
