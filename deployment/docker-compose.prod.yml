@@ -150,6 +150,8 @@ services:
     environment:
       - NODE_ENV=production
       - HOSTNAME=0.0.0.0
+      # Server-side rendering reaches the API directly (pricing page)
+      - API_INTERNAL_URL=http://backend:8000
       - NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN}
       - NEXT_PUBLIC_SENTRY_ENVIRONMENT=${NEXT_PUBLIC_SENTRY_ENVIRONMENT:-production}
     depends_on:
