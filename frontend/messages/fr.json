@@ -35,5 +35,155 @@
       "securityNote": "Vos identifiants sont chiffrés avant d'être enregistrés.",
       "moreProvidersSoon": "Azure et Google Cloud reviennent avec une connexion qui ne stocke aucun secret."
     }
+  },
+  "pricing": {
+    "metaTitle": "Tarifs",
+    "metaDescription": "Scans gratuits et illimités. Vous ne payez que pour voir le détail et corriger ce qu'on trouve.",
+    "title": "Scan gratuit. Vous payez seulement pour la valeur.",
+    "subtitle": "Tous les scans sont gratuits et illimités. Si on ne trouve aucun gaspillage, vous ne payez rien. Passez à une offre payante seulement pour voir chaque ressource et agir dessus.",
+    "perMonth": "/mois",
+    "vatNote": "Prix HT.",
+    "mostPopular": "Recommandé",
+    "unavailable": "Impossible de charger les prix pour le moment. Réessayez dans quelques minutes.",
+    "plans": {
+      "free": {
+        "description": "Voyez combien votre cloud gaspille, gratuitement"
+      },
+      "pro": {
+        "description": "Chaque ressource en détail, pour les équipes qui grandissent"
+      },
+      "enterprise": {
+        "description": "Comptes illimités, accès API et support prioritaire"
+      }
+    },
+    "features": {
+      "unlimitedScans": "Scans illimités",
+      "scansPerMonth": "{count, plural, one {# scan par mois} other {# scans par mois}}",
+      "unlimitedAccounts": "Comptes cloud illimités",
+      "cloudAccounts": "{count, plural, one {Jusqu'à # compte cloud} other {Jusqu'à # comptes cloud}}",
+      "wasteSummary": "Synthèse et totaux du gaspillage",
+      "countByType": "Nombre de ressources par type",
+      "savingsPotential": "Économie totale possible",
+      "fullDetails": "Détail complet des ressources (identifiants, noms, coûts)",
+      "takeAction": "Agir sur les ressources inutiles",
+      "costIntelligence": "Tableau de bord Cost Intelligence",
+      "aiChat": "Assistant IA",
+      "impactTracking": "Suivi de l'impact environnemental",
+      "emailNotifications": "Notifications par e-mail",
+      "apiAccess": "Accès API",
+      "prioritySupport": "Support prioritaire"
+    },
+    "cta": {
+      "getStarted": "Commencer",
+      "subscribe": "S'abonner",
+      "current": "Offre actuelle",
+      "processing": "En cours..."
+    },
+    "faq": {
+      "title": "Questions fréquentes",
+      "items": {
+        "freeScans": {
+          "q": "Les scans sont-ils vraiment gratuits et illimités ?",
+          "a": "Oui. Scannez vos comptes cloud aussi souvent que vous voulez, sans frais. Si aucun gaspillage n'est trouvé, vous ne payez rien."
+        },
+        "freePlan": {
+          "q": "Que voit-on avec l'offre gratuite ?",
+          "a": "Les résultats agrégés : nombre de ressources inutiles, économie possible par type et coût mensuel total. Le détail des ressources (noms, identifiants, coûts exacts) demande une offre payante."
+        },
+        "changePlan": {
+          "q": "Puis-je changer d'offre plus tard ?",
+          "a": "Oui, à tout moment, à la hausse comme à la baisse. Le changement est calculé au prorata."
+        },
+        "payment": {
+          "q": "Quels moyens de paiement acceptez-vous ?",
+          "a": "Les principales cartes bancaires (Visa, Mastercard, American Express), via Stripe."
+        },
+        "cancel": {
+          "q": "Puis-je résilier à tout moment ?",
+          "a": "Oui. Vous gardez l'accès jusqu'à la fin de la période déjà payée."
+        }
+      }
+    },
+    "help": "Besoin d'aide pour choisir ?",
+    "goToDashboard": "Aller au tableau de bord"
+  },
+  "upgradeDialog": {
+    "close": "Fermer",
+    "whatYouGet": "Ce que vous obtenez avec {plan} :",
+    "planPrice": "{plan} : {price}/mois",
+    "viewPlans": "Voir les offres",
+    "later": "Plus tard",
+    "accountsOnPlan": "{count, plural, one {Jusqu'à # compte cloud} other {Jusqu'à # comptes cloud}} ({plan})",
+    "unlimitedAccountsOnPlan": "Comptes cloud illimités ({plan})",
+    "reasons": {
+      "scan_limit": {
+        "title": "Limite de scans atteinte",
+        "description": "Vous avez atteint votre limite mensuelle de scans. Passez à une offre supérieure pour continuer.",
+        "features": {
+          "a": "Scans illimités chaque mois",
+          "b": "Traitement prioritaire des scans"
+        }
+      },
+      "cloud_account_limit": {
+        "title": "Limite de comptes cloud atteinte",
+        "description": "Vous avez atteint votre limite de comptes cloud. Passez à une offre supérieure pour en connecter d'autres.",
+        "features": {
+          "a": "Connecter plus de comptes cloud"
+        }
+      },
+      "ai_chat": {
+        "title": "Assistant IA",
+        "description": "Obtenez des analyses et des recommandations de l'assistant IA.",
+        "features": {
+          "a": "Analyse des ressources par l'IA",
+          "b": "Recommandations d'optimisation des coûts",
+          "c": "Questions en langage courant"
+        }
+      },
+      "impact_tracking": {
+        "title": "Suivi de l'impact environnemental",
+        "description": "Suivez l'impact environnemental de votre gaspillage cloud et de vos économies.",
+        "features": {
+          "a": "Suivi des émissions de CO2",
+          "b": "Indicateurs d'impact environnemental",
+          "c": "Rapports de durabilité"
+        }
+      },
+      "api_access": {
+        "title": "Accès API",
+        "description": "Reliez CutCosts à vos outils et à vos processus.",
+        "features": {
+          "a": "Accès complet à l'API REST",
+          "b": "Webhooks en temps réel",
+          "c": "Intégrations sur mesure"
+        }
+      },
+      "email_notifications": {
+        "title": "Notifications par e-mail",
+        "description": "Soyez prévenu quand il se passe quelque chose d'important sur votre compte.",
+        "features": {
+          "a": "Alerte de fin de scan",
+          "b": "Nouvelles ressources orphelines détectées",
+          "c": "Alertes de seuil de coût"
+        }
+      },
+      "waste_details": {
+        "title": "Détail du gaspillage verrouillé",
+        "description": "Votre scan a trouvé des ressources orphelines. Passez à une offre payante pour voir leurs noms, identifiants et coûts, et agir dessus.",
+        "features": {
+          "a": "Détail complet des ressources (identifiants, noms, régions)",
+          "b": "Coût par ressource",
+          "c": "Ignorer ou marquer des ressources à supprimer",
+          "d": "Recommandations d'optimisation"
+        }
+      },
+      "default": {
+        "title": "Offre payante requise",
+        "description": "Cette fonctionnalité demande une offre payante.",
+        "features": {
+          "a": "Détail complet des ressources"
+        }
+      }
+    }
   }
 }

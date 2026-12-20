@@ -35,5 +35,155 @@
       "securityNote": "Your credentials are encrypted before they are stored.",
       "moreProvidersSoon": "Azure and Google Cloud are coming back with a connection that stores no secret."
     }
+  },
+  "pricing": {
+    "metaTitle": "Pricing",
+    "metaDescription": "Unlimited free scans. Pay only to see the details and fix what we find.",
+    "title": "Scan free. Pay only for value.",
+    "subtitle": "Every scan is free and unlimited. If we find no waste, you never pay. Upgrade only to see each resource and act on it.",
+    "perMonth": "/month",
+    "vatNote": "Prices excl. VAT.",
+    "mostPopular": "Recommended",
+    "unavailable": "Prices can't be loaded right now. Please try again in a few minutes.",
+    "plans": {
+      "free": {
+        "description": "See how much your cloud wastes, for free"
+      },
+      "pro": {
+        "description": "Every resource in detail, for growing teams"
+      },
+      "enterprise": {
+        "description": "No account limit, API access and priority support"
+      }
+    },
+    "features": {
+      "unlimitedScans": "Unlimited scans",
+      "scansPerMonth": "{count, plural, one {# scan per month} other {# scans per month}}",
+      "unlimitedAccounts": "Unlimited cloud accounts",
+      "cloudAccounts": "{count, plural, one {Up to # cloud account} other {Up to # cloud accounts}}",
+      "wasteSummary": "Waste summary and totals",
+      "countByType": "Resource count by type",
+      "savingsPotential": "Total savings potential",
+      "fullDetails": "Full resource details (IDs, names, costs)",
+      "takeAction": "Act on wasteful resources",
+      "costIntelligence": "Cost Intelligence dashboard",
+      "aiChat": "AI chat assistant",
+      "impactTracking": "Environmental impact tracking",
+      "emailNotifications": "Email notifications",
+      "apiAccess": "API access",
+      "prioritySupport": "Priority support"
+    },
+    "cta": {
+      "getStarted": "Get started",
+      "subscribe": "Subscribe",
+      "current": "Current plan",
+      "processing": "Processing..."
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "items": {
+        "freeScans": {
+          "q": "Are scans really free and unlimited?",
+          "a": "Yes. Scan your cloud accounts as often as you like at no cost. If no waste is found, you never pay anything."
+        },
+        "freePlan": {
+          "q": "What do I see on the free plan?",
+          "a": "Aggregated results: number of wasteful resources, savings potential by type and total monthly cost. Resource details (names, IDs, exact costs) need a paid plan."
+        },
+        "changePlan": {
+          "q": "Can I change my plan later?",
+          "a": "Yes, upgrade or downgrade at any time. Changes are prorated automatically."
+        },
+        "payment": {
+          "q": "What payment methods do you accept?",
+          "a": "All major credit cards (Visa, Mastercard, American Express), through Stripe."
+        },
+        "cancel": {
+          "q": "Can I cancel anytime?",
+          "a": "Yes. You keep access until the end of your billing period."
+        }
+      }
+    },
+    "help": "Need help choosing a plan?",
+    "goToDashboard": "Go to dashboard"
+  },
+  "upgradeDialog": {
+    "close": "Close",
+    "whatYouGet": "What you get with {plan}:",
+    "planPrice": "{plan}: {price}/month",
+    "viewPlans": "View pricing plans",
+    "later": "Maybe later",
+    "accountsOnPlan": "{count, plural, one {Up to # cloud account} other {Up to # cloud accounts}} ({plan})",
+    "unlimitedAccountsOnPlan": "Unlimited cloud accounts ({plan})",
+    "reasons": {
+      "scan_limit": {
+        "title": "Scan limit reached",
+        "description": "You've reached your monthly scan limit. Upgrade to keep scanning your cloud resources.",
+        "features": {
+          "a": "Unlimited scans per month",
+          "b": "Priority scan processing"
+        }
+      },
+      "cloud_account_limit": {
+        "title": "Cloud account limit reached",
+        "description": "You've reached your cloud account limit. Upgrade to connect more accounts.",
+        "features": {
+          "a": "Connect more cloud accounts"
+        }
+      },
+      "ai_chat": {
+        "title": "AI chat assistant",
+        "description": "Get insights and recommendations from the AI assistant.",
+        "features": {
+          "a": "AI resource analysis",
+          "b": "Cost optimization recommendations",
+          "c": "Questions in plain language"
+        }
+      },
+      "impact_tracking": {
+        "title": "Environmental impact tracking",
+        "description": "Track the environmental impact of your cloud waste and savings.",
+        "features": {
+          "a": "CO2 emissions tracking",
+          "b": "Environmental impact metrics",
+          "c": "Sustainability reports"
+        }
+      },
+      "api_access": {
+        "title": "API access",
+        "description": "Connect CutCosts to your existing tools and workflows.",
+        "features": {
+          "a": "Full REST API access",
+          "b": "Webhooks for real-time updates",
+          "c": "Custom integrations"
+        }
+      },
+      "email_notifications": {
+        "title": "Email notifications",
+        "description": "Get notified when something important happens in your account.",
+        "features": {
+          "a": "Scan completion alerts",
+          "b": "New orphaned resources detected",
+          "c": "Cost threshold notifications"
+        }
+      },
+      "waste_details": {
+        "title": "Waste details locked",
+        "description": "Your scan found orphaned resources. Upgrade to see their names, IDs and costs, and act on them.",
+        "features": {
+          "a": "Full resource details (IDs, names, regions)",
+          "b": "Per-resource cost breakdown",
+          "c": "Ignore or mark resources for deletion",
+          "d": "Optimization recommendations"
+        }
+      },
+      "default": {
+        "title": "Upgrade required",
+        "description": "This feature needs a paid plan.",
+        "features": {
+          "a": "Full resource details"
+        }
+      }
+    }
   }
 }
