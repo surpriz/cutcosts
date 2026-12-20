@@ -62,3 +62,20 @@ def test_content_reads_are_explicitly_denied() -> None:
                    "cloudformation:DescribeStacks", "glue:GetConnection", "glue:GetConnections",
                    "ssm:GetDocument"):
         assert action in denied
+
+
+def test_security_page_lists_exactly_the_template_permissions() -> None:
+    """The public /security page reads its permissions from this mirror file."""
+    import json
+
+    mirror_path = (
+        TEMPLATE.parents[2] / "frontend" / "src" / "lib" / "security" / "aws-role-permissions.json"
+    )
+    mirror = json.loads(mirror_path.read_text())
+    managed = [str(arn["Sub"]).rsplit("/", 1)[-1] for arn in _role()["ManagedPolicyArns"]]
+    allowed = [action for s in _statements("Allow") for action in s["Action"]]
+    denied = [action for s in _statements("Deny") for action in s["Action"]]
+
+    assert mirror["managedPolicies"] == managed
+    assert mirror["allow"] == allowed
+    assert mirror["deny"] == denied

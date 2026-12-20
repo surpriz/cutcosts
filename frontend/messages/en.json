@@ -220,5 +220,67 @@
         }
       }
     }
+  },
+  "security": {
+    "footerLink": "Security & data",
+    "metaTitle": "Security & data",
+    "metaDescription": "What CutCosts reads in your cloud, what it stores, where it is hosted and for how long.",
+    "title": "Security & data",
+    "intro": "What CutCosts reads in your cloud, what it stores, where, and for how long. This page describes the product as it works today, not as it will.",
+    "lastUpdated": "Last updated: 20 December 2026",
+    "connection": {
+      "title": "How CutCosts connects to your cloud",
+      "current": "You connect an AWS account by creating, in one click, a read-only IAM role that CutCosts assumes with an External ID unique to your account. No access key is asked for. Azure, Microsoft 365 and Google Cloud accounts connect with an application secret or a service account key.",
+      "stored": "AWS accounts connected before the role existed, and Azure, Microsoft 365 and Google Cloud accounts, still have their keys or secrets stored in our database, encrypted with Fernet (AES-128 and HMAC-SHA256), because the scanner needs them to run. For an AWS account connected by role, nothing secret is stored.",
+      "frozen": "New Azure, Microsoft 365 and Google Cloud connections are paused until they can work without a stored secret. Accounts already connected are still scanned.",
+      "revoke": "You can cut access at any time by deleting the CutCosts CloudFormation stack in your AWS account (or the access key, for older connections), or the secret at your provider. Deleting the cloud account in CutCosts also deletes its stored keys."
+    },
+    "permissions": {
+      "title": "Permissions requested on AWS",
+      "intro": "The role CutCosts assumes carries two policies maintained by AWS, a few reads we add, and an explicit deny on reads of your data. It contains no write action. This list is the template you deploy, word for word.",
+      "service": "Service",
+      "actions": "Actions",
+      "olderPolicy": "AWS accounts connected with access keys used an earlier policy that granted wider access, including s3:Get* and lambda:GetFunction. The scanner does not call the APIs that read object contents or function code. Reconnecting the account with the role removes that access.",
+      "otherProviders": "This page covers AWS. Permissions for Azure, Microsoft 365 and Google Cloud will be published here before new connections reopen.",
+      "managedTitle": "Policies maintained by AWS",
+      "managedBody": "ViewOnlyAccess lists and describes resources, SecurityAudit reads their security configuration. We never use ReadOnlyAccess, which can read your files and table rows.",
+      "addedTitle": "Reads we add",
+      "deniedTitle": "Reads we explicitly deny",
+      "deniedBody": "An explicit deny wins over every other permission, including if AWS widens its policies later.",
+      "configValues": "A few allowed reads can return values you put in configuration: Lambda environment variables, ECS task definitions and EC2 user data. CutCosts does not store those values."
+    },
+    "hosting": {
+      "title": "Where your data is hosted",
+      "body": "CutCosts runs on {provider}, in the {city} region ({region}), {country}. The application, its database and the scan workers run there.",
+      "thirdPartiesTitle": "Third-party services that receive data",
+      "anthropic": "Anthropic (United States), only if you use the in-app assistant: your question, your total waste and, for your 10 most expensive findings, the resource type, name, shortened ID, region, monthly cost and metadata collected by the scan.",
+      "stripe": "Stripe, for payments. CutCosts never sees or stores your card number.",
+      "sentry": "Sentry, for error reports from the application.",
+      "google": "Google, only if you sign in with Google."
+    },
+    "stored": {
+      "title": "What we store",
+      "account": "Your account: email address, name, and a password hash (or your Google sign-in identifier).",
+      "cloudAccounts": "Your cloud accounts: provider, account ID, and the encrypted keys described above.",
+      "resources": "Scan results: resource type, ID, name, region, tags, configuration, usage metrics and estimated cost.",
+      "findings": "Findings and scan history, so you can follow what was fixed.",
+      "chat": "Your conversations with the assistant, if you use it.",
+      "billing": "Your plan and the Stripe identifiers of your subscription."
+    },
+    "notStored": {
+      "title": "What we never read or store",
+      "objects": "The contents of your storage buckets (files, objects).",
+      "databases": "The rows of your databases and tables.",
+      "code": "The source code of your functions.",
+      "logs": "The contents of your logs.",
+      "cards": "Your card number."
+    },
+    "retention": {
+      "title": "How long we keep it",
+      "active": "While your account is active, scan history is kept so you can see your progress over time.",
+      "cloudAccount": "When you delete a cloud account in CutCosts, its scans, resources and stored keys are deleted from the database straight away.",
+      "account": "On request, your CutCosts account and all its data are deleted within {days} days.",
+      "anonymized": "If you opted in, anonymized statistics with no account identifier are collected to improve detection. They are not linked to your account."
+    }
   }
 }

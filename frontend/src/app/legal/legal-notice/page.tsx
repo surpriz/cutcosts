@@ -106,26 +106,26 @@ export default function LegalNoticePage() {
         </h2>
         <div className="not-prose bg-gray-50 border border-gray-200 rounded-lg p-6">
           <p className="text-gray-900">
-            <strong>Host Name:</strong> Database Mart LLC
+            <strong>Host Name:</strong> Amazon Web Services EMEA SARL
           </p>
           <p className="text-gray-900 mt-2">
             <strong>Address:</strong>
           </p>
-          <p className="text-gray-700 ml-4">257 Westwood Dr</p>
-          <p className="text-gray-700 ml-4">League City, TX 77573</p>
-          <p className="text-gray-700 ml-4">United States</p>
+          <p className="text-gray-700 ml-4">38 avenue John F. Kennedy</p>
+          <p className="text-gray-700 ml-4">L-1855 Luxembourg</p>
+          <p className="text-gray-700 ml-4">Luxembourg</p>
           <p className="text-gray-900 mt-4">
             <strong>Contact:</strong>{" "}
-            <a href="https://www.yourserver.se" className="text-blue-600 hover:underline">
-              https://www.yourserver.se
+            <a href="https://aws.amazon.com/contact-us/" className="text-blue-600 hover:underline">
+              https://aws.amazon.com/contact-us/
             </a>
           </p>
         </div>
 
         <div className="not-prose bg-blue-50 border border-blue-200 rounded-lg p-4 mt-4">
           <p className="text-blue-900 text-sm">
-            <strong>Server Location:</strong> The CutCosts application is hosted on servers located in{" "}
-            <strong>the United States</strong>. Data transfers are conducted in compliance with GDPR requirements.
+            <strong>Server Location:</strong> The CutCosts application and its database are hosted in the AWS{" "}
+            <strong>Stockholm region (eu-north-1), Sweden</strong>, inside the European Union.
           </p>
         </div>
       </section>

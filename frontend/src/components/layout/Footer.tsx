@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Shield, FileText, Cookie, Scale, Mail, Github, Twitter, Linkedin } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Shield, ShieldCheck, FileText, Cookie, Scale, Mail, Github, Twitter, Linkedin } from "lucide-react";
 
 export function Footer() {
+  const t = useTranslations("security");
   const handleOpenCookieSettings = () => {
     if (typeof window !== "undefined" && (window as any).openCookieSettings) {
       (window as any).openCookieSettings();
@@ -92,6 +94,15 @@ export function Footer() {
           <div>
             <h4 className="text-zinc-50 font-semibold mb-4">Legal</h4>
             <ul className="space-y-3 text-sm">
+              <li>
+                <Link
+                  href="/security"
+                  className="text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-2"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  {t("footerLink")}
+                </Link>
+              </li>
               <li>
                 <Link
                   href="/legal/privacy"
