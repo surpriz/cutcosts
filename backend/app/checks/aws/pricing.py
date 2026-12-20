@@ -241,6 +241,15 @@ class PriceBook:
             pick_key="not-aurora",
         )
 
+    async def ebs_volume_gb_month(
+        self, region: str, volume_type: str
+    ) -> tuple[Decimal | None, str | None]:
+        """Storage price of an EBS volume (provisioned IOPS/throughput not included)."""
+        return await self._price(
+            "AmazonEC2",
+            {"regionCode": region, "productFamily": "Storage", "volumeApiName": volume_type},
+        )
+
 
 def _usagetype_matches(pattern: str) -> Callable[[dict[str, Any]], bool]:
     regex = re.compile(pattern)
