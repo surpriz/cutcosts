@@ -16,8 +16,12 @@ from app.models.finding import Control, Finding, Resource
 
 async def sync_controls(db: AsyncSession, checks: Iterable[Check]) -> None:
     """Make the ``controls`` table match the registered controls. Flushes."""
-    for check in checks:
-        spec = check.spec
+    await sync_control_specs(db, (check.spec for check in checks))
+
+
+async def sync_control_specs(db: AsyncSession, specs: Iterable[ControlSpec]) -> None:
+    """Same as ``sync_controls``, for controls fed by legacy scanners. Flushes."""
+    for spec in specs:
         control = await db.get(Control, spec.id)
         if control is None:
             control = Control(id=spec.id)
