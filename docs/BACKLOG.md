@@ -14,7 +14,9 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Montants legacy en `Float` | `orphan_resources`, `scans.estimated_monthly_waste`, tables ML : à convertir au moment du rattachement | V0-07 |
 | `$` et `€` écrits en dur | ~47 endroits dans le frontend, à remplacer par `formatMoney` écran par écran | au fil de V0 |
 | Textes d'interface en dur | Seul l'écran de choix du fournisseur est traduit. Le reste suit, écran par écran | au fil de V0, fin en V1-12 |
-| Policy AWS trop large | `s3:Get*`, `lambda:GetFunction` dans l'aide de connexion | V0-04 |
+| Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
+| Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
+| Permission Lambda manquante | Le scanner appelle `list_provisioned_concurrency_configs` (`lambda:ListProvisionedConcurrencyConfigs`), absent de la policy : ce contrôle échoue sans bruit | V0-11 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
 

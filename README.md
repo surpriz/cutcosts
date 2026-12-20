@@ -304,48 +304,7 @@ CutCosts detects **25 types of orphaned AWS resources** + **Azure managed disks*
 
 ### Required AWS IAM Permissions (Read-Only)
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": [
-      "ec2:Describe*",
-      "rds:Describe*",
-      "s3:List*",
-      "s3:Get*",
-      "elasticloadbalancing:Describe*",
-      "fsx:Describe*",
-      "neptune:Describe*",
-      "kafka:Describe*",
-      "kafka:List*",
-      "eks:Describe*",
-      "eks:List*",
-      "sagemaker:Describe*",
-      "redshift:Describe*",
-      "elasticache:Describe*",
-      "ec2:DescribeVpnConnections",
-      "ec2:DescribeTransitGatewayAttachments",
-      "es:Describe*",
-      "globalaccelerator:Describe*",
-      "kinesis:Describe*",
-      "kinesis:List*",
-      "ec2:DescribeVpcEndpoints",
-      "docdb:Describe*",
-      "lambda:List*",
-      "lambda:Get*",
-      "dynamodb:Describe*",
-      "dynamodb:List*",
-      "ce:GetCostAndUsage",
-      "ce:GetCostForecast",
-      "cloudwatch:GetMetricStatistics",
-      "cloudwatch:ListMetrics",
-      "sts:GetCallerIdentity"
-    ],
-    "Resource": "*"
-  }]
-}
-```
+The policy lives in `frontend/src/lib/awsPolicy.ts`. The connection screen, the in-app docs and the public `/security` page all read it from there, so edit it in that file only. Metadata only: no `s3:GetObject`, no `lambda:GetFunction`.
 
 ### Required Azure Permissions (Read-Only)
 

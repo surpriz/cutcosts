@@ -16,6 +16,7 @@ from app.models.user import User
 from app.models.user_action_pattern import UserActionPattern
 from app.services.ml_anonymization import anonymize_user_id
 from app.services.ml_data_collector import (
+    has_ml_consent,
     update_cost_trend_with_eliminated_waste,
     update_ml_training_data_with_user_action,
 )
@@ -38,8 +39,9 @@ async def track_user_action(
         cloud_account: Cloud account the resource belongs to
         db: Database session
     """
-    # Data collection is automatic (mentioned in CGV/Terms of Service)
-    # No frontend opt-in required - user agreed via CGV
+    if not await has_ml_consent(db, user.id):
+        return
+
     try:
         # Extract metadata
         metadata = resource.resource_metadata or {}

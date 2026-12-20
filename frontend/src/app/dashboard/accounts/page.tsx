@@ -7,6 +7,7 @@ import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { UpgradeDialog } from "@/components/subscription";
 import { accountsAPI } from "@/lib/api";
 import { Plus, Trash2, RefreshCw, CheckCircle, XCircle, HelpCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Edit, Info, AlertCircle } from "lucide-react";
+import { AWS_IAM_POLICY_JSON } from "@/lib/awsPolicy";
 
 export default function AccountsPage() {
   const { accounts, fetchAccounts, deleteAccount, isLoading } = useAccountStore();
@@ -192,63 +193,7 @@ function AccountCard({ account, onEdit, onDelete }: any) {
 function AWSCredentialsHelp() {
   const [copiedPolicy, setCopiedPolicy] = useState(false);
 
-  const iamPolicy = `{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": [
-      "ec2:Describe*",
-      "rds:Describe*",
-      "s3:List*",
-      "s3:Get*",
-      "s3:GetBucketLocation",
-      "s3:ListBucket",
-      "s3:ListBucketMultipartUploads",
-      "s3:ListAllMyBuckets",
-      "elasticloadbalancing:Describe*",
-      "fsx:Describe*",
-      "neptune:Describe*",
-      "neptune:List*",
-      "kafka:ListClusters",
-      "kafka:ListClustersV2",
-      "kafka:DescribeCluster",
-      "kafka:DescribeClusterV2",
-      "eks:ListClusters",
-      "eks:DescribeCluster",
-      "eks:ListNodegroups",
-      "eks:DescribeNodegroup",
-      "sagemaker:ListEndpoints",
-      "sagemaker:DescribeEndpoint",
-      "sagemaker:DescribeEndpointConfig",
-      "redshift:DescribeClusters",
-      "elasticache:DescribeCacheClusters",
-      "elasticache:DescribeReplicationGroups",
-      "globalaccelerator:ListAccelerators",
-      "globalaccelerator:ListListeners",
-      "globalaccelerator:ListEndpointGroups",
-      "kinesis:ListStreams",
-      "kinesis:DescribeStream",
-      "kinesis:DescribeStreamSummary",
-      "es:DescribeDomains",
-      "es:ListDomainNames",
-      "docdb:DescribeDBClusters",
-      "docdb:DescribeDBInstances",
-      "lambda:ListFunctions",
-      "lambda:GetFunction",
-      "lambda:GetFunctionConfiguration",
-      "lambda:GetProvisionedConcurrencyConfig",
-      "dynamodb:ListTables",
-      "dynamodb:DescribeTable",
-      "dynamodb:DescribeTimeToLive",
-      "ce:GetCostAndUsage",
-      "ce:GetCostForecast",
-      "cloudwatch:GetMetricStatistics",
-      "cloudwatch:ListMetrics",
-      "sts:GetCallerIdentity"
-    ],
-    "Resource": "*"
-  }]
-}`;
+  const iamPolicy = AWS_IAM_POLICY_JSON;
 
   const copyPolicy = () => {
     navigator.clipboard.writeText(iamPolicy);
