@@ -6,6 +6,11 @@ on:
       - master
   workflow_dispatch:  # Allow manual trigger
 
+# Staging and prod share the VPS: one deploy at a time, never cancelled midway.
+concurrency:
+  group: vps-deploy
+  cancel-in-progress: false
+
 jobs:
   # Run tests first - deployment blocked if tests fail
   test:
@@ -48,6 +53,7 @@ jobs:
 
             if [ "$DISK_USAGE" -gt 85 ]; then
                 echo "⚠️  Espace disque faible (${DISK_USAGE}%) - Nettoyage Docker..."
+                # Never --volumes: it would wipe the database of any stopped stack (staging included)
                 docker system prune -af
                 echo "✓ Nettoyage terminé"
             else
