@@ -18,7 +18,13 @@
 #
 # Usage:
 #   cd /opt/cloudwaste
-#   bash deployment/zero-downtime-deploy.sh
+#   bash deployment/zero-downtime-deploy.sh            # production (default)
+#
+#   cd /opt/cutcosts-staging
+#   DEPLOY_ENV=staging bash deployment/zero-downtime-deploy.sh
+#
+# Every setting below can be overridden by an env var; DEPLOY_ENV only picks
+# the defaults.
 #
 # ============================================================================
 
@@ -32,11 +38,41 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 # Configuration
-APP_DIR="/opt/cloudwaste"
-COMPOSE_FILE="deployment/docker-compose.prod.yml"
-ENV_FILE=".env.prod"
-STABLE_COMMIT_FILE="/opt/cloudwaste/.last_stable_commit"
+DEPLOY_ENV="${DEPLOY_ENV:-production}"
+
+if [ "$DEPLOY_ENV" == "staging" ]; then
+    APP_DIR="${APP_DIR:-/opt/cutcosts-staging}"
+    COMPOSE_FILE="${COMPOSE_FILE:-deployment/docker-compose.staging.yml}"
+    ENV_FILE="${ENV_FILE:-.env.staging}"
+    PUBLIC_URL="${PUBLIC_URL:-https://staging.cutcosts.tech}"
+    BACKEND_SERVICE="${BACKEND_SERVICE:-staging-backend}"
+    BACKEND_CONTAINER="${BACKEND_CONTAINER:-cutcosts_staging_backend}"
+    FRONTEND_CONTAINER="${FRONTEND_CONTAINER:-cutcosts_staging_frontend}"
+    # Staging has no nginx of its own: it is served by the prod one
+    RESTART_NGINX="${RESTART_NGINX:-false}"
+elif [ "$DEPLOY_ENV" == "production" ]; then
+    APP_DIR="${APP_DIR:-/opt/cloudwaste}"
+    COMPOSE_FILE="${COMPOSE_FILE:-deployment/docker-compose.prod.yml}"
+    ENV_FILE="${ENV_FILE:-.env.prod}"
+    PUBLIC_URL="${PUBLIC_URL:-https://cutcosts.tech}"
+    BACKEND_SERVICE="${BACKEND_SERVICE:-backend}"
+    BACKEND_CONTAINER="${BACKEND_CONTAINER:-cloudwaste_backend}"
+    FRONTEND_CONTAINER="${FRONTEND_CONTAINER:-cloudwaste_frontend}"
+    RESTART_NGINX="${RESTART_NGINX:-true}"
+else
+    echo "Unknown DEPLOY_ENV: $DEPLOY_ENV (expected production or staging)"
+    exit 1
+fi
+
+PROD_NGINX_CONTAINER="cloudwaste_nginx"
+# Prod is always routed; staging only once its nginx block is installed
+PUBLIC_ROUTE_READY="true"
+[ "$DEPLOY_ENV" == "staging" ] && PUBLIC_ROUTE_READY="false"
+NGINX_EXTRA_DIR="/etc/cutcosts/nginx"
+STABLE_COMMIT_FILE="${STABLE_COMMIT_FILE:-$APP_DIR/.last_stable_commit}"
 CURRENT_COMMIT=$(git rev-parse HEAD)
+
+export DEPLOY_ENV APP_DIR COMPOSE_FILE ENV_FILE
 
 # ============================================================================
 # Helper Functions
@@ -76,7 +112,7 @@ rollback() {
         export DOCKER_BUILDKIT=0
         docker compose -f "$COMPOSE_FILE" build --no-cache \
             --build-arg NEXT_PUBLIC_SENTRY_DSN="$NEXT_PUBLIC_SENTRY_DSN" \
-            --build-arg NEXT_PUBLIC_SENTRY_ENVIRONMENT="${NEXT_PUBLIC_SENTRY_ENVIRONMENT:-production}"
+            --build-arg NEXT_PUBLIC_SENTRY_ENVIRONMENT="${NEXT_PUBLIC_SENTRY_ENVIRONMENT:-$DEPLOY_ENV}"
         docker compose -f "$COMPOSE_FILE" up -d
 
         print_success "Rollback terminé - Application restaurée à la version stable"
@@ -88,12 +124,45 @@ rollback() {
 
         echo ""
         echo -e "${YELLOW}📋 Actions recommandées:${NC}"
-        echo "  1. Consultez les logs: docker logs cloudwaste_backend"
+        echo "  1. Consultez les logs: docker logs $BACKEND_CONTAINER"
         echo "  2. Vérifiez l'état: docker compose -f $COMPOSE_FILE ps"
         echo "  3. Utilisez le script de diagnostic: bash deployment/diagnose.sh"
         echo ""
 
         exit 1
+    fi
+}
+
+# Install/refresh the staging server block in the prod nginx, then reload it.
+# Only once the cert and htpasswd exist (otherwise nginx -t fails), and the
+# previous file comes back if the new one does not pass nginx -t.
+sync_staging_nginx() {
+    local conf="$NGINX_EXTRA_DIR/staging.conf"
+
+    # Checked from inside the nginx container: /etc/letsencrypt/live is root-only on the host
+    if ! docker exec "$PROD_NGINX_CONTAINER" test -f /etc/letsencrypt/live/staging.cutcosts.tech/fullchain.pem \
+        || [ ! -f "$NGINX_EXTRA_DIR/staging.htpasswd" ]; then
+        print_warning "Cert ou htpasswd staging absent : bloc nginx staging non installé (voir deployment/README.md)"
+        return 0
+    fi
+
+    if cmp -s deployment/nginx/staging.conf "$conf"; then
+        print_success "Bloc nginx staging déjà à jour"
+        PUBLIC_ROUTE_READY="true"
+        return 0
+    fi
+
+    [ -f "$conf" ] && cp "$conf" "$conf.previous"
+    cp deployment/nginx/staging.conf "$conf"
+
+    if docker exec "$PROD_NGINX_CONTAINER" nginx -t; then
+        docker exec "$PROD_NGINX_CONTAINER" nginx -s reload
+        PUBLIC_ROUTE_READY="true"
+        print_success "Bloc nginx staging installé, nginx rechargé"
+    else
+        print_error "nginx -t refuse le bloc staging, retour à l'ancien fichier"
+        if [ -f "$conf.previous" ]; then mv "$conf.previous" "$conf"; else rm -f "$conf"; fi
+        return 1
     fi
 }
 
@@ -172,7 +241,7 @@ while [ $BUILD_RETRY_COUNT -lt $MAX_BUILD_RETRIES ]; do
     # Note: Building sequentially (no --parallel) to reduce VPS resource usage and prevent BuildKit crashes
     if docker compose -f "$COMPOSE_FILE" build \
         --build-arg NEXT_PUBLIC_SENTRY_DSN="$NEXT_PUBLIC_SENTRY_DSN" \
-        --build-arg NEXT_PUBLIC_SENTRY_ENVIRONMENT="${NEXT_PUBLIC_SENTRY_ENVIRONMENT:-production}"; then
+        --build-arg NEXT_PUBLIC_SENTRY_ENVIRONMENT="${NEXT_PUBLIC_SENTRY_ENVIRONMENT:-$DEPLOY_ENV}"; then
         BUILD_SUCCESS=true
         print_success "Nouvelles images construites avec succès (avec variables Sentry)"
         break
@@ -204,7 +273,7 @@ sleep 10
 
 # Run migrations on new code
 print_step "Application des migrations de base de données..."
-docker compose -f "$COMPOSE_FILE" run --rm backend alembic upgrade head
+docker compose -f "$COMPOSE_FILE" run --rm "$BACKEND_SERVICE" alembic upgrade head
 
 # Start new containers with updated images
 print_step "Démarrage de tous les services avec les nouvelles images..."
@@ -227,7 +296,7 @@ FRONTEND_HEALTHY=false
 # Check backend health
 print_step "Test du backend..."
 while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-    if docker exec cloudwaste_backend curl -f http://localhost:8000/api/v1/health 2>/dev/null; then
+    if docker exec "$BACKEND_CONTAINER" curl -f http://localhost:8000/api/v1/health 2>/dev/null; then
         BACKEND_HEALTHY=true
         print_success "Backend est opérationnel"
         break
@@ -245,7 +314,7 @@ fi
 RETRY_COUNT=0
 print_step "Test du frontend..."
 while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-    if docker exec cloudwaste_frontend curl -f http://localhost:3000 2>/dev/null; then
+    if docker exec "$FRONTEND_CONTAINER" curl -f http://localhost:3000 2>/dev/null; then
         FRONTEND_HEALTHY=true
         print_success "Frontend est opérationnel"
         break
@@ -263,22 +332,41 @@ fi
 # Step 3.5: Restart Nginx to refresh DNS cache
 # ============================================================================
 
-print_step "Redémarrage de Nginx pour rafraîchir le cache DNS..."
-print_warning "Les nouveaux conteneurs ont des IPs différentes - Nginx doit rafraîchir son cache"
-docker compose -f "$COMPOSE_FILE" restart nginx
+if [ "$RESTART_NGINX" == "true" ]; then
+    # Validate first: a broken config would leave nginx (and prod) down after the restart
+    print_step "Validation de la configuration Nginx..."
+    docker compose -f "$COMPOSE_FILE" run --rm --no-deps nginx nginx -t
 
-print_step "Attente du redémarrage de Nginx..."
-sleep 10
+    print_step "Redémarrage de Nginx pour rafraîchir le cache DNS..."
+    print_warning "Les nouveaux conteneurs ont des IPs différentes - Nginx doit rafraîchir son cache"
+    docker compose -f "$COMPOSE_FILE" restart nginx
+
+    print_step "Attente du redémarrage de Nginx..."
+    sleep 10
+else
+    # Staging upstreams are resolved per request, no restart needed
+    print_step "Synchronisation du bloc nginx staging..."
+    sync_staging_nginx
+fi
 
 # ============================================================================
 # Step 4: External Health Checks (Public URL)
 # ============================================================================
 
-print_step "Vérification externe de l'application..."
+if [ "$PUBLIC_ROUTE_READY" != "true" ]; then
+    print_warning "Route publique pas encore en place, vérification externe sautée"
+else
+print_step "Vérification externe de l'application ($PUBLIC_URL)..."
 sleep 5
 
+# Staging sits behind basic auth: PUBLIC_CHECK_BASIC_AUTH=user:password in its env file
+CURL_AUTH=()
+if [ -n "$PUBLIC_CHECK_BASIC_AUTH" ]; then
+    CURL_AUTH=(-u "$PUBLIC_CHECK_BASIC_AUTH")
+fi
+
 # Test frontend via public URL
-FRONTEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://cutcosts.tech || echo "000")
+FRONTEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${CURL_AUTH[@]}" "$PUBLIC_URL" || echo "000")
 if [ "$FRONTEND_STATUS" == "200" ] || [ "$FRONTEND_STATUS" == "304" ]; then
     print_success "Frontend public: OK (HTTP $FRONTEND_STATUS)"
 else
@@ -287,12 +375,13 @@ else
 fi
 
 # Test backend via public URL
-API_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://cutcosts.tech/api/v1/health || echo "000")
+API_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$PUBLIC_URL/api/v1/health" || echo "000")
 if [ "$API_STATUS" == "200" ]; then
     print_success "API publique: OK (HTTP $API_STATUS)"
 else
     print_error "API publique: FAIL (HTTP $API_STATUS)"
     rollback
+fi
 fi
 
 # ============================================================================
@@ -331,6 +420,6 @@ echo "   • Aucune coupure de service détectée"
 echo "   • Rollback automatique activé pour les prochains déploiements"
 echo ""
 echo -e "${GREEN}🌐 Application en ligne:${NC}"
-echo "   • Site web: https://cutcosts.tech"
-echo "   • API Docs: https://cutcosts.tech/api/docs"
+echo "   • Site web: $PUBLIC_URL"
+echo "   • API Docs: $PUBLIC_URL/api/docs"
 echo ""

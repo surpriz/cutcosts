@@ -1,0 +1,177 @@
+# Staging stack, deployed from the `develop` branch to staging.cutcosts.tech.
+#
+# Runs on the production VPS next to the prod stack:
+# - its own compose project, database, Redis and volumes (nothing shared with prod);
+# - no nginx of its own: the prod nginx routes staging.cutcosts.tech to the
+#   `staging-backend` / `staging-frontend` aliases on the shared `cutcosts_edge` network;
+# - trimmed workers and memory caps so a staging build or scan cannot starve prod.
+#
+# The explicit project name matters: without it, compose would use the folder
+# name ("deployment"), the same as prod, and the volumes would collide.
+
+name: cutcosts_staging
+
+x-backend-env: &backend-env
+  env_file:
+    - ../.env.staging
+  environment:
+    - APP_ENV=staging
+    - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-cutcosts}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cutcosts_staging}
+    - REDIS_URL=redis://redis:6379/0
+    - CELERY_BROKER_URL=redis://redis:6379/0
+    - CELERY_RESULT_BACKEND=redis://redis:6379/0
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: cutcosts_staging_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cutcosts}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-cutcosts_staging}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cutcosts}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 256m
+    networks:
+      - internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: cutcosts_staging_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 96mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 128m
+    networks:
+      - internal
+
+  # Service names are prefixed on purpose: on the shared edge network, a plain
+  # "backend" would also answer for the prod backend and mix the two stacks.
+  staging-backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.prod
+    image: cutcosts_staging-backend
+    container_name: cutcosts_staging_backend
+    restart: unless-stopped
+    command: sh -c "./init_encryption.sh && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"
+    volumes:
+      - encryption_key:/encryption_key_data
+      - ../init_encryption.sh:/app/init_encryption.sh:ro
+    <<: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    mem_limit: 512m
+    networks:
+      - internal
+      - edge
+
+  celery_worker:
+    image: cutcosts_staging-backend
+    container_name: cutcosts_staging_celery_worker
+    restart: unless-stopped
+    command: sh -c "./init_encryption.sh && celery -A app.workers.celery_app worker --loglevel=info --concurrency=1"
+    volumes:
+      - encryption_key:/encryption_key_data
+      - ../init_encryption.sh:/app/init_encryption.sh:ro
+    <<: *backend-env
+    depends_on:
+      staging-backend:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    mem_limit: 768m
+    networks:
+      - internal
+
+  celery_beat:
+    image: cutcosts_staging-backend
+    container_name: cutcosts_staging_celery_beat
+    restart: unless-stopped
+    command: sh -c "./init_encryption.sh && celery -A app.workers.celery_app beat --loglevel=info"
+    volumes:
+      - encryption_key:/encryption_key_data
+      - ../init_encryption.sh:/app/init_encryption.sh:ro
+    <<: *backend-env
+    depends_on:
+      staging-backend:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    mem_limit: 256m
+    networks:
+      - internal
+
+  staging-frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.prod
+      args:
+        NEXT_PUBLIC_API_URL: https://staging.cutcosts.tech
+        NEXT_PUBLIC_APP_NAME: CutCosts
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        NEXT_PUBLIC_SENTRY_ENVIRONMENT: staging
+    container_name: cutcosts_staging_frontend
+    restart: unless-stopped
+    env_file:
+      - ../.env.staging
+    environment:
+      - NODE_ENV=production
+      - HOSTNAME=0.0.0.0
+      # SSR (pricing page) calls the API directly: the public URL is behind basic auth
+      - API_INTERNAL_URL=http://staging-backend:8000
+      - NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging
+    depends_on:
+      - staging-backend
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    mem_limit: 512m
+    networks:
+      - internal
+      - edge
+
+volumes:
+  postgres_data:
+  redis_data:
+  encryption_key:
+
+networks:
+  internal:
+    driver: bridge
+  # Created by the prod compose file (deployment/docker-compose.prod.yml).
+  edge:
+    external: true
+    name: cutcosts_edge

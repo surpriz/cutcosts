@@ -110,6 +110,23 @@ class TestCORSOriginValidation:
         assert "https" in error_str.lower()
         assert "production" in error_str.lower()
 
+    def test_reject_http_in_staging_non_localhost(self):
+        """Staging is publicly reachable, so it gets the same HTTPS rule as production."""
+        with pytest.raises(ValidationError) as exc_info:
+            Settings(
+                APP_ENV="staging",
+                DATABASE_URL="postgresql+asyncpg://user:pass@localhost:5432/db",
+                REDIS_URL="redis://localhost:6379/0",
+                CELERY_BROKER_URL="redis://localhost:6379/0",
+                CELERY_RESULT_BACKEND="redis://localhost:6379/0",
+                SECRET_KEY="test-secret",
+                ENCRYPTION_KEY="test-encryption-key-32-bytes-long",
+                JWT_SECRET_KEY="test-jwt-secret",
+                ALLOWED_ORIGINS=["http://staging.cutcosts.tech"],
+            )
+
+        assert "https" in str(exc_info.value).lower()
+
     def test_reject_origin_without_scheme(self):
         """Test that origins without scheme (http:// or https://) are rejected."""
         with pytest.raises(ValidationError) as exc_info:
