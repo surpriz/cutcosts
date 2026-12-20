@@ -242,5 +242,44 @@
       "account": "Sur demande, votre compte CutCosts et toutes ses données sont supprimés sous {days} jours.",
       "anonymized": "Si vous l'avez accepté, des statistiques anonymisées, sans identifiant de compte, sont collectées pour améliorer la détection. Elles ne sont pas rattachées à votre compte."
     }
+  },
+  "subscriptionPage": {
+    "title": "Abonnement",
+    "subtitle": "Gérez votre abonnement et votre facturation",
+    "retry": "Réessayer",
+    "noSubscription": "Aucun abonnement actif",
+    "viewPlans": "Voir les offres",
+    "currentPlan": "Offre actuelle",
+    "currentPlanHint": "Votre offre en cours",
+    "price": "Prix",
+    "pricePerMonth": "{price}/mois",
+    "nextBilling": "Prochaine facturation",
+    "cancelNotice": "Votre abonnement s'arrêtera à la fin de la période en cours.",
+    "manageBilling": "Gérer la facturation",
+    "upgrade": "Changer d'offre",
+    "usageTitle": "Utilisation",
+    "usageHint": "Utilisation de ce mois-ci",
+    "scans": "Scans",
+    "scansUsed": "{used} / {limit} utilisés",
+    "unlimited": "∞",
+    "scanLimitWarning": "Vous approchez de votre limite de scans.",
+    "unlimitedScans": "Scans illimités",
+    "cloudAccounts": "Comptes cloud",
+    "accountLimit": "Limite : {limit}",
+    "unlimitedAccounts": "Comptes cloud illimités",
+    "featuresTitle": "Fonctionnalités de l'offre",
+    "featuresHint": "Ce qui est inclus dans votre offre {plan}",
+    "upgradeAll": "Changer d'offre pour tout débloquer",
+    "status": {
+      "active": "active",
+      "canceled": "résiliée",
+      "past_due": "paiement en retard",
+      "incomplete": "incomplète",
+      "trialing": "essai"
+    },
+    "features": {
+      "wasteDetection": "Détection des ressources orphelines",
+      "costInsights": "Pistes d'optimisation des coûts"
+    }
   }
 }
