@@ -35,6 +35,14 @@ class UserSubscription(Base):
         index=True,
     )
 
+    # Tenant. Billing is still read per user until V1-11 moves it to the organization.
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     # Stripe data
     stripe_subscription_id: Mapped[str | None] = mapped_column(
         String(255),

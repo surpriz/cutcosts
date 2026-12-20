@@ -195,10 +195,7 @@ async def stripe_webhook(
 
     payload = await request.body()
 
-    # Debug logging for webhook signature
-    logger.info(f"Webhook signature (first 40 chars): {stripe_signature[:40] if stripe_signature else 'None'}...")
-    logger.info(f"Expected webhook secret (first 20 chars): {settings.STRIPE_WEBHOOK_SECRET[:20]}...")
-    logger.info(f"Payload size: {len(payload)} bytes")
+    logger.info(f"Stripe webhook received, payload size: {len(payload)} bytes")
 
     try:
         event = stripe.Webhook.construct_event(

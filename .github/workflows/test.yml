@@ -64,12 +64,22 @@ jobs:
           ruff check app/ || echo "⚠️ Backend lint warnings detected - please fix progressively"
         continue-on-error: true
 
+      - name: Lint and type-check the 2027 foundations (blocking)
+        run: |
+          cd backend
+          pip install mypy
+          FOUNDATIONS="app/domain app/checks app/core/tenancy.py app/services/audit.py app/services/organizations.py app/models/organization.py app/models/finding.py"
+          ruff check $FOUNDATIONS
+          mypy $FOUNDATIONS --follow-imports=silent
+
       - name: Run tests with coverage
         run: |
           cd backend
           pytest -v --cov=app --cov-report=xml
         env:
           DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test_db
+          # Run the suite on PostgreSQL, like production (SQLite hides FK errors)
+          TEST_DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test_db
           REDIS_URL: redis://localhost:6379/0
           SECRET_KEY: test-secret-key-for-ci
           JWT_SECRET_KEY: test-jwt-secret-key-for-ci
@@ -117,6 +127,11 @@ jobs:
         run: |
           cd frontend
           npm run type-check || true  # Don't fail on type errors yet
+
+      - name: Unit tests
+        run: |
+          cd frontend
+          npm test
 
       - name: Build application
         run: |

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isProviderEnabled } from "@/lib/providers";
 import { useAccountStore } from "@/stores/useAccountStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { UpgradeDialog } from "@/components/subscription";
@@ -393,6 +394,7 @@ function ProviderSelector({ onSelectProvider, onClose }: { onSelectProvider: (pr
         </button>
 
         {/* Azure Card */}
+        {isProviderEnabled("azure") && (
         <button
           onClick={() => onSelectProvider("azure")}
           className="flex flex-col items-center gap-4 rounded-xl border-2 border-blue-200 bg-blue-50 p-6 transition-all hover:border-blue-400 hover:bg-blue-100 hover:shadow-lg"
@@ -405,8 +407,10 @@ function ProviderSelector({ onSelectProvider, onClose }: { onSelectProvider: (pr
             <p className="mt-1 text-sm text-gray-600">Connect your Azure subscription</p>
           </div>
         </button>
+        )}
 
         {/* GCP Card */}
+        {isProviderEnabled("gcp") && (
         <button
           onClick={() => onSelectProvider("gcp")}
           className="flex flex-col items-center gap-4 rounded-xl border-2 border-red-200 bg-red-50 p-6 transition-all hover:border-red-400 hover:bg-red-100 hover:shadow-lg"
@@ -419,8 +423,10 @@ function ProviderSelector({ onSelectProvider, onClose }: { onSelectProvider: (pr
             <p className="mt-1 text-sm text-gray-600">Connect your GCP project</p>
           </div>
         </button>
+        )}
 
         {/* Microsoft 365 Card */}
+        {isProviderEnabled("microsoft365") && (
         <button
           onClick={() => onSelectProvider("microsoft365")}
           className="flex flex-col items-center gap-4 rounded-xl border-2 border-green-200 bg-green-50 p-6 transition-all hover:border-green-400 hover:bg-green-100 hover:shadow-lg"
@@ -433,6 +439,7 @@ function ProviderSelector({ onSelectProvider, onClose }: { onSelectProvider: (pr
             <p className="mt-1 text-sm text-gray-600">Connect SharePoint & OneDrive</p>
           </div>
         </button>
+        )}
       </div>
 
       <div className="mt-6 flex justify-end">

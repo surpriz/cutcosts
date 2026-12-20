@@ -1,0 +1,26 @@
+/**
+ * Cloud providers that accept NEW connections.
+ *
+ * Azure, GCP and Microsoft 365 are frozen until they can connect without a
+ * stored secret: existing accounts keep working, new ones are refused by the
+ * API. Keep this in sync with ENABLED_PROVIDERS on the backend.
+ */
+export const ALL_PROVIDERS = ["aws", "azure", "gcp", "microsoft365"] as const;
+export type CloudProvider = (typeof ALL_PROVIDERS)[number];
+
+export function parseEnabledProviders(raw: string | undefined): CloudProvider[] {
+  const wanted = (raw ?? "aws")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  const enabled = ALL_PROVIDERS.filter((provider) => wanted.includes(provider));
+  return enabled.length > 0 ? enabled : ["aws"];
+}
+
+export const ENABLED_PROVIDERS: CloudProvider[] = parseEnabledProviders(
+  process.env.NEXT_PUBLIC_ENABLED_PROVIDERS
+);
+
+export function isProviderEnabled(provider: string): boolean {
+  return ENABLED_PROVIDERS.includes(provider as CloudProvider);
+}

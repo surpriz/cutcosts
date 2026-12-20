@@ -1,0 +1,39 @@
+{
+  "common": {
+    "popular": "Populaire",
+    "selected": "Sélectionné"
+  },
+  "providers": {
+    "aws": {
+      "name": "Amazon Web Services",
+      "description": "Repérez les volumes, snapshots et instances inutilisés, et ce qu'ils vous coûtent"
+    },
+    "azure": {
+      "name": "Microsoft Azure",
+      "description": "Repérez les disques non attachés, les VM inutilisées et les ressources orphelines"
+    },
+    "gcp": {
+      "name": "Google Cloud Platform",
+      "description": "Identifiez les instances inactives et le stockage inutilisé"
+    },
+    "microsoft365": {
+      "name": "Microsoft 365",
+      "description": "Repérez les licences inutilisées et les partages à risque"
+    }
+  },
+  "onboarding": {
+    "addAccount": {
+      "title": "Connectez votre premier compte cloud",
+      "subtitle": "Choisissez votre fournisseur cloud pour voir ce qu'il gaspille",
+      "connectedTitle": "Compte connecté !",
+      "connectedBody": "{count, plural, one {Vous avez connecté # compte cloud.} other {Vous avez connecté # comptes cloud.}} Vous pouvez lancer votre premier scan !",
+      "continue": "Passer à l'étape suivante",
+      "readyTitle": "Prêt à connecter ?",
+      "readyBody": "Vous allez être redirigé vers la page de configuration pour connecter votre compte cloud.",
+      "goToSetup": "Configurer mon compte",
+      "later": "Plus tard",
+      "securityNote": "Vos identifiants sont chiffrés avant d'être enregistrés.",
+      "moreProvidersSoon": "Azure et Google Cloud reviennent avec une connexion qui ne stocke aucun secret."
+    }
+  }
+}

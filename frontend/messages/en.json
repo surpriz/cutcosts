@@ -1,0 +1,39 @@
+{
+  "common": {
+    "popular": "Popular",
+    "selected": "Selected"
+  },
+  "providers": {
+    "aws": {
+      "name": "Amazon Web Services",
+      "description": "Find unused volumes, snapshots and instances, and what they cost you"
+    },
+    "azure": {
+      "name": "Microsoft Azure",
+      "description": "Find unattached disks, unused VMs and orphaned resources"
+    },
+    "gcp": {
+      "name": "Google Cloud Platform",
+      "description": "Identify idle compute instances and unused storage"
+    },
+    "microsoft365": {
+      "name": "Microsoft 365",
+      "description": "Find unused licences and risky sharing settings"
+    }
+  },
+  "onboarding": {
+    "addAccount": {
+      "title": "Connect Your First Cloud Account",
+      "subtitle": "Choose your cloud provider to see what it wastes",
+      "connectedTitle": "Account Connected!",
+      "connectedBody": "{count, plural, one {You've connected # cloud account.} other {You've connected # cloud accounts.}} You're ready to run your first scan!",
+      "continue": "Continue to Next Step",
+      "readyTitle": "Ready to Connect?",
+      "readyBody": "You'll be redirected to the account setup page to connect your cloud account.",
+      "goToSetup": "Go to Account Setup",
+      "later": "I'll Do This Later",
+      "securityNote": "Your credentials are encrypted before they are stored.",
+      "moreProvidersSoon": "Azure and Google Cloud are coming back with a connection that stores no secret."
+    }
+  }
+}

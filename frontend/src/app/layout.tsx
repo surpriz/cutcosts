@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 import "./globals.css";
 import { CookieBanner } from "@/components/legal/CookieBanner";
 import { StructuredData } from "@/components/seo/StructuredData";
@@ -107,22 +109,27 @@ export const viewport = {
   themeColor: "#2563eb",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+
   return (
-    <html lang="en">
+    <html lang={locale}>
       <head>
         <StructuredData />
       </head>
       <body className={`${instrumentSans.variable} ${jetbrainsMono.variable} ${inter.variable} font-sans`}>
-        <SentryProvider>
-          {children}
-          <CookieBanner />
-          <DialogProvider />
-        </SentryProvider>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <SentryProvider>
+            {children}
+            <CookieBanner />
+            <DialogProvider />
+          </SentryProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );
