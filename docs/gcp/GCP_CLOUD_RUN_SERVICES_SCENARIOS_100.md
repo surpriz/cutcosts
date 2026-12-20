@@ -2388,20 +2388,20 @@ gcloud config set project YOUR_PROJECT_ID
 pip install google-cloud-run google-cloud-monitoring google-cloud-logging
 
 # 1.4 Configurer permissions Service Account (read-only)
-gcloud iam service-accounts create cloudwaste-scanner \
-    --display-name="CloudWaste Scanner"
+gcloud iam service-accounts create cutcosts-scanner \
+    --display-name="CutCosts Scanner"
 
 gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
-    --member="serviceAccount:cloudwaste-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+    --member="serviceAccount:cutcosts-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
     --role="roles/run.viewer"
 
 gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
-    --member="serviceAccount:cloudwaste-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+    --member="serviceAccount:cutcosts-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
     --role="roles/monitoring.viewer"
 
 # Créer et télécharger key
 gcloud iam service-accounts keys create ~/cloudwaste-key.json \
-    --iam-account=cloudwaste-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com
+    --iam-account=cutcosts-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com
 
 export GOOGLE_APPLICATION_CREDENTIALS=~/cloudwaste-key.json
 ```
@@ -2640,7 +2640,7 @@ gcloud run services list --region=us-central1 --filter="metadata.name~test-"
 - `run.googleapis.com/container/instance_count` - Nombre d'instances
 - `run.googleapis.com/container/startup_latencies` - Cold start latency
 
-### CloudWaste Documentation
+### CutCosts Documentation
 - [GCP.md](./GCP.md) - Listing 27 ressources GCP
 - [GCP_COMPUTE_ENGINE_SCENARIOS_100.md](./GCP_COMPUTE_ENGINE_SCENARIOS_100.md) - Related VMs
 
@@ -2667,4 +2667,4 @@ gcloud run services list --region=us-central1 --filter="metadata.name~test-"
 **Dernière mise à jour :** 3 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

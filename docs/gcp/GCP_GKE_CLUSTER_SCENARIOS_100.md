@@ -1,4 +1,4 @@
-# CloudWaste - Couverture 100% GCP GKE Clusters
+# CutCosts - Couverture 100% GCP GKE Clusters
 
 **Resource Type:** `Compute : GKE Clusters (Google Kubernetes Engine)`
 **Provider:** Google Cloud Platform (GCP)
@@ -1557,7 +1557,7 @@ gcloud services enable monitoring.googleapis.com
 ```bash
 # Ajouter permissions GKE
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/container.viewer"
 
 # Permissions Kubernetes (via RBAC dans clusters)
@@ -2047,7 +2047,7 @@ gcloud container clusters delete test-no-workloads-cluster --zone=europe-north1-
 - [Cluster Autoscaler](https://cloud.google.com/kubernetes-engine/docs/concepts/cluster-autoscaler)
 - [GKE Monitoring](https://cloud.google.com/stackdriver/docs/solutions/gke)
 
-### CloudWaste Documentation
+### CutCosts Documentation
 
 - [GCP.md](./GCP.md) - Listing complet 27 ressources GCP
 - [GCP_COMPUTE_ENGINE_SCENARIOS_100.md](./GCP_COMPUTE_ENGINE_SCENARIOS_100.md) - Compute Instances
@@ -2066,4 +2066,4 @@ gcloud container clusters delete test-no-workloads-cluster --zone=europe-north1-
 **Dernière mise à jour :** 2 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

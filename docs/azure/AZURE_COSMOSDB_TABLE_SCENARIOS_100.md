@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Cosmos DB Table API
+# 📊 CutCosts - Couverture 100% Azure Cosmos DB Table API
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Cosmos DB Table API !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Cosmos DB Table API !
 
 ## 🎯 Scénarios Couverts (12/12 = 100%)
 
@@ -305,7 +305,7 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure 
 ```bash
 # 1. Créer Service Principal
 az ad sp create-for-rbac \
-  --name "CloudWaste-CosmosDB-Reader" \
+  --name "CutCosts-CosmosDB-Reader" \
   --role "Reader" \
   --scopes "/subscriptions/{subscription-id}"
 
@@ -336,7 +336,7 @@ az role assignment list \
 
 1. **Compte Azure actif** avec Service Principal
 2. **Permissions requises** (voir section ci-dessus)
-3. **CloudWaste backend** avec azure-monitor-query==1.3.0 installé
+3. **CutCosts backend** avec azure-monitor-query==1.3.0 installé
 4. **Resource Group de test** : `cloudwaste-tests-cosmosdb`
 5. **Variables d'environnement** :
    ```bash
@@ -423,7 +423,7 @@ for i in range(36000):  # 1 heure
 ```bash
 # Attendre 30 jours OU modifier detection_rules pour min_observation_days=0
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1209,7 +1209,7 @@ az cosmosdb delete -g $RG -n $ACCOUNT_NAME --yes --no-wait
    ```
 
 3. **Filtre resource_groups trop restrictif**
-   - Vérifier `cloud_account.resource_groups` dans CloudWaste
+   - Vérifier `cloud_account.resource_groups` dans CutCosts
 
 **Fix** :
 ```bash
@@ -1355,7 +1355,7 @@ az role assignment create \
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour Azure Cosmos DB Table API avec :
+CutCosts atteint **100% de couverture** pour Azure Cosmos DB Table API avec :
 
 ✅ **12 scénarios implémentés** (8 Phase 1 + 4 Phase 2)
 ✅ **ROI exceptionnel** : Jusqu'à 90% d'économies (Scénario 1)
@@ -1367,7 +1367,7 @@ CloudWaste atteint **100% de couverture** pour Azure Cosmos DB Table API avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour Azure Cosmos DB Table API. Nous identifions les comptes qui devraient utiliser Azure Table Storage (90% d'économies), les RU sur-provisionnés (70% d'économies), et les configurations inutiles (multi-region en dev, continuous backup, analytical storage). Économies moyennes : $50,000/an pour 10 comptes avec recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour Azure Cosmos DB Table API. Nous identifions les comptes qui devraient utiliser Azure Table Storage (90% d'économies), les RU sur-provisionnés (70% d'économies), et les configurations inutiles (multi-region en dev, continuous backup, analytical storage). Économies moyennes : $50,000/an pour 10 comptes avec recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

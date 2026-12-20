@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% AWS EKS Clusters
+# 📊 CutCosts - Couverture 100% AWS EKS Clusters
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EKS (Elastic Kubernetes Service) Clusters !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS EKS (Elastic Kubernetes Service) Clusters !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -1599,7 +1599,7 @@ Waste: $747.50/mois = $8,970/an pour Fargate inapproprié
 
 ## 📊 CloudWatch Metrics Analysis Complete
 
-CloudWaste utilise les CloudWatch metrics suivantes pour la détection EKS :
+CutCosts utilise les CloudWatch metrics suivantes pour la détection EKS :
 
 ### Core Metrics (EC2 Nodes)
 
@@ -1796,7 +1796,7 @@ def test_scan_eks_low_utilization():
 - Régions: us-east-1, eu-west-1
 - Coût actuel: $5,985/mois = **$71,820/an**
 
-**Détection CloudWaste (Avant Optimisation):**
+**Détection CutCosts (Avant Optimisation):**
 
 | Scénario | Clusters | Coût Actuel/Mois | Action | Économie/Mois |
 |----------|----------|------------------|--------|---------------|
@@ -1819,7 +1819,7 @@ def test_scan_eks_low_utilization():
 % réduction coût EKS: 67% (de $71,820 à $− impossiblement négatif)
 Correction: Économies basées sur waste détecté, pas total actuel
 Économies réelles: $6,729/mois × 12 = $80,748/an de gaspillage évité
-ROI CloudWaste: $80,748 économisés - $0 coût outil = Immediate positive ROI
+ROI CutCosts: $80,748 économisés - $0 coût outil = Immediate positive ROI
 Temps implémentation: 3-4 semaines (mix quick wins + migrations)
 ```
 
@@ -1933,7 +1933,7 @@ ORDER BY month DESC;
 
 ### Minimum Read-Only Policy
 
-CloudWaste requires **STRICT READ-ONLY** permissions for EKS scanning. Cette politique IAM inclut toutes les permissions nécessaires pour les 10 scénarios de détection.
+CutCosts requires **STRICT READ-ONLY** permissions for EKS scanning. Cette politique IAM inclut toutes les permissions nécessaires pour les 10 scénarios de détection.
 
 ```json
 {
@@ -2012,13 +2012,13 @@ aws iam create-user --user-name cloudwaste-eks-scanner
 ```bash
 # Créer la policy custom
 aws iam create-policy \
-  --policy-name CloudWasteEKSReadOnly \
+  --policy-name CutCostsEKSReadOnly \
   --policy-document file://cloudwaste-eks-policy.json
 
 # Attacher au user
 aws iam attach-user-policy \
   --user-name cloudwaste-eks-scanner \
-  --policy-arn arn:aws:iam::123456789012:policy/CloudWasteEKSReadOnly
+  --policy-arn arn:aws:iam::123456789012:policy/CutCostsEKSReadOnly
 ```
 
 **Step 3: Create Access Keys**
@@ -2026,7 +2026,7 @@ aws iam attach-user-policy \
 aws iam create-access-key --user-name cloudwaste-eks-scanner
 ```
 
-> ⚠️ **IMPORTANT**: Stocker les credentials de manière sécurisée (encrypted at rest) dans la base de données CloudWaste.
+> ⚠️ **IMPORTANT**: Stocker les credentials de manière sécurisée (encrypted at rest) dans la base de données CutCosts.
 
 ### Cross-Account Role Setup (Recommended)
 
@@ -2058,16 +2058,16 @@ EOF
 
 # Créer le role
 aws iam create-role \
-  --role-name CloudWasteEKSScanner \
+  --role-name CutCostsEKSScanner \
   --assume-role-policy-document file://trust-policy.json
 
 # Attacher la policy
 aws iam attach-role-policy \
-  --role-name CloudWasteEKSScanner \
-  --policy-arn arn:aws:iam::222222222222:policy/CloudWasteEKSReadOnly
+  --role-name CutCostsEKSScanner \
+  --policy-arn arn:aws:iam::222222222222:policy/CutCostsEKSReadOnly
 ```
 
-**Dans CloudWaste (Assume Role):**
+**Dans CutCosts (Assume Role):**
 
 ```python
 import boto3
@@ -2075,7 +2075,7 @@ import boto3
 # Assume role dans le compte target
 sts = boto3.client('sts')
 assumed_role = sts.assume_role(
-    RoleArn='arn:aws:iam::222222222222:role/CloudWasteEKSScanner',
+    RoleArn='arn:aws:iam::222222222222:role/CutCostsEKSScanner',
     RoleSessionName='cloudwaste-scan',
     ExternalId='cloudwaste-unique-external-id'
 )
@@ -2132,7 +2132,7 @@ Pour les métriques Kubernetes avancées (CPU/Memory par node), installer **metr
 # Dans le cluster EKS
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
 
-# Créer ServiceAccount + Role pour CloudWaste
+# Créer ServiceAccount + Role pour CutCosts
 cat <<EOF | kubectl apply -f -
 apiVersion: v1
 kind: ServiceAccount
@@ -2307,7 +2307,7 @@ aws cloudwatch list-metrics \
 ### Problem 4: Spot termination detected as waste
 
 **Symptom:**
-Le scanner CloudWaste détecte un node Spot comme "unhealthy" alors qu'il s'agit d'une **interruption Spot normale** (AWS reclaim capacity).
+Le scanner CutCosts détecte un node Spot comme "unhealthy" alors qu'il s'agit d'une **interruption Spot normale** (AWS reclaim capacity).
 
 **Root Cause:**
 Spot instances reçoivent un **2-minute warning** avant termination. Le node passe en état `NotReady` puis `Terminated`, ce qui peut être confondu avec un node défaillant.
@@ -2364,7 +2364,7 @@ API endpoint /version not supported for K8s 1.19
 **Root Cause:**
 - EKS K8s versions **1.21 et antérieures** entrent en Extended Support (coûts +$0.60/h)
 - Certaines APIs deprecated/removed (ex: `autoscaling/v2beta1` → `autoscaling/v2`)
-- CloudWaste doit supporter les anciennes versions pour les détecter
+- CutCosts doit supporter les anciennes versions pour les détecter
 
 **Solution: Version-Aware Detection**
 ```python
@@ -2449,12 +2449,9 @@ done
 - [EKS Workshop - Cost Optimization](https://www.eksworkshop.com/beginner/150_spotnodegroups/)
 - [Fargate vs EC2 Cost Calculator](https://calculator.aws/#/createCalculator/EKS)
 
-### CloudWaste Resources
+### CutCosts Resources
 
-- [CloudWaste GitHub Repository](https://github.com/cloudwaste/cloudwaste)
-- [CloudWaste API Documentation](https://docs.cloudwaste.io/api/)
-- [Detection Rules Configuration](https://docs.cloudwaste.io/detection-rules/eks/)
-- [Slack Community](https://cloudwaste.slack.com/) - Support & discussions
+- [CutCosts GitHub Repository](https://github.com/surpriz/cutcosts)
 
 ### Community & Support
 
@@ -2532,6 +2529,5 @@ done
 
 ---
 
-*Generated by CloudWaste Documentation Team - [cloudwaste.io](https://cloudwaste.io)*
 *Last Updated: 2024-01-15*
 

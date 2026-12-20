@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% AWS Load Balancers
+# 📊 CutCosts - Couverture 100% AWS Load Balancers
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Load Balancers (ALB/NLB/CLB/GWLB) !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS Load Balancers (ALB/NLB/CLB/GWLB) !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -1762,7 +1762,7 @@ aws cloudwatch get-metric-statistics \
 REGION="us-east-1"
 LB_ARN="arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/my-alb/50dc6c495c0c9188"
 
-echo "=== CloudWaste Load Balancer Waste Detection ==="
+echo "=== CutCosts Load Balancer Waste Detection ==="
 echo "Region: $REGION"
 echo "Load Balancer: $LB_ARN"
 echo ""
@@ -1804,7 +1804,7 @@ echo "=== Test Complete ==="
 
 ### Case Study: Entreprise avec 20 Load Balancers
 
-#### Configuration Initiale (Avant CloudWaste)
+#### Configuration Initiale (Avant CutCosts)
 
 | Type | Quantité | Coût Unitaire | Coût Total/Mois | Waste Détecté |
 |------|----------|---------------|-----------------|---------------|
@@ -1813,7 +1813,7 @@ echo "=== Test Complete ==="
 | CLB | 3 | $18/mois | $54/mois | 3 CLBs (100%) |
 | **Total** | **20** | - | **$428/mois** | **11 LBs waste** |
 
-#### Répartition du Gaspillage (Analyse CloudWaste)
+#### Répartition du Gaspillage (Analyse CutCosts)
 
 | Scénario | Nombre | Coût/Mois | Coût/An | Action |
 |----------|--------|-----------|---------|--------|
@@ -1829,7 +1829,7 @@ echo "=== Test Complete ==="
 | **10. clb_migration** | 3 CLBs | $54 | $648 | 🔄 Migrate to ALB |
 | **TOTAL WASTE** | **11 LBs** | **$242/mois** | **$2,928/an** | - |
 
-#### Configuration Optimale (Après CloudWaste)
+#### Configuration Optimale (Après CutCosts)
 
 | Type | Quantité | Coût Unitaire | Coût Total/Mois | Économie |
 |------|----------|---------------|-----------------|----------|
@@ -1849,7 +1849,7 @@ Réduction Load Balancers: 20 → 12 (-40%)
 Réduction Coût: $428 → $243/mois (-43%)
 
 Time to Value: Immédiat (détection automatique)
-Investissement CloudWaste: $0 (outil interne)
+Investissement CutCosts: $0 (outil interne)
 
 ROI: ∞ (gain sans coût d'implémentation)
 ```
@@ -1858,7 +1858,7 @@ ROI: ∞ (gain sans coût d'implémentation)
 
 ## 🔐 Permissions IAM Complètes
 
-### Policy JSON pour CloudWaste Scanner
+### Policy JSON pour CutCosts Scanner
 
 ```json
 {
@@ -1940,24 +1940,24 @@ ROI: ∞ (gain sans coût d'implémentation)
 ```bash
 # 1. Créer la policy
 aws iam create-policy \
-  --policy-name CloudWaste-LoadBalancer-ReadOnly \
+  --policy-name CutCosts-LoadBalancer-ReadOnly \
   --policy-document file://cloudwaste-lb-policy.json \
-  --description "Read-only access for CloudWaste Load Balancer scanner"
+  --description "Read-only access for CutCosts Load Balancer scanner"
 
 # 2. Créer le role
 aws iam create-role \
-  --role-name CloudWaste-Scanner-Role \
+  --role-name CutCosts-Scanner-Role \
   --assume-role-policy-document file://trust-policy.json \
-  --description "CloudWaste scanner execution role"
+  --description "CutCosts scanner execution role"
 
 # 3. Attacher la policy au role
 aws iam attach-role-policy \
-  --role-name CloudWaste-Scanner-Role \
-  --policy-arn arn:aws:iam::123456789012:policy/CloudWaste-LoadBalancer-ReadOnly
+  --role-name CutCosts-Scanner-Role \
+  --policy-arn arn:aws:iam::123456789012:policy/CutCosts-LoadBalancer-ReadOnly
 
 # 4. Attacher managed policies nécessaires
 aws iam attach-role-policy \
-  --role-name CloudWaste-Scanner-Role \
+  --role-name CutCosts-Scanner-Role \
   --policy-arn arn:aws:iam::aws:policy/CloudWatchReadOnlyAccess
 ```
 
@@ -1981,12 +1981,12 @@ An error occurred (AccessDenied) when calling the DescribeLoadBalancers operatio
 ```bash
 # Vérifier les permissions IAM actuelles
 aws iam get-user-policy \
-  --user-name cloudwaste-scanner \
+  --user-name cutcosts-scanner \
   --policy-name LoadBalancerReadOnly
 
 # Vérifier les policies attachées
 aws iam list-attached-user-policies \
-  --user-name cloudwaste-scanner
+  --user-name cutcosts-scanner
 
 # Tester avec --debug pour voir les détails
 aws elbv2 describe-load-balancers --debug
@@ -2122,11 +2122,11 @@ aws elbv2 describe-load-balancers --region us-east-1 \
 
 ```bash
 #!/bin/bash
-# quick_scan.sh - CloudWaste Load Balancer Quick Scan
+# quick_scan.sh - CutCosts Load Balancer Quick Scan
 
 REGION="${1:-us-east-1}"
 
-echo "🔍 CloudWaste - Load Balancer Waste Detection"
+echo "🔍 CutCosts - Load Balancer Waste Detection"
 echo "Region: $REGION"
 echo ""
 
@@ -2230,5 +2230,5 @@ done
 **Total scenarios:** 10 (7 Phase 1 + 3 Phase 2)
 **Total lines:** ~2,100 lignes
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Load Balancers (ALB/NLB/CLB/GWLB) ! 🎉
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS Load Balancers (ALB/NLB/CLB/GWLB) ! 🎉
 

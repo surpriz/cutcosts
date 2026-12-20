@@ -1703,7 +1703,7 @@ def detect_high_job_failure_rate(subscription_id: str) -> list:
 
 ```json
 {
-  "Name": "CloudWaste HDInsight Scanner",
+  "Name": "CutCosts HDInsight Scanner",
   "Description": "Read-only access to HDInsight clusters and metrics for waste detection",
   "Actions": [
     "Microsoft.HDInsight/clusters/read",
@@ -1721,8 +1721,8 @@ def detect_high_job_failure_rate(subscription_id: str) -> list:
 ### Service Principal Setup
 
 ```bash
-# Create service principal for CloudWaste
-az ad sp create-for-rbac --name "CloudWaste-HDInsight-Scanner" \
+# Create service principal for CutCosts
+az ad sp create-for-rbac --name "CutCosts-HDInsight-Scanner" \
   --role "Reader" \
   --scopes "/subscriptions/{subscription-id}"
 
@@ -2281,7 +2281,7 @@ def calculate_cluster_cost_enhanced(cluster) -> float:
 | **Total** | **5 clusters** | **$35,416** | **$424,992** |
 
 **ROI Calculation:**
-- CloudWaste subscription: $500/month
+- CutCosts subscription: $500/month
 - Waste identified: $35,416/month
 - Net savings: $34,916/month
 - **ROI: 6,983% annually**
@@ -2308,7 +2308,7 @@ def calculate_cluster_cost_enhanced(cluster) -> float:
 | **Total** | **50 clusters** | **$316,830** | **$3,801,960** |
 
 **ROI Calculation:**
-- CloudWaste subscription: $2,000/month (enterprise)
+- CutCosts subscription: $2,000/month (enterprise)
 - Waste identified: $316,830/month
 - Net savings: $314,830/month
 - **ROI: 18,890% annually**
@@ -2324,7 +2324,7 @@ def calculate_cluster_cost_enhanced(cluster) -> float:
 
 **Scenario A: Pre-Production Validation**
 - Organization plans to deploy 10 new Spark clusters
-- CloudWaste analysis shows 60% can be replaced with Synapse Spark (serverless)
+- CutCosts analysis shows 60% can be replaced with Synapse Spark (serverless)
 - **Avoided Cost: $50,000/month = $600,000/year**
 
 **Scenario B: Cluster Consolidation**
@@ -2350,7 +2350,7 @@ def calculate_cluster_cost_enhanced(cluster) -> float:
 2. Build Scenarios 1-10 (stopped, never used, premium storage, no autoscale, etc.)
 3. Create cost calculation engine
 4. Test with 5 sample clusters
-5. Deploy to CloudWaste backend
+5. Deploy to CutCosts backend
 
 **Expected Results:**
 - 10 detection scenarios operational
@@ -2379,7 +2379,7 @@ def calculate_cluster_cost_enhanced(cluster) -> float:
 
 ### Phase 3: Frontend Integration (Week 5)
 
-**Goal**: Display HDInsight waste in CloudWaste dashboard.
+**Goal**: Display HDInsight waste in CutCosts dashboard.
 
 **Tasks:**
 1. Add HDInsight resource type to frontend
@@ -2396,7 +2396,7 @@ def calculate_cluster_cost_enhanced(cluster) -> float:
 
 ### Phase 4: Automated Remediation (Week 6-8)
 
-**Goal**: Allow CloudWaste to automatically fix waste (with user approval).
+**Goal**: Allow CutCosts to automatically fix waste (with user approval).
 
 **Tasks:**
 1. Implement autoscale enablement via Azure SDK
@@ -2407,8 +2407,8 @@ def calculate_cluster_cost_enhanced(cluster) -> float:
 
 **Expected Results:**
 - Users can enable "Auto-Fix" mode for HDInsight
-- CloudWaste automatically enables autoscale on flagged clusters
-- CloudWaste downsizes oversized head nodes
+- CutCosts automatically enables autoscale on flagged clusters
+- CutCosts downsizes oversized head nodes
 - 80% of waste remediated automatically
 
 ---
@@ -2478,6 +2478,6 @@ def calculate_cluster_cost_enhanced(cluster) -> float:
 
 **Document Version**: 1.0
 **Last Updated**: 2025-10-29
-**Authors**: CloudWaste Team
+**Authors**: CutCosts Team
 **Coverage**: 18 waste detection scenarios (100% comprehensive)
 **Estimated Detection Value**: $35,000 - $320,000/month per organization

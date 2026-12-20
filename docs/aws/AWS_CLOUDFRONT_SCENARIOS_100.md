@@ -1,6 +1,6 @@
-# 🌐 CloudWaste - Couverture 100% AWS CloudFront (CDN)
+# 🌐 CutCosts - Couverture 100% AWS CloudFront (CDN)
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS CloudFront !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS CloudFront !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -288,7 +288,7 @@ Price Class 100 : 50 TB × $0.085 = $4,250/mois
 IMPORTANT : Price Class 100 = Latency potentially higher pour users hors US/Europe
 ```
 
-**Recommandation CloudWaste :**
+**Recommandation CutCosts :**
 - Analyser géolocalisation traffic (CloudWatch Logs)
 - Si >90% traffic d'une région → switch to Price Class 100
 - Économie typique : **$500-$2,000/mois** per distribution
@@ -1797,8 +1797,8 @@ Benefit :
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-CloudFront-ReadOnly --policy-document file://cloudfront-policy.json
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudFront-ReadOnly
+   aws iam create-policy --policy-name CutCosts-CloudFront-ReadOnly --policy-document file://cloudfront-policy.json
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudFront-ReadOnly
    ```
 
 3. **Variables d'environnement** :
@@ -1839,7 +1839,7 @@ Benefit :
 
 ### Affirmation Produit
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS CloudFront, incluant les optimizations avancées basées sur CloudWatch metrics et analyse de configuration. Nous identifions en moyenne 40-60% d'économies sur les coûts CDN avec des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS CloudFront, incluant les optimizations avancées basées sur CloudWatch metrics et analyse de configuration. Nous identifions en moyenne 40-60% d'économies sur les coûts CDN avec des recommandations actionnables automatiques."**
 
 ### USP (Unique Selling Proposition)
 

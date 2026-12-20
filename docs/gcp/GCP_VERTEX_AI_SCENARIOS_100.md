@@ -1,4 +1,4 @@
-# CloudWaste - Couverture 100% GCP Vertex AI
+# CutCosts - Couverture 100% GCP Vertex AI
 
 **Resource Type:** `AI/ML : Vertex AI`
 **Provider:** Google Cloud Platform (GCP)
@@ -342,7 +342,7 @@ Feature Store:
 TOTAL: $2,758.61/mois (~$33,103/an)
 ```
 
-#### Scénario 4 : Waste Typique (Avant CloudWaste)
+#### Scénario 4 : Waste Typique (Avant CutCosts)
 
 ```
 Endpoints:
@@ -1826,11 +1826,11 @@ gcloud services enable monitoring.googleapis.com
 ```bash
 # Ajouter permissions Vertex AI
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/aiplatform.user"
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/monitoring.viewer"
 
 export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/cloudwaste-key.json"
@@ -2140,7 +2140,7 @@ gcloud ai models delete $MODEL_ID \
 - [Feature Store Guide](https://cloud.google.com/vertex-ai/docs/featurestore/overview)
 - [Monitoring Metrics](https://cloud.google.com/monitoring/api/metrics_gcp#gcp-aiplatform)
 
-### CloudWaste Documentation
+### CutCosts Documentation
 
 - [GCP.md](./GCP.md) - Listing 27 ressources GCP
 - [GCP_COMPUTE_ENGINE_SCENARIOS_100.md](./GCP_COMPUTE_ENGINE_SCENARIOS_100.md)
@@ -2177,4 +2177,4 @@ gcloud ai models delete $MODEL_ID \
 **Dernière mise à jour :** 2 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

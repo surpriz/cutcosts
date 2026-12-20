@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Load Balancer & Application Gateway
+# 📊 CutCosts - Couverture 100% Azure Load Balancer & Application Gateway
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Load Balancer & Application Gateway !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Load Balancer & Application Gateway !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -495,7 +495,7 @@ az network lb show \
   --output json
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "load_balancer_no_backend_instances",
@@ -610,7 +610,7 @@ az network lb show \
 # Il faut utiliser Azure Monitor ou SDK Python
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "load_balancer_all_backends_unhealthy",
@@ -684,7 +684,7 @@ az network lb show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "load_balancer_no_inbound_rules",
@@ -727,7 +727,7 @@ az network lb list \
   --output table
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "load_balancer_basic_sku_retired",
@@ -819,7 +819,7 @@ az network application-gateway show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "application_gateway_no_backend_targets",
@@ -884,7 +884,7 @@ az network application-gateway show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "application_gateway_stopped",
@@ -944,7 +944,7 @@ az network lb show \
 # 4. Dans un environnement de test, modifier creation timestamp à -30 jours
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "load_balancer_never_used",
@@ -1043,7 +1043,7 @@ az monitor metrics list \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "load_balancer_no_traffic",
@@ -1120,7 +1120,7 @@ az monitor metrics list \
   --output json
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "application_gateway_no_requests",
@@ -1230,7 +1230,7 @@ az monitor metrics list \
   --output json
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "application_gateway_underutilized",
@@ -1269,7 +1269,7 @@ Azure CLI n'expose pas directement l'endpoint pour requêter le health status de
 
 **Solution:**
 ```python
-# Utiliser Azure SDK Python dans CloudWaste
+# Utiliser Azure SDK Python dans CutCosts
 from azure.mgmt.network import NetworkManagementClient
 
 network_client = NetworkManagementClient(credential, subscription_id)
@@ -1355,7 +1355,7 @@ az monitor metrics list \
 ### **Problème 4: "Load Balancer shows high cost but is unused"**
 
 **Symptôme:**
-CloudWaste détecte $18.25/mois pour un LB Standard "idle".
+CutCosts détecte $18.25/mois pour un LB Standard "idle".
 
 **Explication:**
 - Standard Load Balancer facture un coût fixe (~$18.25/mois) même sans trafic
@@ -1370,7 +1370,7 @@ az network lb delete --resource-group $RG --name $LB_NAME
 
 Si le LB est en standby pour disaster recovery:
 ```bash
-# Ajouter un tag pour exclure de CloudWaste
+# Ajouter un tag pour exclure de CutCosts
 az network lb update \
   --resource-group $RG \
   --name $LB_NAME \
@@ -1382,7 +1382,7 @@ az network lb update \
 ### **Problème 5: "Application Gateway cost is very high"**
 
 **Symptôme:**
-CloudWaste détecte $300-500/mois pour App Gateway.
+CutCosts détecte $300-500/mois pour App Gateway.
 
 **Explication:**
 - **WAF_v2** coûte plus cher que **Standard_v2** (~$60/mois de différence fixe)
@@ -1508,7 +1508,7 @@ az network lb list -g $RG --query "[].{Name:name, SKU:sku.name, BackendPools:len
 az network application-gateway list -g $RG --query "[].{Name:name, SKU:sku.name, State:operationalState}" --output table
 
 echo ""
-echo "⏳ Now run CloudWaste scan to detect these scenarios!"
+echo "⏳ Now run CutCosts scan to detect these scenarios!"
 echo ""
 echo "🧹 Cleanup command:"
 echo "az group delete --name $RG --yes --no-wait"
@@ -1556,11 +1556,11 @@ chmod +x test-all-lb-scenarios.sh
 
 #### **2. Migration Basic → Standard obligatoire**
 
-> "Basic Load Balancer a été retiré le 30 septembre 2025. Sans détection automatique, vos services peuvent subir des interruptions. CloudWaste identifie tous les Basic LB et guide la migration vers Standard."
+> "Basic Load Balancer a été retiré le 30 septembre 2025. Sans détection automatique, vos services peuvent subir des interruptions. CutCosts identifie tous les Basic LB et guide la migration vers Standard."
 
 #### **3. Load Balancers "fantômes"**
 
-> "30-40% des Load Balancers Standard ne transportent AUCUN trafic mais génèrent $18.25/mois de coût fixe. CloudWaste détecte ces LB orphelins en analysant Azure Monitor métriques."
+> "30-40% des Load Balancers Standard ne transportent AUCUN trafic mais génèrent $18.25/mois de coût fixe. CutCosts détecte ces LB orphelins en analysant Azure Monitor métriques."
 
 #### **4. Downgrade vers Basic Tier pour économiser 80%**
 
@@ -1568,7 +1568,7 @@ chmod +x test-all-lb-scenarios.sh
 
 #### **5. Conformité et gouvernance**
 
-> "Load Balancers sans règles ou sans backend = faille de sécurité potentielle. CloudWaste identifie ces configurations dangereuses pour renforcer votre posture cloud."
+> "Load Balancers sans règles ou sans backend = faille de sécurité potentielle. CutCosts identifie ces configurations dangereuses pour renforcer votre posture cloud."
 
 ---
 

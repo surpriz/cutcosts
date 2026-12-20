@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% AWS OpenSearch Domains
+# 📊 CutCosts - Couverture 100% AWS OpenSearch Domains
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS OpenSearch Domains !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS OpenSearch Domains !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -502,7 +502,7 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Op
 2. **Permissions requises** (Read-Only) :
    ```bash
    # 1. Vérifier permissions OpenSearch (OBLIGATOIRE pour Phase 1)
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name OpenSearchReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name OpenSearchReadOnly
 
    # Si absent, créer policy managed
    cat > opensearch-policy.json <<EOF
@@ -526,16 +526,16 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Op
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-OpenSearch-ReadOnly --policy-document file://opensearch-policy.json
+   aws iam create-policy --policy-name CutCosts-OpenSearch-ReadOnly --policy-document file://opensearch-policy.json
 
    # Attacher policy à user
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-OpenSearch-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-OpenSearch-ReadOnly
 
    # 2. Vérifier les permissions
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
    ```
 
-3. **CloudWaste backend** avec Phase 2 déployé (boto3 OpenSearch + CloudWatch integration)
+3. **CutCosts backend** avec Phase 2 déployé (boto3 OpenSearch + CloudWatch integration)
 4. **Variables d'environnement** :
    ```bash
    export AWS_REGION="us-east-1"
@@ -598,7 +598,7 @@ echo "Wait 30 days OR modify detection_rules min_idle_days=0 for immediate test"
 
 **Test** :
 ```bash
-# Attendre 30 jours OU modifier detection_rules dans CloudWaste pour min_idle_days=0
+# Attendre 30 jours OU modifier detection_rules dans CutCosts pour min_idle_days=0
 
 # Query CloudWatch metrics pour vérifier zéro activity
 aws cloudwatch get-metric-statistics \
@@ -623,7 +623,7 @@ aws cloudwatch get-metric-statistics \
   --query 'Datapoints[].Average' \
   --output table
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -733,7 +733,7 @@ aws cloudwatch get-metric-statistics \
   --query 'Datapoints[].Average' \
   --output table
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -843,7 +843,7 @@ aws cloudwatch get-metric-statistics \
   --query 'Datapoints[].Average' \
   --output table
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -920,7 +920,7 @@ aws cloudwatch get-metric-statistics \
   --query 'Datapoints[].Maximum' \
   --output table
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -989,7 +989,7 @@ echo "Non-business hours = 78% of time = 78% waste"
 # Check domain tags
 aws opensearch list-tags --arn arn:aws:es:$AWS_REGION:$AWS_ACCOUNT_ID:domain/$DOMAIN_NAME
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1108,7 +1108,7 @@ aws cloudwatch get-metric-statistics \
   --query 'Datapoints[].Average' \
   --output table
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1261,7 +1261,7 @@ aws cloudwatch get-metric-statistics \
 
 # Should return all 0 values
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1345,7 +1345,7 @@ if [ $EXCESS_SNAPSHOTS -gt 0 ]; then
   echo "Excess snapshots: $EXCESS_SNAPSHOTS"
 fi
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1498,7 +1498,7 @@ OpenSearch domains génèrent coûts élevés depuis création (instance hours +
 
 ### Affirmation Produit :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS OpenSearch Domains, incluant les optimisations avancées basées sur CloudWatch metrics et analyse de tendances. Nous identifions en moyenne 40-60% d'économies sur les coûts OpenSearch avec des recommandations actionnables automatiques et tracking du gaspillage déjà engagé."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS OpenSearch Domains, incluant les optimisations avancées basées sur CloudWatch metrics et analyse de tendances. Nous identifions en moyenne 40-60% d'économies sur les coûts OpenSearch avec des recommandations actionnables automatiques et tracking du gaspillage déjà engagé."**
 
 ### Pitch Client :
 
@@ -1515,7 +1515,7 @@ OpenSearch domains génèrent coûts élevés depuis création (instance hours +
 - **Coût caché** : 20 domains × 50% waste × $150/domain avg = **$1,500/mois gaspillés** = $18,000/an
 - **Already wasted** : Cumul peut atteindre $10,000+ sur 6 mois avant détection
 
-**Solution CloudWaste** :
+**Solution CutCosts** :
 - ✅ Détection automatique de **10 scénarios de gaspillage**
 - ✅ Scan quotidien avec alertes temps réel
 - ✅ CloudWatch metrics integration (SearchRate, IndexingRate, CPU, Memory)
@@ -1528,7 +1528,7 @@ OpenSearch domains génèrent coûts élevés depuis création (instance hours +
 **Différenciateurs vs Concurrents** :
 - **AWS Trusted Advisor** : Détecte SEULEMENT idle domains basique (1/10 scénarios), pas de calcul "already wasted"
 - **AWS Cost Explorer** : Affiche coûts mais aucune recommandation OpenSearch-specific
-- **CloudWaste** : **10/10 scénarios** + CloudWatch metrics + already wasted tracking + UltraWarm detection + trend analysis
+- **CutCosts** : **10/10 scénarios** + CloudWatch metrics + already wasted tracking + UltraWarm detection + trend analysis
 
 **USP (Unique Selling Proposition)** :
 - Seule solution qui calcule **"already wasted"** pour chaque domain (impact psychologique client)
@@ -1588,10 +1588,10 @@ docker-compose restart celery_worker
 1. **Permission "es:DescribeDomain" manquante**
    ```bash
    # Vérifier
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-OpenSearch-ReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name CutCosts-OpenSearch-ReadOnly
 
    # Fix
-   aws iam put-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-OpenSearch-ReadOnly --policy-document '{
+   aws iam put-user-policy --user-name cutcosts-scanner --policy-name CutCosts-OpenSearch-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1603,7 +1603,7 @@ docker-compose restart celery_worker
 
 2. **Région AWS incorrecte**
    - OpenSearch domains sont régionaux (pas globaux)
-   - Vérifier que la région configurée dans CloudWaste contient des domains
+   - Vérifier que la région configurée dans CutCosts contient des domains
    ```bash
    # Lister domains dans région
    aws opensearch list-domain-names --region us-east-1 --query "DomainNames[].DomainName" --output table
@@ -1790,10 +1790,10 @@ cat > opensearch-policy.json <<EOF
 }
 EOF
 
-aws iam create-policy --policy-name CloudWaste-OpenSearch-ReadOnly --policy-document file://opensearch-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-OpenSearch-ReadOnly
+aws iam create-policy --policy-name CutCosts-OpenSearch-ReadOnly --policy-document file://opensearch-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-OpenSearch-ReadOnly
 
-# 4. Vérifier backend CloudWaste
+# 4. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i "opensearch\|cloudwatch"
 ```
 
@@ -1823,7 +1823,7 @@ done
 # NE PAS envoyer de requêtes (keep idle)
 echo "Domain created idle. Wait 30 days OR modify detection_rules min_idle_days=0"
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1881,7 +1881,7 @@ aws opensearch describe-domain --domain-name my-domain \
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour AWS OpenSearch Domains avec :
+CutCosts atteint **100% de couverture** pour AWS OpenSearch Domains avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **~1,450 lignes de code** de détection avancée CloudWatch
@@ -1893,7 +1893,7 @@ CloudWaste atteint **100% de couverture** pour AWS OpenSearch Domains avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS OpenSearch Domains, incluant les optimisations avancées basées sur CloudWatch metrics et analyse de tendances. Nous identifions en moyenne 40-60% d'économies (jusqu'à $730/mois par domain UltraWarm unused) avec tracking du gaspillage déjà engagé (jusqu'à $1,460 pour 2 mois UltraWarm idle) et des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS OpenSearch Domains, incluant les optimisations avancées basées sur CloudWatch metrics et analyse de tendances. Nous identifions en moyenne 40-60% d'économies (jusqu'à $730/mois par domain UltraWarm unused) avec tracking du gaspillage déjà engagé (jusqu'à $1,460 pour 2 mois UltraWarm idle) et des recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

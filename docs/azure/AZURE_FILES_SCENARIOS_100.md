@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Files Shares
+# 📊 CutCosts - Couverture 100% Azure Files Shares
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Files (SMB/NFS file shares) !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Files (SMB/NFS file shares) !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -468,7 +468,7 @@ Les utilisateurs peuvent personnaliser la détection via l'API `/api/v1/detectio
 
 ---
 
-## 🚀 Intégration avec CloudWaste
+## 🚀 Intégration avec CutCosts
 
 ### Activation
 Azure Files détection s'active automatiquement lors des scans Azure :

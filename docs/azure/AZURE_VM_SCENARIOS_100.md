@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Virtual Machine
+# 📊 CutCosts - Couverture 100% Azure Virtual Machine
 
-CloudWaste vise **100% des scénarios de gaspillage** pour Azure Virtual Machines !
+CutCosts vise **100% des scénarios de gaspillage** pour Azure Virtual Machines !
 
 ## 🎯 Scénarios Couverts (10/10 pour objectif 100%)
 
@@ -320,7 +320,7 @@ CloudWaste vise **100% des scénarios de gaspillage** pour Azure Virtual Machine
      --query "[?roleDefinitionName=='Reader' || roleDefinitionName=='Monitoring Reader']" \
      -o table
    ```
-3. **CloudWaste backend** avec Phase 2 déployé
+3. **CutCosts backend** avec Phase 2 déployé
 4. **Resource Group de test** : `cloudwaste-tests`
 5. **Variables d'environnement** :
    ```bash
@@ -361,7 +361,7 @@ az vm show -g $RESOURCE_GROUP -n test-deallocated-vm -d \
 ```bash
 # Attendre 30 jours OU modifier detection_rules min_stopped_days=0
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -425,7 +425,7 @@ az vm show -g $RESOURCE_GROUP -n test-stopped-not-deallocated -d \
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste (détection à 7 jours par défaut)
+# Lancer scan CutCosts (détection à 7 jours par défaut)
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -496,7 +496,7 @@ az vm delete -g $RESOURCE_GROUP -n test-stopped-not-deallocated --yes
    ```
 
 2. **Filtre resource_groups trop restrictif**
-   - Check `cloud_account.resource_groups` dans CloudWaste
+   - Check `cloud_account.resource_groups` dans CutCosts
    - Laisser vide pour scanner tous les RGs
 
 3. **VMs trop jeunes** (< `min_age_days`)
@@ -745,7 +745,7 @@ az monitor metrics list --resource <vm-id> \
 
 ### Affirmation Produit :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour Azure Virtual Machines, incluant le scénario CRITIQUE des VMs 'stopped not deallocated' qui coûtent le prix complet même éteintes. Nous identifions en moyenne 40-60% d'économies sur les coûts VM avec des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour Azure Virtual Machines, incluant le scénario CRITIQUE des VMs 'stopped not deallocated' qui coûtent le prix complet même éteintes. Nous identifions en moyenne 40-60% d'économies sur les coûts VM avec des recommandations actionnables automatiques."**
 
 ### Pitch Client :
 
@@ -757,7 +757,7 @@ az monitor metrics list --resource <vm-id> \
 - Old generation SKUs coûtent 20-30% plus cher pour mêmes specs
 - Workloads batch/dev/test en Regular VMs alors que Spot = 60-90% moins cher
 
-**Solution CloudWaste** :
+**Solution CutCosts** :
 - ✅ Détection automatique de **10 scénarios de gaspillage**
 - ✅ **Scénario CRITIQUE** : VMs stopped not deallocated (full price!)
 - ✅ Scan quotidien avec alertes temps réel
@@ -769,13 +769,13 @@ az monitor metrics list --resource <vm-id> \
 **Différenciateurs vs Concurrents** :
 - **Azure Advisor** : Détecte idle/underutilized mais PAS "stopped not deallocated" ⚠️
 - **Azure Cost Management** : Affiche coûts mais pas de détection proactive
-- **CloudWaste** : **10/10 scénarios** + détection CRITIQUE stopped-not-deallocated + métriques temps réel + ROI tracking
+- **CutCosts** : **10/10 scénarios** + détection CRITIQUE stopped-not-deallocated + métriques temps réel + ROI tracking
 
 ---
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **60% de couverture actuelle** pour Azure Virtual Machine avec objectif **100%** :
+CutCosts atteint **60% de couverture actuelle** pour Azure Virtual Machine avec objectif **100%** :
 
 ✅ **6 scénarios IMPLÉMENTÉS** (60% coverage)
 🔄 **4 scénarios À IMPLÉMENTER** (pour atteindre 100%)

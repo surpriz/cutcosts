@@ -1,4 +1,4 @@
-# 📊 CloudWaste - Couverture 100% Azure Databases
+# 📊 CutCosts - Couverture 100% Azure Databases
 
 ## 🎯 Scénarios Couverts (15/15 = 100%)
 
@@ -2387,8 +2387,8 @@ Organisation avec $500k/an Azure spend:
 - Over-provisioning moyen: 40% (études FinOps)
 - Waste évitable: $60k-80k/an
 
-ROI CloudWaste: $60k-80k économisés
-Coût CloudWaste: ~$10k/an
+ROI CutCosts: $60k-80k économisés
+Coût CutCosts: ~$10k/an
 ROI Net: $50k-70k/an (500-700% ROI)
 ```
 
@@ -2405,7 +2405,7 @@ SQL Pool DW1000c (Data Warehouse):
 - Waste: $8,040/mois = $96,480/an
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Détecter SQL Pools idle >80% du temps
 - Recommander pause automatique (via Logic Apps)
 - ROI: **$96,480/an par pool** identifié
@@ -2427,7 +2427,7 @@ Container "Orders" (e-commerce):
 Économie: $2,044/mois = $24,528/an par container
 ```
 
-**CloudWaste ROI**: 25 containers → **$610,700/an** économisés
+**CutCosts ROI**: 25 containers → **$610,700/an** économisés
 
 #### 4. **SQL Database: DTU vs vCore vs Serverless**
 
@@ -2455,7 +2455,7 @@ Option 3 - Start/Stop manuel:
 Économie vs provisioned 24/7: $1,348-1,587/an
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Détecter databases avec uptime <50%
 - Recommander Serverless ou automation start/stop
 - ROI: **$1,400/an par database** dev/test
@@ -2479,7 +2479,7 @@ Si stopped 50% du temps:
 Économie: $3,598/an (48% savings)
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Détecter servers idle >7 jours
 - Recommander stop ou automation
 - ROI: **$3,600/an par server** identifié
@@ -2502,7 +2502,7 @@ Si stopped 50% du temps:
 | Redis cache over-sized | 8 | $312/mois | $29,952 |
 | **TOTAL** | **93** | | **$378,684/an** |
 
-**CloudWaste Pricing**: ~$15,000-25,000/an (100 databases)
+**CutCosts Pricing**: ~$15,000-25,000/an (100 databases)
 **ROI Net**: **$353,684/an (1,415% ROI)**
 **Payback Period**: **< 3 semaines**
 
@@ -2815,7 +2815,7 @@ Si stopped 50% du temps:
 
 set -e
 
-echo "🚀 CloudWaste - Test Azure Database Scenarios"
+echo "🚀 CutCosts - Test Azure Database Scenarios"
 echo "=============================================="
 
 # Variables
@@ -2882,7 +2882,7 @@ az group delete --name $RG_NAME --yes --no-wait
 echo ""
 echo "✅ All tests completed!"
 echo "   Total wasteful cost detected: ~\$850/mois"
-echo "   Run CloudWaste scanner to detect these resources"
+echo "   Run CutCosts scanner to detect these resources"
 ```
 
 **Usage**:
@@ -2925,5 +2925,5 @@ chmod +x test-all-database-scenarios.sh
 ---
 
 **Dernière mise à jour**: 2025-01-28
-**Auteur**: CloudWaste Documentation Team
+**Auteur**: CutCosts Documentation Team
 **Version**: 1.0.0

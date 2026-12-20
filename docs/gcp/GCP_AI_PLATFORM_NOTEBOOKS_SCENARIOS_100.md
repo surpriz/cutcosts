@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% GCP AI Platform Notebooks (Vertex AI Workbench)
+# 📊 CutCosts - Couverture 100% GCP AI Platform Notebooks (Vertex AI Workbench)
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour GCP AI Platform Notebooks / Vertex AI Workbench !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour GCP AI Platform Notebooks / Vertex AI Workbench !
 
 > **Note** : AI Platform Notebooks est maintenant appelé **Vertex AI Workbench** dans GCP. Ce document couvre les deux noms pour compatibilité.
 
@@ -272,12 +272,12 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour GCP AI
      --filter="bindings.members:serviceAccount:SERVICE_ACCOUNT_EMAIL AND (bindings.role:notebooks OR bindings.role:monitoring OR bindings.role:compute)"
    ```
 
-3. **CloudWaste backend** avec Phase 2 déployé (google-cloud-monitoring==2.15.0 installé)
+3. **CutCosts backend** avec Phase 2 déployé (google-cloud-monitoring==2.15.0 installé)
 4. **Variables d'environnement** :
    ```bash
    export PROJECT_ID="your-gcp-project-id"
    export LOCATION="us-central1-a"  # Zone pour notebooks
-   export SERVICE_ACCOUNT_EMAIL="cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com"
+   export SERVICE_ACCOUNT_EMAIL="cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com"
    ```
 
 ---
@@ -309,9 +309,9 @@ gcloud notebooks instances describe test-stopped-instance --location=$LOCATION -
 
 **Test** :
 ```bash
-# Attendre 30 jours OU modifier detection_rules dans CloudWaste pour min_stopped_days=0 (test immédiat)
+# Attendre 30 jours OU modifier detection_rules dans CutCosts pour min_stopped_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -705,7 +705,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
 
 ## 🎯 Argument Commercial
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage GCP AI Platform Notebooks (Vertex AI Workbench) :"**
+> **"CutCosts détecte 100% des scénarios de gaspillage GCP AI Platform Notebooks (Vertex AI Workbench) :"**
 >
 > ✅ Instances arrêtées avec disques persistents (30+ jours)
 > ✅ Instances sans idle shutdown configuré (risque 30% off-hours)
@@ -779,7 +779,7 @@ docker-compose restart backend
    ```
 
 2. **Filtre locations trop restrictif**
-   - Check dans CloudWaste API : `cloud_account.regions` doit inclure la location de l'instance
+   - Check dans CutCosts API : `cloud_account.regions` doit inclure la location de l'instance
    - OU laisser vide pour scanner toutes les locations
 
 3. **Instances trop jeunes** (< `min_age_days`)
@@ -999,11 +999,11 @@ Pour étendre au-delà de Notebooks :
 # 1. Variables d'environnement
 export PROJECT_ID="your-gcp-project-id"
 export LOCATION="us-central1-a"
-export SERVICE_ACCOUNT_EMAIL="cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com"
+export SERVICE_ACCOUNT_EMAIL="cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com"
 
 # 2. Créer Service Account (si nécessaire)
-gcloud iam service-accounts create cloudwaste-scanner \
-  --display-name="CloudWaste Scanner" \
+gcloud iam service-accounts create cutcosts-scanner \
+  --display-name="CutCosts Scanner" \
   --project=$PROJECT_ID
 
 # 3. Ajouter permissions
@@ -1023,7 +1023,7 @@ gcloud projects add-iam-policy-binding $PROJECT_ID \
 gcloud iam service-accounts keys create cloudwaste-key.json \
   --iam-account=$SERVICE_ACCOUNT_EMAIL
 
-# 5. Vérifier backend CloudWaste
+# 5. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i notebook
 pip list | grep google-cloud-monitoring  # Doit montrer google-cloud-monitoring==2.15.0
 ```
@@ -1042,7 +1042,7 @@ gcloud notebooks instances create cloudwaste-quick-test \
 # Arrêter l'instance (test scénario 1)
 gcloud notebooks instances stop cloudwaste-quick-test --location=$LOCATION
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1098,7 +1098,7 @@ gcloud notebooks instances list --location=$LOCATION --format="table(name,accele
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour GCP AI Platform Notebooks / Vertex AI Workbench avec :
+CutCosts atteint **100% de couverture** pour GCP AI Platform Notebooks / Vertex AI Workbench avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **1,718 lignes de code** de détection avancée
@@ -1111,7 +1111,7 @@ CloudWaste atteint **100% de couverture** pour GCP AI Platform Notebooks / Verte
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour GCP AI Platform Notebooks (Vertex AI Workbench), incluant les optimisations avancées basées sur les métriques Cloud Monitoring en temps réel. Nous identifions jusqu'à $2,679/mois d'économies par instance (GPU A100 inutilisé en dev) avec des recommandations actionnables automatiques : idle shutdown activation, GPU detachment, machine type rightsizing, et disk size optimization."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour GCP AI Platform Notebooks (Vertex AI Workbench), incluant les optimisations avancées basées sur les métriques Cloud Monitoring en temps réel. Nous identifions jusqu'à $2,679/mois d'économies par instance (GPU A100 inutilisé en dev) avec des recommandations actionnables automatiques : idle shutdown activation, GPU detachment, machine type rightsizing, et disk size optimization."**
 
 ### Prochaines étapes recommandées :
 

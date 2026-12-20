@@ -1,4 +1,4 @@
-# CloudWaste - Couverture 100% GCP Disk Snapshots
+# CutCosts - Couverture 100% GCP Disk Snapshots
 
 **Resource Type:** `Compute : Disk Snapshots`
 **Provider:** Google Cloud Platform (GCP)
@@ -1662,11 +1662,11 @@ gcloud services enable logging.googleapis.com
 ```bash
 # Ajouter permissions Compute Engine
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/compute.viewer"
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/logging.viewer"
 
 export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/cloudwaste-key.json"
@@ -1927,7 +1927,7 @@ gcloud compute disks delete test-disk-untagged --zone=$ZONE --quiet
 - [Snapshot Schedules](https://cloud.google.com/compute/docs/disks/scheduled-snapshots)
 - [Resource Policies](https://cloud.google.com/compute/docs/disks/scheduled-snapshots#create_snapshot_schedule)
 
-### CloudWaste Documentation
+### CutCosts Documentation
 
 - [GCP.md](./GCP.md) - Listing 27 ressources GCP
 - [GCP_PERSISTENT_DISK_SCENARIOS_100.md](./GCP_PERSISTENT_DISK_SCENARIOS_100.md) - Related resource
@@ -1957,4 +1957,4 @@ gcloud compute disks delete test-disk-untagged --zone=$ZONE --quiet
 **Dernière mise à jour :** 2 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

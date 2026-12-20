@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% GCP Dataflow Jobs
+# 📊 CutCosts - Couverture 100% GCP Dataflow Jobs
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour GCP Dataflow Jobs !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour GCP Dataflow Jobs !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -284,12 +284,12 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour GCP Da
      --filter="bindings.members:serviceAccount:SERVICE_ACCOUNT_EMAIL AND (bindings.role:dataflow OR bindings.role:monitoring OR bindings.role:compute)"
    ```
 
-3. **CloudWaste backend** avec Phase 2 déployé (google-cloud-monitoring==2.15.0 installé)
+3. **CutCosts backend** avec Phase 2 déployé (google-cloud-monitoring==2.15.0 installé)
 4. **Variables d'environnement** :
    ```bash
    export PROJECT_ID="your-gcp-project-id"
    export REGION="us-central1"
-   export SERVICE_ACCOUNT_EMAIL="cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com"
+   export SERVICE_ACCOUNT_EMAIL="cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com"
    export TEMP_LOCATION="gs://your-bucket/temp"
    export STAGING_LOCATION="gs://your-bucket/staging"
    ```
@@ -338,9 +338,9 @@ gcloud dataflow jobs list --region=$REGION --filter="name:test-failing-job" --fo
 
 **Test** :
 ```bash
-# Attendre 7 jours OU modifier detection_rules dans CloudWaste pour min_failed_days=0 (test immédiat)
+# Attendre 7 jours OU modifier detection_rules dans CutCosts pour min_failed_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -900,7 +900,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
 
 ## 🎯 Argument Commercial
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage GCP Dataflow Jobs :"**
+> **"CutCosts détecte 100% des scénarios de gaspillage GCP Dataflow Jobs :"**
 >
 > ✅ Jobs FAILED avec ressources actives (7+ jours)
 > ✅ Streaming jobs idle avec throughput ~0 (14+ jours)
@@ -974,7 +974,7 @@ docker-compose restart backend
    ```
 
 2. **Filtre régions trop restrictif**
-   - Check dans CloudWaste API : `cloud_account.regions` doit inclure la région du job
+   - Check dans CutCosts API : `cloud_account.regions` doit inclure la région du job
    - OU laisser vide pour scanner toutes les régions
 
 3. **Jobs trop jeunes** (< `min_age_days`)
@@ -1194,11 +1194,11 @@ Pour étendre au-delà de Dataflow :
 # 1. Variables d'environnement
 export PROJECT_ID="your-gcp-project-id"
 export REGION="us-central1"
-export SERVICE_ACCOUNT_EMAIL="cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com"
+export SERVICE_ACCOUNT_EMAIL="cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com"
 
 # 2. Créer Service Account (si nécessaire)
-gcloud iam service-accounts create cloudwaste-scanner \
-  --display-name="CloudWaste Scanner" \
+gcloud iam service-accounts create cutcosts-scanner \
+  --display-name="CutCosts Scanner" \
   --project=$PROJECT_ID
 
 # 3. Ajouter permissions
@@ -1221,7 +1221,7 @@ gcloud iam service-accounts keys create cloudwaste-key.json \
 # 5. Créer GCS bucket pour Dataflow
 gsutil mb -l $REGION gs://${PROJECT_ID}-dataflow-temp
 
-# 6. Vérifier backend CloudWaste
+# 6. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i dataflow
 pip list | grep google-cloud-monitoring  # Doit montrer google-cloud-monitoring==2.15.0
 ```
@@ -1254,7 +1254,7 @@ EOF
 
 python quick_test_pipeline.py
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1311,7 +1311,7 @@ gcloud dataflow jobs describe JOB_ID --region=$REGION --format="value(currentSta
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour GCP Dataflow Jobs avec :
+CutCosts atteint **100% de couverture** pour GCP Dataflow Jobs avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **1,683 lignes de code** de détection avancée
@@ -1323,7 +1323,7 @@ CloudWaste atteint **100% de couverture** pour GCP Dataflow Jobs avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour GCP Dataflow Jobs, incluant les optimisations avancées basées sur les métriques Cloud Monitoring en temps réel. Nous identifions jusqu'à $3,038/mois d'économies par job avec des recommandations actionnables automatiques : FlexRS pour batch (-40%), Streaming Engine pour streaming (-20%), disk size optimization, et rightsizing workers."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour GCP Dataflow Jobs, incluant les optimisations avancées basées sur les métriques Cloud Monitoring en temps réel. Nous identifions jusqu'à $3,038/mois d'économies par job avec des recommandations actionnables automatiques : FlexRS pour batch (-40%), Streaming Engine pour streaming (-20%), disk size optimization, et rightsizing workers."**
 
 ### Prochaines étapes recommandées :
 
