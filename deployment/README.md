@@ -195,7 +195,7 @@ flowchart LR
 Tout tourne sur le même VPS :
 
 - Le staging a sa propre base, son Redis, ses volumes et ses secrets. Rien n'est partagé avec la prod.
-- C'est le nginx de prod qui sert le staging, via le réseau Docker `cutcosts_edge`. Le bloc `deployment/nginx/staging.conf` est copié dans `/etc/cutcosts/nginx/` par le déploiement staging, seulement une fois le certificat et le htpasswd en place.
+- C'est le nginx de prod qui sert le staging, via le réseau Docker `cutcosts_edge`. Le bloc `deployment/nginx/staging.conf` est copié dans `/etc/cutcosts/nginx/` par le **déploiement prod** (donc depuis `master`), seulement une fois le certificat et le htpasswd en place. Un push sur `develop` ne modifie jamais la config du nginx de prod.
 - Si la stack staging est arrêtée, la prod n'est pas touchée : nginx résout les conteneurs staging à chaque requête et le staging répond juste en 502.
 - Les deux workflows partagent un verrou (`concurrency: vps-deploy`) : jamais deux builds en même temps sur le VPS.
 - La stack staging est bridée (1 worker uvicorn, Celery à 1, plafonds mémoire) pour ne pas affamer la prod.
@@ -226,9 +226,12 @@ L'ordre compte : la prod doit d'abord tourner avec le nouveau compose (réseau `
    ```
 6. **Google OAuth** : ajouter `https://staging.cutcosts.tech/api/v1/auth/google/callback` aux redirect URIs du client.
 7. **Stripe (mode test)** : webhook vers `https://staging.cutcosts.tech/api/v1/subscriptions/webhooks/stripe`, secret dans `.env.staging`.
-8. **Premier déploiement** : push sur `develop`, ou Actions → Deploy to Staging → Run workflow.
+8. **Activer le bloc nginx** : relancer le déploiement prod (Actions → Deploy to Production → Run workflow). Il installe le bloc staging maintenant que cert et htpasswd existent.
+9. **Premier déploiement staging** : push sur `develop`, ou Actions → Deploy to Staging → Run workflow.
 
 Aucun nouveau secret GitHub : le workflow réutilise `VPS_HOST`, `VPS_USER` et `VPS_SSH_PRIVATE_KEY`.
+
+> ⚠️ **Limite connue :** le staging tourne sur le VPS de prod avec le même utilisateur et le même accès Docker. Pousser sur `develop` donne donc le même pouvoir sur la machine que pousser sur `master`. C'est acceptable tant que seul le fondateur pousse. Dès qu'un collaborateur arrive, il faut protéger `develop` comme `master`, ou passer le staging sur un VPS séparé.
 
 ### Opérations courantes
 

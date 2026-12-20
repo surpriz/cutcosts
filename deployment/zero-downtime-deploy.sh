@@ -133,14 +133,15 @@ rollback() {
     fi
 }
 
-# Install/refresh the staging server block in the prod nginx, then reload it.
-# Only once the cert and htpasswd exist (otherwise nginx -t fails), and the
-# previous file comes back if the new one does not pass nginx -t.
-sync_staging_nginx() {
+# Install/refresh the staging server block in the prod nginx.
+# Runs from the PROD deploy only, so the block always comes from master:
+# code pushed to develop never writes config that the prod nginx loads.
+# Skipped until the cert and htpasswd exist (otherwise nginx -t fails).
+install_staging_nginx() {
     local conf="$NGINX_EXTRA_DIR/staging.conf"
 
     # Checked from inside the nginx container: /etc/letsencrypt/live is root-only on the host
-    if ! docker exec "$PROD_NGINX_CONTAINER" test -f /etc/letsencrypt/live/staging.cutcosts.tech/fullchain.pem \
+    if ! docker exec "$PROD_NGINX_CONTAINER" test -f /etc/letsencrypt/live/staging.cutcosts.tech/fullchain.pem 2>/dev/null \
         || [ ! -f "$NGINX_EXTRA_DIR/staging.htpasswd" ]; then
         print_warning "Cert ou htpasswd staging absent : bloc nginx staging non installé (voir deployment/README.md)"
         return 0
@@ -148,22 +149,18 @@ sync_staging_nginx() {
 
     if cmp -s deployment/nginx/staging.conf "$conf"; then
         print_success "Bloc nginx staging déjà à jour"
-        PUBLIC_ROUTE_READY="true"
         return 0
     fi
 
+    rm -f "$conf.previous"
     [ -f "$conf" ] && cp "$conf" "$conf.previous"
     cp deployment/nginx/staging.conf "$conf"
+    print_success "Bloc nginx staging copié (validé par nginx -t juste après)"
+}
 
-    if docker exec "$PROD_NGINX_CONTAINER" nginx -t; then
-        docker exec "$PROD_NGINX_CONTAINER" nginx -s reload
-        PUBLIC_ROUTE_READY="true"
-        print_success "Bloc nginx staging installé, nginx rechargé"
-    else
-        print_error "nginx -t refuse le bloc staging, retour à l'ancien fichier"
-        if [ -f "$conf.previous" ]; then mv "$conf.previous" "$conf"; else rm -f "$conf"; fi
-        return 1
-    fi
+restore_staging_nginx() {
+    local conf="$NGINX_EXTRA_DIR/staging.conf"
+    if [ -f "$conf.previous" ]; then mv "$conf.previous" "$conf"; fi
 }
 
 # Trap errors to trigger rollback
@@ -334,8 +331,14 @@ fi
 
 if [ "$RESTART_NGINX" == "true" ]; then
     # Validate first: a broken config would leave nginx (and prod) down after the restart
+    install_staging_nginx
+
     print_step "Validation de la configuration Nginx..."
-    docker compose -f "$COMPOSE_FILE" run --rm --no-deps nginx nginx -t
+    if ! docker compose -f "$COMPOSE_FILE" run --rm --no-deps nginx nginx -t; then
+        restore_staging_nginx
+        print_error "Configuration Nginx invalide"
+        rollback
+    fi
 
     print_step "Redémarrage de Nginx pour rafraîchir le cache DNS..."
     print_warning "Les nouveaux conteneurs ont des IPs différentes - Nginx doit rafraîchir son cache"
@@ -344,9 +347,13 @@ if [ "$RESTART_NGINX" == "true" ]; then
     print_step "Attente du redémarrage de Nginx..."
     sleep 10
 else
-    # Staging upstreams are resolved per request, no restart needed
-    print_step "Synchronisation du bloc nginx staging..."
-    sync_staging_nginx
+    # Staging upstreams are resolved per request: no nginx restart. The server
+    # block is installed by the prod deploy (from master), never from here.
+    if [ -f "$NGINX_EXTRA_DIR/staging.conf" ]; then
+        PUBLIC_ROUTE_READY="true"
+    else
+        print_warning "Bloc nginx staging pas encore installé : relancer le déploiement prod une fois le cert et le htpasswd en place"
+    fi
 fi
 
 # ============================================================================
