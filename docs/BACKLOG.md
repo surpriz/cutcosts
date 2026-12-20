@@ -29,6 +29,12 @@ Internes, invisibles pour un client, risqués à renommer en production :
 
 Renommage possible plus tard, lors d'une migration de serveur, jamais à chaud.
 
+`backend/tests/test_brand_name.py` échoue si « cloudwaste » réapparaît sur une surface visible (interface, SEO, OpenAPI, e-mails, README, exemples de config) en dehors de cette liste. Ajouter un identifiant ici = ajouter son motif dans `ALLOWED` du test, et inversement.
+
+Le domaine `cloudwaste.com` n'appartient pas à CutCosts : aucune redirection possible, plus aucun lien ni adresse ne doit y pointer. Adresses existantes : `support@`, `contact@`, `privacy@`, `legal@`, `dpo@`, `noreply@cutcosts.tech`. Aucun compte social officiel pour l'instant.
+
+Reste hors du périmètre du test (dépôt public, mais pas lu par un client) : ~80 fichiers de `docs/` (spécifications de détection) et `deployment/` (commentaires et README des scripts serveur).
+
 ## Dette technique
 
 | Sujet | Détail |

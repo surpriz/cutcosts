@@ -1,7 +1,7 @@
 #!/bin/bash
 
 ##############################################################################
-# CloudWaste Encryption Key Initialization Script
+# CutCosts Encryption Key Initialization Script
 #
 # ⚠️  CRITICAL: This script ensures ENCRYPTION_KEY persists across restarts
 #
@@ -33,7 +33,7 @@ fi
 
 ENV_FILE=".env"
 
-echo "🔐 CloudWaste Encryption Key Initialization"
+echo "🔐 CutCosts Encryption Key Initialization"
 echo "============================================"
 
 # Function to generate a new Fernet key

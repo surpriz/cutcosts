@@ -14,7 +14,7 @@ def generate_curl_example(
     auth: bool = True,
     body: dict[str, Any] | None = None,
     query_params: dict[str, str] | None = None,
-    base_url: str = "https://api.cutcosts.com"
+    base_url: str = "https://cutcosts.tech"
 ) -> str:
     """Generate cURL example for an endpoint.
 
@@ -66,7 +66,7 @@ def generate_python_example(
     auth: bool = True,
     body: dict[str, Any] | None = None,
     query_params: dict[str, str] | None = None,
-    base_url: str = "https://api.cutcosts.com"
+    base_url: str = "https://cutcosts.tech"
 ) -> str:
     """Generate Python (httpx) example for an endpoint.
 
@@ -134,7 +134,7 @@ def generate_javascript_example(
     auth: bool = True,
     body: dict[str, Any] | None = None,
     query_params: dict[str, str] | None = None,
-    base_url: str = "https://api.cutcosts.com"
+    base_url: str = "https://cutcosts.tech"
 ) -> str:
     """Generate JavaScript (fetch) example for an endpoint.
 
@@ -201,7 +201,7 @@ def generate_all_examples(
     auth: bool = True,
     body: dict[str, Any] | None = None,
     query_params: dict[str, str] | None = None,
-    base_url: str = "https://api.cutcosts.com"
+    base_url: str = "https://cutcosts.tech"
 ) -> dict[str, str]:
     """Generate code examples in all supported languages.
 
@@ -236,7 +236,7 @@ def format_code_examples_for_openapi(
     auth: bool = True,
     body: dict[str, Any] | None = None,
     query_params: dict[str, str] | None = None,
-    base_url: str = "https://api.cutcosts.com"
+    base_url: str = "https://cutcosts.tech"
 ) -> str:
     """Generate formatted code examples for OpenAPI description field.
 

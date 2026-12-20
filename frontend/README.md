@@ -1,6 +1,6 @@
-# CloudWaste Frontend
+# CutCosts Frontend
 
-Next.js 14 frontend application for CloudWaste multi-cloud orphan resource detection platform.
+Next.js 14 frontend application for CutCosts multi-cloud orphan resource detection platform.
 
 ---
 
@@ -43,7 +43,7 @@ cp .env.example .env.local
 Edit `.env.local`:
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:8000
-NEXT_PUBLIC_APP_NAME=CloudWaste
+NEXT_PUBLIC_APP_NAME=CutCosts
 NEXT_PUBLIC_SENTRY_DSN=https://...@sentry.io/...
 NEXT_PUBLIC_SENTRY_ENVIRONMENT=development
 ```
@@ -178,7 +178,7 @@ frontend/
 
 ### App Router (Next.js 14)
 
-CloudWaste uses Next.js 14 **App Router** (not Pages Router):
+CutCosts uses Next.js 14 **App Router** (not Pages Router):
 
 - **Server Components** by default (async, no client-side JS)
 - **Client Components** with `"use client"` directive
@@ -336,7 +336,7 @@ export function LoginForm() {
 NEXT_PUBLIC_API_URL=http://localhost:8000
 
 # App name
-NEXT_PUBLIC_APP_NAME=CloudWaste
+NEXT_PUBLIC_APP_NAME=CutCosts
 
 # Sentry error tracking
 NEXT_PUBLIC_SENTRY_DSN=https://...@sentry.io/...
@@ -348,8 +348,8 @@ NEXT_PUBLIC_SENTRY_ENVIRONMENT=development
 ```bash
 # Sentry auth token (for source maps upload in production)
 SENTRY_AUTH_TOKEN=...
-SENTRY_ORG=cloudwaste
-SENTRY_PROJECT=cloudwaste-frontend
+SENTRY_ORG=your-sentry-org
+SENTRY_PROJECT=your-sentry-project
 ```
 
 **⚠️ Important:** All variables starting with `NEXT_PUBLIC_` are exposed to the browser.
