@@ -1,6 +1,6 @@
 # 📘 Guide Complet - Microsoft 365 Detection (SharePoint + OneDrive)
 
-Guide utilisateur complet pour configurer et utiliser la détection de gaspillage Microsoft 365 dans CloudWaste.
+Guide utilisateur complet pour configurer et utiliser la détection de gaspillage Microsoft 365 dans CutCosts.
 
 ---
 
@@ -19,7 +19,7 @@ Guide utilisateur complet pour configurer et utiliser la détection de gaspillag
 
 ## Introduction
 
-Le provider Microsoft 365 de CloudWaste détecte **10 scénarios de gaspillage** dans votre tenant M365 :
+Le provider Microsoft 365 de CutCosts détecte **10 scénarios de gaspillage** dans votre tenant M365 :
 - **5 scénarios SharePoint** : Fichiers volumineux inutilisés, duplicata, sites abandonnés, versioning excessif, corbeille ancienne
 - **5 scénarios OneDrive** : Fichiers volumineux inutilisés, utilisateurs désactivés, fichiers temporaires, partages excessifs, pièces jointes dupliquées
 
@@ -46,11 +46,11 @@ Si vous n'avez pas de tenant M365, Microsoft propose un essai gratuit 30 jours :
 https://www.microsoft.com/en-us/microsoft-365/enterprise/office-365-e3?activetab=pivot:overviewtab
 ```
 
-### 2. CloudWaste Configuré
+### 2. CutCosts Configuré
 
 - Backend démarré sur `http://localhost:8000` (ou votre URL)
 - Frontend accessible sur `http://localhost:3000`
-- Compte utilisateur CloudWaste créé
+- Compte utilisateur CutCosts créé
 
 ### 3. Navigateur Web
 
@@ -62,7 +62,7 @@ Pour la configuration Entra ID :
 
 ## Configuration Entra ID
 
-Pour permettre à CloudWaste de scanner votre tenant M365, vous devez créer une **App Registration** (Service Principal) dans Entra ID avec les permissions Microsoft Graph nécessaires.
+Pour permettre à CutCosts de scanner votre tenant M365, vous devez créer une **App Registration** (Service Principal) dans Entra ID avec les permissions Microsoft Graph nécessaires.
 
 ### Étape 1 : Accéder au Portail Azure
 
@@ -75,7 +75,7 @@ Pour permettre à CloudWaste de scanner votre tenant M365, vous devez créer une
 1. Dans Entra ID, cliquer sur **App registrations** (dans le menu de gauche)
 2. Cliquer sur **+ New registration**
 3. Remplir le formulaire :
-   - **Name** : `CloudWaste-M365-Scanner`
+   - **Name** : `CutCosts-M365-Scanner`
    - **Supported account types** : `Accounts in this organizational directory only (Single tenant)`
    - **Redirect URI** : Laisser vide
 4. Cliquer sur **Register**
@@ -98,7 +98,7 @@ Directory (tenant) ID   : yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy
 1. Dans votre App Registration, cliquer sur **Certificates & secrets** (menu gauche)
 2. Onglet **Client secrets** → Cliquer **+ New client secret**
 3. Remplir :
-   - **Description** : `CloudWaste-Scanner-Secret`
+   - **Description** : `CutCosts-Scanner-Secret`
    - **Expires** : `24 months` (recommandé)
 4. Cliquer sur **Add**
 5. ⚠️ **COPIER IMMÉDIATEMENT** la valeur du secret (colonne "Value")
@@ -136,7 +136,7 @@ Client secret value : zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
    - Confirmer "Yes" dans la popup
    - Vérifier que toutes les permissions affichent un **statut vert** "Granted for [Organization]"
 
-**❌ Si vous oubliez cette étape, CloudWaste ne pourra PAS accéder à votre tenant !**
+**❌ Si vous oubliez cette étape, CutCosts ne pourra PAS accéder à votre tenant !**
 
 ### Récapitulatif des Credentials
 
@@ -148,13 +148,13 @@ TENANT_ID       = yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy   (Directory ID ou contos
 CLIENT_SECRET   = zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz   (Secret value)
 ```
 
-✅ **Gardez ces credentials en sécurité** - CloudWaste les chiffrera avant stockage en base.
+✅ **Gardez ces credentials en sécurité** - CutCosts les chiffrera avant stockage en base.
 
 ---
 
 ## Connexion du Compte M365
 
-### Via l'Interface CloudWaste (Frontend)
+### Via l'Interface CutCosts (Frontend)
 
 1. **Accéder à la page Cloud Accounts**
    ```
@@ -172,11 +172,11 @@ CLIENT_SECRET   = zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz   (Secret value)
    Tenant ID           : contoso.onmicrosoft.com  (ou Directory ID)
    Client ID           : xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
    Client Secret       : zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
-   Description         : Tenant M365 pour CloudWaste detection
+   Description         : Tenant M365 pour CutCosts detection
    ```
 
 5. **Cliquer sur "Validate Credentials"** (recommandé)
-   - CloudWaste va tester la connexion à Microsoft Graph
+   - CutCosts va tester la connexion à Microsoft Graph
    - Vous devriez voir : ✅ "Microsoft 365 credentials are valid! Organization: [Nom]"
 
 6. **Cliquer sur "Create Account"**
@@ -186,7 +186,7 @@ CLIENT_SECRET   = zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz   (Secret value)
    - Icône Microsoft 365
    - Nom de votre organisation
 
-### Via l'API CloudWaste (curl)
+### Via l'API CutCosts (curl)
 
 Si le frontend n'est pas disponible, vous pouvez utiliser l'API directement :
 
@@ -221,7 +221,7 @@ curl -X POST "http://localhost:8000/api/v1/accounts" \
 
 ## Premier Scan
 
-### Via l'Interface CloudWaste
+### Via l'Interface CutCosts
 
 1. **Accéder à la page Cloud Accounts**
    ```
@@ -246,7 +246,7 @@ curl -X POST "http://localhost:8000/api/v1/accounts" \
    - Gaspillages détectés
    - Coût mensuel estimé en $
 
-### Via l'API CloudWaste
+### Via l'API CutCosts
 
 ```bash
 # 1. Lancer scan manuel
@@ -271,7 +271,7 @@ curl -X GET "http://localhost:8000/api/v1/resources?cloud_account_id=abc123..." 
 
 ## Scénarios de Détection
 
-CloudWaste détecte **10 scénarios de gaspillage** dans votre tenant Microsoft 365.
+CutCosts détecte **10 scénarios de gaspillage** dans votre tenant Microsoft 365.
 
 ### 📁 SharePoint (5 scénarios)
 
@@ -482,7 +482,7 @@ Recommandation : Supprimer duplicata, conserver 1 seule copie
 
 ### Tableau de Bord Ressources
 
-Dans l'interface CloudWaste → **Resources**, vous verrez :
+Dans l'interface CutCosts → **Resources**, vous verrez :
 
 | Colonne | Description |
 |---------|-------------|
@@ -525,7 +525,7 @@ Pour chaque ressource détectée :
 
 ### Coûts Estimés
 
-CloudWaste calcule les coûts basés sur les **tarifs Microsoft 365 standard** :
+CutCosts calcule les coûts basés sur les **tarifs Microsoft 365 standard** :
 
 | Service | Coût par GB/mois |
 |---------|------------------|
@@ -551,10 +551,10 @@ Coût annuel = $0.50 × 12 = $6.00/an
 
 **Solution** :
 1. Retourner dans Azure Portal → Entra ID → App registrations
-2. Ouvrir votre CloudWaste-M365-Scanner
+2. Ouvrir votre CutCosts-M365-Scanner
 3. API permissions → Cliquer "Grant admin consent for [Organization]"
 4. Vérifier que toutes les permissions sont "Granted" (vert)
-5. Relancer le scan CloudWaste
+5. Relancer le scan CutCosts
 
 ---
 
@@ -565,7 +565,7 @@ Coût annuel = $0.50 × 12 = $6.00/an
 **Solution** :
 1. Vérifier la date d'expiration du secret (Certificates & secrets)
 2. Si expiré : Créer un nouveau client secret
-3. Mettre à jour le compte M365 dans CloudWaste avec le nouveau secret
+3. Mettre à jour le compte M365 dans CutCosts avec le nouveau secret
 4. Relancer le scan
 
 ---
@@ -613,7 +613,7 @@ Coût annuel = $0.50 × 12 = $6.00/an
 
 **Optimisations** :
 1. **Rate Limiting** : Microsoft Graph limite à ~1200 requêtes/minute
-   - CloudWaste respecte ces limites automatiquement
+   - CutCosts respecte ces limites automatiquement
    - Temps moyen : ~5-10 secondes par site SharePoint
 2. **Scan Incrémental** : Activer scheduled scans (1x/jour la nuit)
 3. **Filtrage** : Exclure certains sites si nécessaire (feature à venir)
@@ -646,7 +646,7 @@ Pour toute question ou problème :
 - [ ] Permissions API configurées (Files.Read.All, Sites.Read.All, User.Read.All, Directory.Read.All)
 - [ ] Admin consent accordé (statut vert)
 - [ ] Client secret créé et copié
-- [ ] Compte M365 ajouté dans CloudWaste
+- [ ] Compte M365 ajouté dans CutCosts
 - [ ] Credentials validés avec succès
 - [ ] Premier scan lancé
 - [ ] Résultats consultés

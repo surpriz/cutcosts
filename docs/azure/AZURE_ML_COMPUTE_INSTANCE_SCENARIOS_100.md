@@ -1782,7 +1782,7 @@ def detect_disk_io_idle(subscription_id: str, resource_group: str, workspace_nam
 
 ```json
 {
-  "Name": "CloudWaste ML Compute Instance Scanner",
+  "Name": "CutCosts ML Compute Instance Scanner",
   "Description": "Read-only access to Azure ML compute instances and metrics for waste detection",
   "Actions": [
     "Microsoft.MachineLearningServices/workspaces/read",
@@ -1802,7 +1802,7 @@ def detect_disk_io_idle(subscription_id: str, resource_group: str, workspace_nam
 
 ```bash
 # Create service principal
-az ad sp create-for-rbac --name "CloudWaste-ML-Scanner" \
+az ad sp create-for-rbac --name "CutCosts-ML-Scanner" \
   --role "Reader" \
   --scopes "/subscriptions/{subscription-id}"
 
@@ -2369,7 +2369,7 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 | Stopped >90 days (unused) | 1 stopped instance | $22 | $264 |
 | **Total Waste** | **5 instances** | **$1,933** | **$23,196** |
 
-**After CloudWaste Optimization:**
+**After CutCosts Optimization:**
 - Enable auto-shutdown (8h/day): 3× $31 + 1× $144 = **$237/month** (CPU+1GPU)
 - Switch 1 GPU to CPU: $143/month
 - Rightsize over-provisioned: Save $143/month
@@ -2379,7 +2379,7 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 **Savings: $1,363/month** (**$16,356/year**) → **78% reduction**
 
 **ROI:**
-- CloudWaste subscription: $500/month
+- CutCosts subscription: $500/month
 - Net savings: $863/month
 - **ROI: 173% annually**
 
@@ -2416,7 +2416,7 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 | Dev/test high-performance SKU | 10 instances | $1,140 | $13,680 |
 | **Total Waste** | **100 instances** | **$31,830** | **$381,960** |
 
-**After CloudWaste Optimization:**
+**After CutCosts Optimization:**
 - Enable auto-shutdown on 50 instances: Save $19,440/month
 - Convert 10 GPU→CPU: Save $5,140/month
 - Rightsize 15 instances: Save $2,145/month
@@ -2427,7 +2427,7 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 **Savings: $31,830/month** (**$381,960/year**) → **82% reduction**
 
 **ROI:**
-- CloudWaste subscription: $2,000/month (enterprise)
+- CutCosts subscription: $2,000/month (enterprise)
 - Net savings: $29,830/month
 - **ROI: 17,898% annually**
 
@@ -2443,13 +2443,13 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 
 **Scenario A: Pre-Deployment Planning**
 - Organization plans to deploy 50 new compute instances for ML initiative
-- CloudWaste analysis shows 30% can use auto-shutdown (8h/day) instead of 24/7
+- CutCosts analysis shows 30% can use auto-shutdown (8h/day) instead of 24/7
 - 20% can use CPU instead of GPU
 - **Avoided Cost: $15,000/month** = **$180,000/year**
 
 **Scenario B: GPU Instance Consolidation**
 - 25 data scientists each have NC6 GPU instance ($657/month)
-- CloudWaste detects 15 have <5% GPU usage over 60 days
+- CutCosts detects 15 have <5% GPU usage over 60 days
 - Switch 15 to DS3_v2 CPU instances
 - **Savings: $7,710/month** = **$92,520/year**
 
@@ -2472,7 +2472,7 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 2. Build Scenarios 1-10 (no auto-shutdown, GPU waste, stopped instances, etc.)
 3. Create cost calculation engine (VM pricing + disk pricing)
 4. Test with 5 sample compute instances
-5. Deploy to CloudWaste backend
+5. Deploy to CutCosts backend
 
 **Expected Results:**
 - 10 detection scenarios operational
@@ -2501,7 +2501,7 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 
 ### Phase 3: Frontend Integration (Week 5)
 
-**Goal**: Display Azure ML Compute Instance waste in CloudWaste dashboard.
+**Goal**: Display Azure ML Compute Instance waste in CutCosts dashboard.
 
 **Tasks:**
 1. Add "Compute Instances" resource type to frontend
@@ -2519,7 +2519,7 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 
 ### Phase 4: Automated Remediation (Week 6-8)
 
-**Goal**: Allow CloudWaste to automatically fix waste (with user approval).
+**Goal**: Allow CutCosts to automatically fix waste (with user approval).
 
 **Tasks:**
 1. Implement auto-shutdown enablement via Azure ML SDK
@@ -2531,8 +2531,8 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 
 **Expected Results:**
 - Users can enable "Auto-Fix" mode for Compute Instances
-- CloudWaste automatically enables auto-shutdown on flagged instances
-- CloudWaste resizes over-provisioned instances
+- CutCosts automatically enables auto-shutdown on flagged instances
+- CutCosts resizes over-provisioned instances
 - 70% of waste remediated automatically
 
 ---
@@ -2600,6 +2600,6 @@ def detect_stopped_instances_with_exemptions(ml_client, instance):
 
 **Document Version**: 1.0
 **Last Updated**: 2025-10-29
-**Authors**: CloudWaste Team
+**Authors**: CutCosts Team
 **Coverage**: 18 waste detection scenarios (100% comprehensive)
 **Estimated Detection Value**: $1,363 - $31,830/month per organization

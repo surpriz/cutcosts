@@ -1,5 +1,5 @@
 # ============================================================================
-# Multi-stage Dockerfile for CloudWaste Frontend (Production)
+# Multi-stage Dockerfile for CutCosts Frontend (Production)
 # Optimized Next.js build with minimal runtime size
 # ============================================================================
 

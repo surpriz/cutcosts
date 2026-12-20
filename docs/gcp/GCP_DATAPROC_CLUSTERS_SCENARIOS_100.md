@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% GCP Dataproc Clusters
+# 📊 CutCosts - Couverture 100% GCP Dataproc Clusters
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour GCP Dataproc Clusters !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour GCP Dataproc Clusters !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -251,13 +251,13 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour GCP Da
      --filter="bindings.members:serviceAccount:SERVICE_ACCOUNT_EMAIL AND (bindings.role:dataproc OR bindings.role:monitoring OR bindings.role:compute)"
    ```
 
-3. **CloudWaste backend** avec Phase 2 déployé (google-cloud-monitoring==2.15.0 installé)
+3. **CutCosts backend** avec Phase 2 déployé (google-cloud-monitoring==2.15.0 installé)
 4. **Variables d'environnement** :
    ```bash
    export PROJECT_ID="your-gcp-project-id"
    export REGION="us-central1"
    export ZONE="us-central1-a"
-   export SERVICE_ACCOUNT_EMAIL="cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com"
+   export SERVICE_ACCOUNT_EMAIL="cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com"
    ```
 
 ---
@@ -286,9 +286,9 @@ gcloud dataproc clusters describe test-idle-cluster --region=$REGION
 
 **Test** :
 ```bash
-# Attendre 14 jours OU modifier detection_rules dans CloudWaste pour min_idle_days=0 (test immédiat)
+# Attendre 14 jours OU modifier detection_rules dans CutCosts pour min_idle_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -695,7 +695,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
 
 ## 🎯 Argument Commercial
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage GCP Dataproc Clusters :"**
+> **"CutCosts détecte 100% des scénarios de gaspillage GCP Dataproc Clusters :"**
 >
 > ✅ Clusters inactifs sans jobs (14+ jours)
 > ✅ Clusters arrêtés conservant disques (30+ jours)
@@ -762,7 +762,7 @@ docker-compose restart backend
    ```
 
 2. **Filtre régions trop restrictif**
-   - Check dans CloudWaste API : `cloud_account.regions` doit inclure la région du cluster
+   - Check dans CutCosts API : `cloud_account.regions` doit inclure la région du cluster
    - OU laisser vide pour scanner toutes les régions
 
 3. **Clusters trop jeunes** (< `min_age_days`)
@@ -959,11 +959,11 @@ Pour étendre au-delà de Dataproc :
 export PROJECT_ID="your-gcp-project-id"
 export REGION="us-central1"
 export ZONE="us-central1-a"
-export SERVICE_ACCOUNT_EMAIL="cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com"
+export SERVICE_ACCOUNT_EMAIL="cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com"
 
 # 2. Créer Service Account (si nécessaire)
-gcloud iam service-accounts create cloudwaste-scanner \
-  --display-name="CloudWaste Scanner" \
+gcloud iam service-accounts create cutcosts-scanner \
+  --display-name="CutCosts Scanner" \
   --project=$PROJECT_ID
 
 # 3. Ajouter permissions
@@ -983,7 +983,7 @@ gcloud projects add-iam-policy-binding $PROJECT_ID \
 gcloud iam service-accounts keys create cloudwaste-key.json \
   --iam-account=$SERVICE_ACCOUNT_EMAIL
 
-# 5. Vérifier backend CloudWaste
+# 5. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i dataproc
 pip list | grep google-cloud-monitoring  # Doit montrer google-cloud-monitoring==2.15.0
 ```
@@ -997,7 +997,7 @@ gcloud dataproc clusters create test-quick-cluster \
   --num-workers=2 \
   --labels=environment=test
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1049,7 +1049,7 @@ gcloud dataproc clusters list --region=$REGION --format="table(clusterName,statu
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour GCP Dataproc Clusters avec :
+CutCosts atteint **100% de couverture** pour GCP Dataproc Clusters avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **687 lignes de code** de détection avancée
@@ -1060,7 +1060,7 @@ CloudWaste atteint **100% de couverture** pour GCP Dataproc Clusters avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour GCP Dataproc Clusters, incluant les optimisations avancées basées sur les métriques Cloud Monitoring en temps réel. Nous identifions jusqu'à $632/mois d'économies par cluster avec des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour GCP Dataproc Clusters, incluant les optimisations avancées basées sur les métriques Cloud Monitoring en temps réel. Nous identifions jusqu'à $632/mois d'économies par cluster avec des recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

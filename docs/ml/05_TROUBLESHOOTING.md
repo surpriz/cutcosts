@@ -271,7 +271,7 @@ python export_ml_data.py
 
 **Expected:**
 ```
-🚀 CloudWaste ML Data Export
+🚀 CutCosts ML Data Export
 ==================================================
 
 📊 Exporting ML datasets...
@@ -552,7 +552,7 @@ docker exec cloudwaste_postgres psql -U cloudwaste -d cloudwaste -c "
 
 ```bash
 #!/bin/bash
-echo "CloudWaste ML Data Collection - System Check"
+echo "CutCosts ML Data Collection - System Check"
 echo "=============================================="
 echo ""
 

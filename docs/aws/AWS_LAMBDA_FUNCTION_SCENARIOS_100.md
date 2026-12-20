@@ -1,6 +1,6 @@
-# ⚡ CloudWaste - Couverture 100% AWS Lambda Functions
+# ⚡ CutCosts - Couverture 100% AWS Lambda Functions
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Lambda Functions !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS Lambda Functions !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -3386,7 +3386,7 @@ aws cloudwatch get-metric-statistics \
 
 # 📊 CloudWatch Metrics Analysis
 
-CloudWaste utilise **11 métriques CloudWatch** pour Lambda + **CloudWatch Logs** pour détecter 100% des scénarios:
+CutCosts utilise **11 métriques CloudWatch** pour Lambda + **CloudWatch Logs** pour détecter 100% des scénarios:
 
 | Métrique | Namespace | Usage | Scénarios |
 |----------|-----------|-------|-----------|
@@ -3529,7 +3529,7 @@ pytest -m "lambda_waste" -v
 
 ## ROI Calculation
 
-**CloudWaste SaaS Pricing:** $299/mois = $3,588/an
+**CutCosts SaaS Pricing:** $299/mois = $3,588/an
 
 **ROI:**
 - **Savings:** $83,250/an
@@ -3556,7 +3556,7 @@ pytest -m "lambda_waste" -v
 
 # 🔐 IAM Permissions (Read-Only)
 
-CloudWaste nécessite **read-only** permissions pour scanner Lambda:
+CutCosts nécessite **read-only** permissions pour scanner Lambda:
 
 ```json
 {
@@ -3719,7 +3719,7 @@ async def test_provisioned_concurrency_real_aws():
 - [CloudWatch Logs Insights Query Syntax](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax.html)
 - [Lambda Logs Format](https://docs.aws.amazon.com/lambda/latest/dg/python-logging.html)
 
-## CloudWaste Implementation
+## CutCosts Implementation
 
 - Backend: `/backend/app/providers/aws.py` (lines 5217-5505)
 - Detection Rules: `/backend/app/models/detection_rule.py` (lines 382-406)
@@ -3766,7 +3766,7 @@ async def test_provisioned_concurrency_real_aws():
 
 **Document Complet:** 3,553 lignes
 **Date de Création:** 2025-10-31
-**Auteur:** CloudWaste Development Team
+**Auteur:** CutCosts Development Team
 **Référence:** AWS Lambda Function Waste Detection Scenarios v1.0
 
 ---

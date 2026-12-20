@@ -6,7 +6,7 @@
 
 ## 🎯 Overview
 
-CloudWaste automatically collects anonymized ML data during every scan. **No user action required.**
+CutCosts automatically collects anonymized ML data during every scan. **No user action required.**
 
 ### What Happens Automatically
 
@@ -113,7 +113,7 @@ python export_ml_data.py
 
 **Result:**
 ```
-🚀 CloudWaste ML Data Export
+🚀 CutCosts ML Data Export
 ==================================================
 
 📊 Exporting ML datasets...
@@ -230,7 +230,7 @@ docker exec cloudwaste_postgres psql -U cloudwaste -d cloudwaste -c "
 ### Phase 1: Collection (Months 1-3) - Current Phase
 
 ```
-Your users use CloudWaste normally
+Your users use CutCosts normally
     ↓
 Scans run automatically (manual or scheduled)
     ↓
@@ -288,7 +288,7 @@ python train_model.py
 
 **Result:**
 ```
-🚀 CloudWaste ML Model Training
+🚀 CutCosts ML Model Training
 ============================================================
 
 📂 Loading data from: ml_datasets/ml_training_data_20251107.json
@@ -339,7 +339,7 @@ prediction = model.predict([[resource_features]])
 | **Month 2** | Quality check | First test export | 50,000+ |
 | **Month 3** | Ready for training | Export full dataset | 100,000+ |
 | **Month 4-6** | Train models | Use train_model.py | 500,000+ |
-| **Month 6+** | V2 Launch | CloudWaste V2 with AI! 🚀 | 1,000,000+ |
+| **Month 6+** | V2 Launch | CutCosts V2 with AI! 🚀 | 1,000,000+ |
 
 ---
 
@@ -513,6 +513,6 @@ docker exec cloudwaste_postgres psql -U cloudwaste -d cloudwaste -c "
 
 ---
 
-**🎉 That's it! CloudWaste is now collecting ML data automatically.**
+**🎉 That's it! CutCosts is now collecting ML data automatically.**
 
 **Next:** Monitor data growth and export when you reach 10K+ records.

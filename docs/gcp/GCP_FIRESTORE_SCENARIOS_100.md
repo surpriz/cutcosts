@@ -3631,7 +3631,7 @@ Ce document couvre **100% des scénarios de gaspillage** pour GCP Cloud Firestor
 - Économies annuelles : $5,000-$30,000
 - ROI : 300-1500% (première année)
 
-Ce document sert de **référence complète** pour l'implémentation dans le backend CloudWaste.
+Ce document sert de **référence complète** pour l'implémentation dans le backend CutCosts.
 
 ---
 

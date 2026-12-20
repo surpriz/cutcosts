@@ -2524,8 +2524,8 @@ wait
 echo "✅ Buckets test créés, attente 2 minutes pour métriques..."
 sleep 120
 
-# 8. Exécuter détection CloudWaste
-echo "8️⃣  Exécuter détection CloudWaste..."
+# 8. Exécuter détection CutCosts
+echo "8️⃣  Exécuter détection CutCosts..."
 python -m pytest tests/integration/test_gcp_storage_integration.py -v
 
 # 9. Cleanup
@@ -2872,5 +2872,5 @@ print(f"Total: ${costs['total_monthly_cost']:.2f}/mois")
 
 **Document Version:** 1.0
 **Date:** 2025-01-03
-**Auteur:** CloudWaste Team
+**Auteur:** CutCosts Team
 **Statut:** ✅ Complete

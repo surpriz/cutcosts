@@ -1,5 +1,5 @@
 # ============================================================================
-# Multi-stage Dockerfile for CloudWaste Backend (Production)
+# Multi-stage Dockerfile for CutCosts Backend (Production)
 # Optimized for minimal size and security
 # ============================================================================
 

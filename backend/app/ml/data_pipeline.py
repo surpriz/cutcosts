@@ -31,7 +31,7 @@ async def export_ml_training_dataset(
     start_date: datetime,
     end_date: datetime,
     output_format: str = "json",
-    output_dir: str = "/tmp/cloudwaste_ml_exports",
+    output_dir: str = "/tmp/cutcosts_ml_exports",
 ) -> str:
     """
     Export ML training dataset for waste prediction models.
@@ -121,7 +121,7 @@ async def export_user_action_patterns(
     start_date: datetime,
     end_date: datetime,
     output_format: str = "json",
-    output_dir: str = "/tmp/cloudwaste_ml_exports",
+    output_dir: str = "/tmp/cutcosts_ml_exports",
 ) -> str:
     """
     Export user action patterns for recommendation models.
@@ -195,7 +195,7 @@ async def export_user_action_patterns(
 async def export_cost_trends(
     months: int = 12,
     output_format: str = "json",
-    output_dir: str = "/tmp/cloudwaste_ml_exports",
+    output_dir: str = "/tmp/cutcosts_ml_exports",
 ) -> str:
     """
     Export cost trend data for forecasting models.
@@ -341,7 +341,7 @@ async def validate_data_quality(dataset: List[Dict[str, Any]]) -> Dict[str, Any]
 
 async def export_all_ml_datasets(
     output_format: str = "json",
-    output_dir: str = "/tmp/cloudwaste_ml_exports",
+    output_dir: str = "/tmp/cutcosts_ml_exports",
 ) -> Dict[str, str]:
     """
     Export all ML datasets (training data, user actions, cost trends).

@@ -38,7 +38,7 @@ router = APIRouter()
     status_code=status.HTTP_201_CREATED,
     summary="Create cloud account",
     description="""
-Connect a cloud provider account to CloudWaste for resource waste detection.
+Connect a cloud provider account to CutCosts for resource waste detection.
 
 ## Supported Providers
 - **AWS**: Access Key ID + Secret Access Key
@@ -907,7 +907,7 @@ Use this to verify credentials are still valid and have required permissions.
                                 "provider": "aws",
                                 "account_info": {
                                     "account_id": "123456789012",
-                                    "arn": "arn:aws:iam::123456789012:user/cloudwaste"
+                                    "arn": "arn:aws:iam::123456789012:user/cutcosts-scanner"
                                 },
                                 "permissions": {
                                     "ec2:DescribeInstances": True,

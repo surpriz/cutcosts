@@ -1,4 +1,4 @@
-# 📊 CloudWaste - Couverture 100% Azure NAT Gateway
+# 📊 CutCosts - Couverture 100% Azure NAT Gateway
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -1921,7 +1921,7 @@ az vm run-command invoke \
 
 ---
 
-### Problème 6: CloudWaste détecte NAT Gateway comme wasteful mais il est nécessaire
+### Problème 6: CutCosts détecte NAT Gateway comme wasteful mais il est nécessaire
 
 **Symptôme**: False positive dans détection.
 
@@ -1944,7 +1944,7 @@ az network nat gateway update \
     ignore-waste-detection="true" \
     retention-reason="future-expansion"
 
-# Option 3: Marquer ressource comme "ignored" dans CloudWaste UI
+# Option 3: Marquer ressource comme "ignored" dans CutCosts UI
 # (via API: PATCH /api/v1/resources/{resource_id} {"status": "ignored"})
 ```
 
@@ -1983,10 +1983,10 @@ az network nat gateway update \
   - Load Balancer outbound rules
   - Azure Firewall
 
-**Opportunité CloudWaste**:
+**Opportunité CutCosts**:
 - 40% des NAT Gateways mal configurés (études cloud)
 - Pic de création NAT Gateway en 2025 = Pic de waste
-- **ROI CloudWaste critique en 2025**
+- **ROI CutCosts critique en 2025**
 
 #### 2. **Coût Caché du Data Processing**
 
@@ -2007,7 +2007,7 @@ Alternative Public IP:
 Économie: $118.75/mois = $1,425/an par VM
 ```
 
-**Recommandation CloudWaste**:
+**Recommandation CutCosts**:
 - Détecter VMs avec trafic > 100 GB/mois
 - Suggérer Public IP pour ces cas
 - Économie: **$1,425/an par VM identifiée**
@@ -2025,7 +2025,7 @@ Alternative Public IP:
 - Coût: $32.40/mois ($388.80/an)
 - **Économie: $777.60/an par VNet**
 
-**ROI CloudWaste**: Avec 10 VNets multi-NAT → **$7,776/an économisés**
+**ROI CutCosts**: Avec 10 VNets multi-NAT → **$7,776/an économisés**
 
 #### 4. **Dev/Test Environments Waste**
 
@@ -2043,7 +2043,7 @@ Alternative Public IP:
 # Économie: $246.10/mois = $2,953/an
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Détecter tags `environment=dev|test`
 - Suggérer automation via Azure Automation
 - ROI: **$2,953/an pour 10 environnements**
@@ -2073,7 +2073,7 @@ Bénéfices additionnels:
 - Compliance (données restent dans Azure)
 ```
 
-**ROI CloudWaste**: Avec 5 NAT Gateways → **$2,556/an + amélioration sécurité**
+**ROI CutCosts**: Avec 5 NAT Gateways → **$2,556/an + amélioration sécurité**
 
 ### ROI Global Estimé
 
@@ -2088,7 +2088,7 @@ Bénéfices additionnels:
 | Private Link alternatives | 3 | $1,534 |
 | **TOTAL** | **20** | **$8,328/an** |
 
-**CloudWaste Pricing**: ~$2,400/an (100 VMs)
+**CutCosts Pricing**: ~$2,400/an (100 VMs)
 **ROI Net**: **$5,928/an (247% ROI)**
 
 ---
@@ -2314,7 +2314,7 @@ set -e
 LOCATION="eastus"
 BASE_RG="rg-cloudwaste-natgw-test"
 
-echo "🚀 CloudWaste - Test NAT Gateway Scenarios"
+echo "🚀 CutCosts - Test NAT Gateway Scenarios"
 echo "=========================================="
 
 # Scénario #1: No Subnet
@@ -2357,7 +2357,7 @@ done
 echo ""
 echo "✅ All tests completed!"
 echo "   Total wasteful cost detected: ~\$97.20/month"
-echo "   Run CloudWaste scanner to detect these resources"
+echo "   Run CutCosts scanner to detect these resources"
 ```
 
 **Usage**:
@@ -2387,7 +2387,7 @@ chmod +x test-all-nat-gateway-scenarios.sh
 - **30 septembre 2025**: Retirement default outbound access Azure
 - Migration massive vers NAT Gateway attendue
 - **40% de mal-configurations** (études cloud)
-- **CloudWaste critique** pour optimiser coûts post-migration
+- **CutCosts critique** pour optimiser coûts post-migration
 
 ### Next Steps
 
@@ -2400,5 +2400,5 @@ chmod +x test-all-nat-gateway-scenarios.sh
 ---
 
 **Dernière mise à jour**: 2025-01-28
-**Auteur**: CloudWaste Documentation Team
+**Auteur**: CutCosts Documentation Team
 **Version**: 1.0.0

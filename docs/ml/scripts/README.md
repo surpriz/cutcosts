@@ -40,7 +40,7 @@ python docs/ml/scripts/export_ml_data.py
 **When to Use:**
 - ❌ Not yet - need 100K+ labeled samples first
 - ✅ Use in Phase 5 (Month 4+)
-- ✅ When you're ready to train CloudWaste V2 AI models
+- ✅ When you're ready to train CutCosts V2 AI models
 
 **Usage:**
 ```bash
@@ -68,7 +68,7 @@ pip install pandas scikit-learn numpy
 ## 📊 Current Status (Phase 1)
 
 **What You Should Do Now:**
-1. ✅ Let CloudWaste collect data automatically
+1. ✅ Let CutCosts collect data automatically
 2. ✅ Monitor growth via admin panel
 3. ✅ Export via admin panel when needed
 4. ❌ Don't use these scripts yet
@@ -97,7 +97,7 @@ python docs/ml/scripts/train_model.py
 # 3. Deploy model to backend
 # (integrate with FastAPI)
 
-# 4. Launch CloudWaste V2 with AI! 🚀
+# 4. Launch CutCosts V2 with AI! 🚀
 ```
 
 ---

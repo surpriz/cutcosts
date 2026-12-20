@@ -1693,7 +1693,7 @@ def detect_cold_start_excessive(subscription_id: str) -> list:
 
 ```json
 {
-  "Name": "CloudWaste App Service Scanner",
+  "Name": "CutCosts App Service Scanner",
   "Description": "Read-only access to App Service plans, apps, and metrics for waste detection",
   "Actions": [
     "Microsoft.Web/serverfarms/read",
@@ -1713,7 +1713,7 @@ def detect_cold_start_excessive(subscription_id: str) -> list:
 
 ```bash
 # Create service principal
-az ad sp create-for-rbac --name "CloudWaste-AppService-Scanner" \
+az ad sp create-for-rbac --name "CutCosts-AppService-Scanner" \
   --role "Reader" \
   --scopes "/subscriptions/{subscription-id}"
 
@@ -2080,7 +2080,7 @@ az monitor metrics list \
 | Always On low traffic | 2 apps | $18 | $216 |
 | **Total Waste** | **10 plans** | **$597** | **$7,164** |
 
-**After CloudWaste Optimization:**
+**After CutCosts Optimization:**
 - Downgrade dev to Basic: Save $273/month
 - Enable autoscale on prod: Save $140/month
 - Delete empty plans: Save $26/month
@@ -2122,13 +2122,13 @@ az monitor metrics list \
 | Always On low traffic | 40 apps | $360 | $4,320 |
 | **Total Waste** | **200 plans** | **$14,005** | **$168,060** |
 
-**After CloudWaste Optimization:**
+**After CutCosts Optimization:**
 - **Optimized Total: $8,915/month** ($106,980/year)
 
 **Savings: $14,005/month** (**$168,060/year**) → **61% reduction**
 
 **ROI:**
-- CloudWaste subscription: $2,000/month (enterprise)
+- CutCosts subscription: $2,000/month (enterprise)
 - Net savings: $12,005/month
 - **ROI: 7,203% annually**
 
@@ -2145,7 +2145,7 @@ az monitor metrics list \
 2. Build Scenarios 1-10 (empty plans, premium in dev, no autoscale, etc.)
 3. Create cost calculation engine
 4. Test with 10 sample plans
-5. Deploy to CloudWaste backend
+5. Deploy to CutCosts backend
 
 **Expected Results:**
 - 10 detection scenarios operational
@@ -2225,6 +2225,6 @@ az monitor metrics list \
 
 **Document Version**: 1.0
 **Last Updated**: 2025-10-29
-**Authors**: CloudWaste Team
+**Authors**: CutCosts Team
 **Coverage**: 18 waste detection scenarios (100% comprehensive)
 **Estimated Detection Value**: $597 - $14,005/month per organization

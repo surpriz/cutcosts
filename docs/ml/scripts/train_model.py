@@ -180,7 +180,7 @@ def save_model(model, encoders, accuracy):
 def main():
     """Main training pipeline."""
 
-    print("🚀 CloudWaste ML Model Training")
+    print("🚀 CutCosts ML Model Training")
     print("=" * 60)
 
     # Load data

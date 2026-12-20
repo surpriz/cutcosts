@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Container Apps
+# 📊 CutCosts - Couverture 100% Azure Container Apps
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Container Apps !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Container Apps !
 
 ## 🎯 Scénarios Couverts (16/16 = 100%)
 
@@ -866,7 +866,7 @@ D16 Dedicated :
 ```bash
 # 1. Créer Service Principal
 az ad sp create-for-rbac \
-  --name "CloudWaste-ContainerApps-Scanner" \
+  --name "CutCosts-ContainerApps-Scanner" \
   --role "Reader" \
   --scopes "/subscriptions/{subscription-id}"
 
@@ -891,7 +891,7 @@ az role assignment list \
 
 1. **Compte Azure actif** avec Service Principal
 2. **Permissions requises** (voir section ci-dessus)
-3. **CloudWaste backend** avec azure-monitor-query==1.3.0
+3. **CutCosts backend** avec azure-monitor-query==1.3.0
 4. **Resource Group de test** : `cloudwaste-tests-containerapps`
 5. **Variables d'environnement** :
    ```bash
@@ -957,7 +957,7 @@ az containerapp show \
 ```bash
 # Attendre 30 jours OU modifier detection_rules pour min_stopped_days=0
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1697,7 +1697,7 @@ az role assignment list \
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour Azure Container Apps avec :
+CutCosts atteint **100% de couverture** pour Azure Container Apps avec :
 
 ✅ **16 scénarios implémentés** (10 Phase 1 + 6 Phase 2)
 ✅ **ROI exceptionnel** : Jusqu'à $12,110/an pour 1 app (D32 → Consumption)
@@ -1709,7 +1709,7 @@ CloudWaste atteint **100% de couverture** pour Azure Container Apps avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour Azure Container Apps. Nous identifions les Workload Profiles inutiles (jusqu'à $12,110/an économies par app), les ressources sur-provisionnées (CPU/memory), les environnements vides, et les configurations sous-optimales (zone redundancy en dev, autoscaling non fonctionnel). Économies moyennes : $35,691/an pour 10 Container Apps avec recommandations actionnables automatiques, incluant migration Consumption ↔ Dedicated."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour Azure Container Apps. Nous identifions les Workload Profiles inutiles (jusqu'à $12,110/an économies par app), les ressources sur-provisionnées (CPU/memory), les environnements vides, et les configurations sous-optimales (zone redundancy en dev, autoscaling non fonctionnel). Économies moyennes : $35,691/an pour 10 Container Apps avec recommandations actionnables automatiques, incluant migration Consumption ↔ Dedicated."**
 
 ### Prochaines étapes recommandées :
 
