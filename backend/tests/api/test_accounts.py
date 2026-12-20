@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.crud import cloud_account as cloud_account_crud
 from app.models.user import User
 from app.schemas.cloud_account import CloudAccountCreate
+from tests.factories import create_account
 
 
 class TestAccountsAPI:
@@ -120,9 +121,7 @@ class TestAccountsAPI:
                 aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
                 aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
             )
-            await cloud_account_crud.create_cloud_account(
-                db_session, test_user.id, account_data
-            )
+            await create_account(db_session, test_user, account_data)
 
         response = await authenticated_async_client.get("/api/v1/accounts/")
 
@@ -150,9 +149,7 @@ class TestAccountsAPI:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         response = await authenticated_async_client.get(
             f"/api/v1/accounts/{account.id}"
@@ -199,9 +196,7 @@ class TestAccountsAPI:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         # Update account
         update_data = {
@@ -233,9 +228,7 @@ class TestAccountsAPI:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await cloud_account_crud.create_cloud_account(
-            db_session, test_user.id, account_data
-        )
+        account = await create_account(db_session, test_user, account_data)
 
         # Delete account
         response = await authenticated_async_client.delete(

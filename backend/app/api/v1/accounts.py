@@ -6,11 +6,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, get_db
+from app.api.deps import get_current_active_user, get_current_org, get_db
 from app.core.config import settings
 from app.core.rate_limit import api_default_limit
 from app.core.subscription_dependencies import check_cloud_account_limit
+from app.core.tenancy import get_owned_or_404
 from app.crud import cloud_account as cloud_account_crud
+from app.models.cloud_account import CloudAccount as CloudAccountModel
+from app.models.organization import Organization
 from app.models.user import User
 from app.schemas.cloud_account import (
     AWSCredentials,
@@ -137,6 +140,7 @@ async def create_cloud_account(
     account_in: CloudAccountCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(check_cloud_account_limit)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> CloudAccount:
     """
     Create a new cloud account connection.
@@ -274,23 +278,23 @@ async def create_cloud_account(
     try:
         cloud_account = await cloud_account_crud.create_cloud_account(
             db=db,
+            organization_id=organization.id,
             user_id=current_user.id,
             account_in=account_in,
         )
-        if cloud_account.organization_id is not None:
-            await audit.record(
-                db,
-                organization_id=cloud_account.organization_id,
-                actor=str(current_user.id),
-                action=audit.ACCOUNT_CONNECTED,
-                target=str(cloud_account.id),
-                details={
-                    "provider": cloud_account.provider,
-                    "connection_method": cloud_account.connection_method,
-                },
-            )
-            await db.commit()
-            await db.refresh(cloud_account)
+        await audit.record(
+            db,
+            organization_id=organization.id,
+            actor=str(current_user.id),
+            action=audit.ACCOUNT_CONNECTED,
+            target=str(cloud_account.id),
+            details={
+                "provider": cloud_account.provider,
+                "connection_method": cloud_account.connection_method,
+            },
+        )
+        await db.commit()
+        await db.refresh(cloud_account)
         return cloud_account
 
     except ValueError as e:
@@ -563,25 +567,25 @@ Supports pagination with `skip` and `limit` parameters.
 )
 async def list_cloud_accounts(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     skip: int = 0,
     limit: int = 100,
 ) -> list[CloudAccount]:
     """
-    List all cloud accounts for the current user.
+    List all cloud accounts of the current organization.
 
     Args:
         db: Database session
-        current_user: Current authenticated user
+        organization: Current organization
         skip: Number of records to skip
         limit: Maximum number of records to return
 
     Returns:
         List of cloud accounts (without credentials)
     """
-    accounts = await cloud_account_crud.get_cloud_accounts_by_user(
+    accounts = await cloud_account_crud.get_cloud_accounts_by_organization(
         db=db,
-        user_id=current_user.id,
+        organization_id=organization.id,
         skip=skip,
         limit=limit,
     )
@@ -639,7 +643,7 @@ Returns account metadata including last scan time and configuration.
 async def get_cloud_account(
     account_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> CloudAccount:
     """
     Get a specific cloud account by ID.
@@ -647,7 +651,7 @@ async def get_cloud_account(
     Args:
         account_id: Cloud account UUID
         db: Database session
-        current_user: Current authenticated user
+        organization: Current organization
 
     Returns:
         Cloud account (without credentials)
@@ -655,17 +659,9 @@ async def get_cloud_account(
     Raises:
         HTTPException: If account not found
     """
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db=db,
-        account_id=account_id,
-        user_id=current_user.id,
+    account = await get_owned_or_404(
+        db, CloudAccountModel, account_id, organization.id, detail="Cloud account not found"
     )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Cloud account not found",
-        )
 
     return account
 
@@ -728,7 +724,7 @@ async def update_cloud_account(
     account_id: uuid.UUID,
     account_in: CloudAccountUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> CloudAccount:
     """
     Update a cloud account.
@@ -740,7 +736,7 @@ async def update_cloud_account(
         account_id: Cloud account UUID
         account_in: Cloud account update data
         db: Database session
-        current_user: Current authenticated user
+        organization: Current organization
 
     Returns:
         Updated cloud account (without credentials)
@@ -749,17 +745,9 @@ async def update_cloud_account(
         HTTPException: If account not found or validation fails
     """
     # Get existing account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db=db,
-        account_id=account_id,
-        user_id=current_user.id,
+    account = await get_owned_or_404(
+        db, CloudAccountModel, account_id, organization.id, detail="Cloud account not found"
     )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Cloud account not found",
-        )
 
     # If updating AWS credentials, validate them
     if account_in.aws_access_key_id and account_in.aws_secret_access_key:
@@ -845,6 +833,7 @@ async def delete_cloud_account(
     account_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> None:
     """
     Delete a cloud account.
@@ -858,28 +847,19 @@ async def delete_cloud_account(
         HTTPException: If account not found
     """
     # Get existing account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db=db,
-        account_id=account_id,
-        user_id=current_user.id,
+    account = await get_owned_or_404(
+        db, CloudAccountModel, account_id, organization.id, detail="Cloud account not found"
     )
 
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Cloud account not found",
-        )
-
     # Delete account
-    if account.organization_id is not None:
-        await audit.record(
-            db,
-            organization_id=account.organization_id,
-            actor=str(current_user.id),
-            action=audit.ACCOUNT_DELETED,
-            target=str(account.id),
-            details={"provider": account.provider},
-        )
+    await audit.record(
+        db,
+        organization_id=organization.id,
+        actor=str(current_user.id),
+        action=audit.ACCOUNT_DELETED,
+        target=str(account.id),
+        details={"provider": account.provider},
+    )
 
     await cloud_account_crud.delete_cloud_account(db=db, db_account=account)
 
@@ -949,7 +929,7 @@ Use this to verify credentials are still valid and have required permissions.
 async def validate_cloud_account(
     account_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> dict:
     """
     Validate cloud account credentials and permissions.
@@ -960,7 +940,7 @@ async def validate_cloud_account(
     Args:
         account_id: Cloud account UUID
         db: Database session
-        current_user: Current authenticated user
+        organization: Current organization
 
     Returns:
         Validation result with account info and permissions
@@ -969,17 +949,9 @@ async def validate_cloud_account(
         HTTPException: If account not found or validation fails
     """
     # Get existing account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db=db,
-        account_id=account_id,
-        user_id=current_user.id,
+    account = await get_owned_or_404(
+        db, CloudAccountModel, account_id, organization.id, detail="Cloud account not found"
     )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Cloud account not found",
-        )
 
     # Get decrypted credentials (internal use only)
     account_with_creds = await cloud_account_crud.get_decrypted_credentials(account)

@@ -7,6 +7,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.tenancy import get_owned, scoped
 from app.models.scan import Scan, ScanStatus
 from app.schemas.scan import ScanCreate, ScanUpdate
 
@@ -34,20 +35,27 @@ async def create_scan(db: AsyncSession, scan_in: ScanCreate) -> Scan:
 
 
 async def get_scan_by_id(
-    db: AsyncSession, scan_id: uuid.UUID, load_resources: bool = False
+    db: AsyncSession,
+    scan_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    load_resources: bool = False,
 ) -> Scan | None:
     """
-    Get scan by ID.
+    Get one of the organization's scans by ID.
 
     Args:
         db: Database session
         scan_id: Scan UUID
+        organization_id: Organization that must own the scan's account
         load_resources: Whether to eagerly load orphan resources
 
     Returns:
-        Scan object or None if not found
+        Scan object, or None if missing or foreign
     """
-    query = select(Scan).where(Scan.id == scan_id)
+    if not load_resources:
+        return await get_owned(db, Scan, scan_id, organization_id)
+
+    query = scoped(select(Scan).where(Scan.id == scan_id), Scan, organization_id)
 
     if load_resources:
         query = query.options(selectinload(Scan.orphan_resources))
@@ -59,17 +67,19 @@ async def get_scan_by_id(
 async def get_scans_by_account(
     db: AsyncSession,
     cloud_account_id: uuid.UUID,
+    organization_id: uuid.UUID,
     skip: int = 0,
     limit: int = 100,
 ) -> list[Scan]:
     """
-    Get orphan scans for a specific cloud account.
+    Get orphan scans for one of the organization's cloud accounts.
 
     Excludes inventory scans (cost intelligence) to avoid confusion.
 
     Args:
         db: Database session
         cloud_account_id: Cloud account UUID
+        organization_id: Organization that must own the account
         skip: Number of records to skip
         limit: Maximum number of records to return
 
@@ -77,10 +87,10 @@ async def get_scans_by_account(
         List of orphan scan objects
     """
     result = await db.execute(
-        select(Scan)
+        scoped(select(Scan), Scan, organization_id)
         .where(
             Scan.cloud_account_id == cloud_account_id,
-            Scan.scan_type != "inventory"
+            Scan.scan_type != "inventory",
         )
         .order_by(desc(Scan.created_at))
         .offset(skip)
@@ -89,35 +99,20 @@ async def get_scans_by_account(
     return list(result.scalars().all())
 
 
-async def get_scans_by_user(
+async def get_scans_by_organization(
     db: AsyncSession,
-    user_id: uuid.UUID,
+    organization_id: uuid.UUID,
     skip: int = 0,
     limit: int = 100,
 ) -> list[Scan]:
     """
-    Get all orphan scans for a user's cloud accounts.
+    Get the orphan scans of all the organization's cloud accounts.
 
     Excludes inventory scans (cost intelligence) to avoid confusion.
-
-    Args:
-        db: Database session
-        user_id: User UUID
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of orphan scan objects
     """
-    from app.models.cloud_account import CloudAccount
-
     result = await db.execute(
-        select(Scan)
-        .join(CloudAccount)
-        .where(
-            CloudAccount.user_id == user_id,
-            Scan.scan_type != "inventory"
-        )
+        scoped(select(Scan), Scan, organization_id)
+        .where(Scan.scan_type != "inventory")
         .order_by(desc(Scan.created_at))
         .offset(skip)
         .limit(limit)
@@ -156,30 +151,22 @@ async def update_scan(
 
 async def get_scan_statistics(
     db: AsyncSession,
+    organization_id: uuid.UUID,
     cloud_account_id: uuid.UUID | None = None,
-    user_id: uuid.UUID | None = None,
 ) -> dict[str, int | float]:
     """
-    Get scan statistics.
+    Get the organization's scan statistics.
 
     Args:
         db: Database session
+        organization_id: Organization whose scans are counted
         cloud_account_id: Optional cloud account UUID to filter by
-        user_id: Optional user UUID to filter by (SECURITY: prevents data leaks)
 
     Returns:
         Dictionary with scan statistics
     """
-    from app.models.cloud_account import CloudAccount
-
     # Filter out INVENTORY scans from statistics (only count orphan scans)
-    query = select(Scan).where(Scan.scan_type != "inventory")
-
-    # SECURITY: Filter by user_id to prevent cross-user data leakage
-    if user_id:
-        query = query.join(CloudAccount, Scan.cloud_account_id == CloudAccount.id).where(
-            CloudAccount.user_id == user_id
-        )
+    query = scoped(select(Scan), Scan, organization_id).where(Scan.scan_type != "inventory")
 
     if cloud_account_id:
         query = query.where(Scan.cloud_account_id == cloud_account_id)
@@ -223,47 +210,20 @@ async def get_scan_statistics(
     }
 
 
-async def delete_scan(db: AsyncSession, scan_id: uuid.UUID) -> bool:
-    """
-    Delete a scan and all its associated orphan resources.
-
-    Args:
-        db: Database session
-        scan_id: Scan UUID
-
-    Returns:
-        True if deleted, False if not found
-    """
-    result = await db.execute(select(Scan).where(Scan.id == scan_id))
-    scan = result.scalar_one_or_none()
-
-    if not scan:
-        return False
-
+async def delete_scan(db: AsyncSession, scan: Scan) -> None:
+    """Delete a scan already fetched for its organization, with its orphan resources."""
     await db.delete(scan)
     await db.commit()
-    return True
 
 
-async def delete_all_scans_by_user(db: AsyncSession, user_id: uuid.UUID) -> int:
+async def delete_all_scans_by_organization(db: AsyncSession, organization_id: uuid.UUID) -> int:
     """
-    Delete all scans for a user's cloud accounts.
-
-    Args:
-        db: Database session
-        user_id: User UUID
+    Delete all scans of the organization's cloud accounts.
 
     Returns:
         Number of scans deleted
     """
-    from app.models.cloud_account import CloudAccount
-
-    # Get all scans for the user's accounts
-    result = await db.execute(
-        select(Scan)
-        .join(CloudAccount)
-        .where(CloudAccount.user_id == user_id)
-    )
+    result = await db.execute(scoped(select(Scan), Scan, organization_id))
     scans = result.scalars().all()
 
     # Delete all scans

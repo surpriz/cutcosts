@@ -1,175 +1,116 @@
-"""CRUD operations for detection rules."""
+"""CRUD operations for detection rules.
+
+Rules belong to an organization: its members share them, and a scan applies
+the rules of the scanned account's organization.
+"""
 
 import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.tenancy import scoped
 from app.models.detection_rule import DEFAULT_DETECTION_RULES, DetectionRule
-from app.schemas.detection_rule import DetectionRuleCreate, DetectionRuleUpdate
 
 
-async def get_user_rules(
-    db: AsyncSession, user_id: uuid.UUID
+async def get_organization_rules(
+    db: AsyncSession, organization_id: uuid.UUID
 ) -> list[DetectionRule]:
     """
-    Get all detection rules for a user.
+    Get the organization's custom detection rules.
 
-    If user has no custom rules, returns empty list (defaults will be used).
-
-    Args:
-        db: Database session
-        user_id: User UUID
-
-    Returns:
-        List of detection rule objects
+    Empty when the organization keeps the defaults.
     """
-    result = await db.execute(
-        select(DetectionRule).where(DetectionRule.user_id == user_id)
-    )
+    result = await db.execute(scoped(select(DetectionRule), DetectionRule, organization_id))
     return list(result.scalars().all())
 
 
 async def get_rule_by_type(
-    db: AsyncSession, user_id: uuid.UUID, resource_type: str
+    db: AsyncSession, organization_id: uuid.UUID, resource_type: str
 ) -> DetectionRule | None:
-    """
-    Get detection rule for a specific resource type.
-
-    Args:
-        db: Database session
-        user_id: User UUID
-        resource_type: Resource type (e.g., 'ebs_volume')
-
-    Returns:
-        Detection rule object or None if not found
-    """
+    """The organization's custom rule for a resource type, or None."""
     result = await db.execute(
-        select(DetectionRule).where(
-            DetectionRule.user_id == user_id,
-            DetectionRule.resource_type == resource_type,
+        scoped(select(DetectionRule), DetectionRule, organization_id).where(
+            DetectionRule.resource_type == resource_type
         )
     )
     return result.scalar_one_or_none()
 
 
 async def get_effective_rules(
-    db: AsyncSession, user_id: uuid.UUID, resource_type: str
+    db: AsyncSession, organization_id: uuid.UUID, resource_type: str
 ) -> dict:
     """
     Get effective detection rules for a resource type.
 
-    Returns user's custom rules if they exist, otherwise returns defaults.
-
-    Args:
-        db: Database session
-        user_id: User UUID
-        resource_type: Resource type (e.g., 'ebs_volume')
-
-    Returns:
-        Dictionary with detection rules
+    Returns the organization's custom rules if they exist, otherwise the defaults.
     """
-    custom_rule = await get_rule_by_type(db, user_id, resource_type)
-
+    custom_rule = await get_rule_by_type(db, organization_id, resource_type)
     if custom_rule:
         return custom_rule.rules
-
-    # Return defaults
     return DEFAULT_DETECTION_RULES.get(resource_type, {})
 
 
 async def create_or_update_rule(
     db: AsyncSession,
+    organization_id: uuid.UUID,
     user_id: uuid.UUID,
     resource_type: str,
     rules: dict,
 ) -> DetectionRule:
     """
-    Create or update a detection rule.
+    Create or update the organization's rule for a resource type.
 
     Args:
         db: Database session
-        user_id: User UUID
+        organization_id: Organization that owns the rule
+        user_id: Member who saves it
         resource_type: Resource type
         rules: Detection rules dictionary
 
     Returns:
         Created or updated detection rule object
     """
-    # Check if rule already exists
-    existing_rule = await get_rule_by_type(db, user_id, resource_type)
-
-    print(f"\n🔍 DEBUG - Resource type: {resource_type}")
-    print(f"🔍 DEBUG - User ID: {user_id}")
-    print(f"🔍 DEBUG - Existing rule found: {existing_rule is not None}")
-    print(f"🔍 DEBUG - Rules to save: {rules}\n")
-
-    if existing_rule:
-        # Update existing rule
-        print(f"🔍 DEBUG - Updating existing rule ID: {existing_rule.id}")
-        existing_rule.rules = rules
-        await db.flush()  # Flush to DB but don't commit yet
-        print("🔍 DEBUG - Flushed")
-        await db.refresh(existing_rule)  # Refresh before commit
-        print("🔍 DEBUG - Refreshed")
-        await db.commit()  # Now commit
-        print("🔍 DEBUG - Rule updated successfully\n")
-        return existing_rule
+    rule = await get_rule_by_type(db, organization_id, resource_type)
+    if rule:
+        rule.rules = rules
+        rule.user_id = user_id
     else:
-        # Create new rule
-        print("🔍 DEBUG - Creating new rule")
-        new_rule = DetectionRule(
+        rule = DetectionRule(
+            organization_id=organization_id,
             user_id=user_id,
             resource_type=resource_type,
             rules=rules,
         )
-        db.add(new_rule)
-        print(f"🔍 DEBUG - New rule ID: {new_rule.id}")
-        await db.flush()  # Flush to DB to generate ID
-        print("🔍 DEBUG - Flushed to DB")
-        await db.refresh(new_rule)  # Refresh to get generated fields
-        print("🔍 DEBUG - Refreshed from DB")
-        await db.commit()  # Now commit the transaction
-        print("🔍 DEBUG - Committed transaction\n")
-        return new_rule
+        db.add(rule)
+
+    await db.flush()
+    await db.refresh(rule)
+    await db.commit()
+    return rule
 
 
 async def reset_to_defaults(
-    db: AsyncSession, user_id: uuid.UUID, resource_type: str | None = None
+    db: AsyncSession, organization_id: uuid.UUID, resource_type: str | None = None
 ) -> int:
     """
-    Reset detection rules to defaults.
+    Reset the organization's detection rules to defaults.
 
     Args:
         db: Database session
-        user_id: User UUID
+        organization_id: Organization whose rules are reset
         resource_type: Optional resource type (if None, resets all)
 
     Returns:
         Number of rules deleted
     """
+    statement = scoped(select(DetectionRule), DetectionRule, organization_id)
     if resource_type:
-        # Delete specific rule
-        result = await db.execute(
-            select(DetectionRule).where(
-                DetectionRule.user_id == user_id,
-                DetectionRule.resource_type == resource_type,
-            )
-        )
-        rule = result.scalar_one_or_none()
-        if rule:
-            await db.delete(rule)
-            await db.commit()
-            return 1
-        return 0
-    else:
-        # Delete all user rules
-        result = await db.execute(
-            select(DetectionRule).where(DetectionRule.user_id == user_id)
-        )
-        rules = result.scalars().all()
-        count = len(rules)
-        for rule in rules:
-            await db.delete(rule)
-        await db.commit()
-        return count
+        statement = statement.where(DetectionRule.resource_type == resource_type)
+
+    result = await db.execute(statement)
+    rules = result.scalars().all()
+    for rule in rules:
+        await db.delete(rule)
+    await db.commit()
+    return len(rules)

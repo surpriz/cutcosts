@@ -1,21 +1,22 @@
 """Detection Rules API endpoints."""
 
-from typing import Annotated
 from collections import defaultdict
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, get_db
+from app.api.deps import get_current_active_user, get_current_org, get_db
 from app.crud import detection_rule as detection_rule_crud
 from app.models.detection_rule import DEFAULT_DETECTION_RULES
+from app.models.organization import Organization
 from app.models.resource_families import (
-    RESOURCE_FAMILIES,
     AZURE_RESOURCE_FAMILIES,
     GCP_RESOURCE_FAMILIES,
-    get_resource_family,
-    get_family_scenarios,
+    RESOURCE_FAMILIES,
     extract_common_params,
+    get_family_scenarios,
+    get_resource_family,
 )
 from app.models.user import User
 from app.schemas.detection_rule import (
@@ -32,13 +33,14 @@ router = APIRouter()
 async def list_detection_rules(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> list[DetectionRuleWithDefaults]:
     """
-    Get all detection rules for the current user with defaults.
+    Get the organization's detection rules with defaults.
 
     Returns both custom rules and default rules for comparison.
     """
-    user_rules = await detection_rule_crud.get_user_rules(db, current_user.id)
+    user_rules = await detection_rule_crud.get_organization_rules(db, organization.id)
 
     # Create a map of user's custom rules
     user_rules_map = {rule.resource_type: rule.rules for rule in user_rules}
@@ -73,6 +75,7 @@ async def get_all_defaults(
 async def get_grouped_detection_rules(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> list[dict]:
     """
     Get detection rules grouped by resource family for Basic mode.
@@ -91,7 +94,7 @@ async def get_grouped_detection_rules(
         - is_customized: Whether any scenario has custom rules
     """
     # Get all user rules
-    user_rules = await detection_rule_crud.get_user_rules(db, current_user.id)
+    user_rules = await detection_rule_crud.get_organization_rules(db, organization.id)
     user_rules_map = {rule.resource_type: rule.rules for rule in user_rules}
 
     # Group rules by family
@@ -163,6 +166,7 @@ async def bulk_update_family_rules(
     rules_update: dict,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> dict:
     """
     Bulk update detection rules for all scenarios in a resource family.
@@ -204,7 +208,7 @@ async def bulk_update_family_rules(
 
         # Create or update rule
         await detection_rule_crud.create_or_update_rule(
-            db, current_user.id, resource_type, merged_rules
+            db, organization.id, current_user.id, resource_type, merged_rules
         )
         updated_count += 1
 
@@ -219,17 +223,19 @@ async def bulk_update_family_rules(
 async def reset_all_detection_rules(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> None:
     """
     Reset all detection rules to defaults.
     """
-    await detection_rule_crud.reset_to_defaults(db, current_user.id)
+    await detection_rule_crud.reset_to_defaults(db, organization.id)
 
 
 @router.post("/admin/set-all-to-zero", status_code=status.HTTP_200_OK)
 async def set_all_to_zero_days(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> dict:
     """
     Admin-only: Set all min_age_days to 0 for immediate testing.
@@ -266,7 +272,7 @@ async def set_all_to_zero_days(
 
         # Update or create the rule
         await detection_rule_crud.create_or_update_rule(
-            db, current_user.id, resource_type, new_rules
+            db, organization.id, current_user.id, resource_type, new_rules
         )
         updated_count += 1
 
@@ -282,6 +288,7 @@ async def get_detection_rule(
     resource_type: str,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> DetectionRuleWithDefaults:
     """
     Get detection rule for a specific resource type.
@@ -293,7 +300,7 @@ async def get_detection_rule(
         )
 
     effective_rules = await detection_rule_crud.get_effective_rules(
-        db, current_user.id, resource_type
+        db, organization.id, resource_type
     )
     default_rules = DEFAULT_DETECTION_RULES[resource_type]
 
@@ -311,6 +318,7 @@ async def update_detection_rule(
     rule_update: DetectionRuleUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> DetectionRule:
     """
     Update or create detection rule for a resource type.
@@ -328,8 +336,8 @@ async def update_detection_rule(
         )
 
     updated_rule = await detection_rule_crud.create_or_update_rule(
-        db, current_user.id, resource_type, rule_update.rules
-    )
+            db, organization.id, current_user.id, resource_type, rule_update.rules
+        )
 
     return updated_rule
 
@@ -339,6 +347,7 @@ async def reset_detection_rule(
     resource_type: str,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> None:
     """
     Reset detection rule to defaults for a resource type.
@@ -349,6 +358,4 @@ async def reset_detection_rule(
             detail=f"Resource type '{resource_type}' not found",
         )
 
-    await detection_rule_crud.reset_to_defaults(
-        db, current_user.id, resource_type
-    )
+    await detection_rule_crud.reset_to_defaults(db, organization.id, resource_type)

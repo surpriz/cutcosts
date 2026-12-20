@@ -69,25 +69,26 @@ async def get_user_conversations(
 async def get_conversation_by_id(
     db: AsyncSession,
     conversation_id: uuid.UUID,
-    user_id: uuid.UUID | None = None,
+    user_id: uuid.UUID,
 ) -> ChatConversation | None:
     """
-    Get a conversation by ID with all messages.
+    Get one of the user's conversations by ID with all messages.
+
+    Conversations are private to their author, even inside an organization.
 
     Args:
         db: Database session
         conversation_id: Conversation ID
-        user_id: Optional user ID for authorization check
+        user_id: Author of the conversation
 
     Returns:
-        Chat conversation with messages, or None if not found
+        Chat conversation with messages, or None if missing or someone else's
     """
-    query = select(ChatConversation).where(
-        ChatConversation.id == conversation_id
-    ).options(selectinload(ChatConversation.messages))
-
-    if user_id:
-        query = query.where(ChatConversation.user_id == user_id)
+    query = (
+        select(ChatConversation)
+        .where(ChatConversation.id == conversation_id, ChatConversation.user_id == user_id)
+        .options(selectinload(ChatConversation.messages))
+    )
 
     result = await db.execute(query)
     return result.scalar_one_or_none()

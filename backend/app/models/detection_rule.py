@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -4708,9 +4708,20 @@ DEFAULT_DETECTION_RULES = {
 
 
 class DetectionRule(Base):
-    """User-specific detection rule configuration."""
+    """An organization's detection rule for one resource type.
+
+    Shared by the organization's members; scans apply the rules of the
+    account's organization. ``user_id`` is the member who last saved it.
+    """
 
     __tablename__ = "detection_rules"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "resource_type",
+            name="uq_detection_rules_organization_resource_type",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -4721,6 +4732,12 @@ class DetectionRule(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -4752,4 +4769,4 @@ class DetectionRule(Base):
 
     def __repr__(self) -> str:
         """String representation."""
-        return f"<DetectionRule {self.resource_type} for user {self.user_id}>"
+        return f"<DetectionRule {self.resource_type} for {self.organization_id}>"

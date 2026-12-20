@@ -8,12 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_org, get_db
 from app.core.config import settings
 from app.core.paywall_dependencies import get_paywall_context
-from app.models.user import User
+from app.core.tenancy import get_owned_or_404
 from app.crud import all_cloud_resource as crud_inventory
-from app.crud import cloud_account as crud_cloud_account
+from app.models.all_cloud_resource import AllCloudResource as AllCloudResourceModel
+from app.models.cloud_account import CloudAccount
+from app.models.organization import Organization
 from app.schemas.all_cloud_resource import (
     AllCloudResource,
     CostBreakdown,
@@ -33,7 +35,7 @@ limiter = Limiter(key_func=get_remote_address)
 async def get_inventory_stats(
     request: Request,
     cloud_account_id: uuid.UUID = Query(..., description="Cloud account ID"),
-    current_user: User = Depends(get_current_user),
+    organization: Organization = Depends(get_current_org),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """
@@ -45,10 +47,9 @@ async def get_inventory_stats(
     - Optimization opportunities
     - High-cost resources count
     """
-    # Verify account belongs to user
-    account = await crud_cloud_account.get_cloud_account_by_id(db, cloud_account_id, current_user.id)
-    if not account or account.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Cloud account not found")
+    account = await get_owned_or_404(
+        db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
+    )
 
     stats = await crud_inventory.get_inventory_stats(db, cloud_account_id)
 
@@ -63,7 +64,7 @@ async def get_inventory_stats(
 async def get_cost_breakdown(
     request: Request,
     cloud_account_id: uuid.UUID = Query(..., description="Cloud account ID"),
-    current_user: User = Depends(get_current_user),
+    organization: Organization = Depends(get_current_org),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """
@@ -71,10 +72,9 @@ async def get_cost_breakdown(
 
     Useful for identifying where cloud spend is concentrated.
     """
-    # Verify account belongs to user
-    account = await crud_cloud_account.get_cloud_account_by_id(db, cloud_account_id, current_user.id)
-    if not account or account.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Cloud account not found")
+    account = await get_owned_or_404(
+        db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
+    )
 
     breakdown = await crud_inventory.get_cost_breakdown(db, cloud_account_id)
 
@@ -98,7 +98,7 @@ async def get_high_cost_resources(
     cloud_account_id: uuid.UUID = Query(..., description="Cloud account ID"),
     min_cost: float = Query(100.0, description="Minimum monthly cost threshold"),
     limit: int = Query(10, ge=1, le=100, description="Maximum number of results"),
-    current_user: User = Depends(get_current_user),
+    organization: Organization = Depends(get_current_org),
     db: AsyncSession = Depends(get_db),
     paywall_ctx: PaywallContext = Depends(get_paywall_context),
 ) -> list[AllCloudResource]:
@@ -113,10 +113,9 @@ async def get_high_cost_resources(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail="High-cost resource details require a Pro or Enterprise subscription.",
         )
-    # Verify account belongs to user
-    account = await crud_cloud_account.get_cloud_account_by_id(db, cloud_account_id, current_user.id)
-    if not account or account.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Cloud account not found")
+    await get_owned_or_404(
+        db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
+    )
 
     resources = await crud_inventory.get_high_cost_resources(
         db, cloud_account_id, min_cost, limit
@@ -136,7 +135,7 @@ async def get_optimizable_resources(
         None, description="Minimum monthly savings threshold"
     ),
     limit: int = Query(100, ge=1, le=500, description="Maximum number of results"),
-    current_user: User = Depends(get_current_user),
+    organization: Organization = Depends(get_current_org),
     db: AsyncSession = Depends(get_db),
     paywall_ctx: PaywallContext = Depends(get_paywall_context),
 ) -> list[AllCloudResource]:
@@ -151,10 +150,9 @@ async def get_optimizable_resources(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail="Optimization details require a Pro or Enterprise subscription.",
         )
-    # Verify account belongs to user
-    account = await crud_cloud_account.get_cloud_account_by_id(db, cloud_account_id, current_user.id)
-    if not account or account.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Cloud account not found")
+    await get_owned_or_404(
+        db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
+    )
 
     resources = await crud_inventory.get_optimizable_resources(
         db, cloud_account_id, priority, min_savings, limit
@@ -174,7 +172,7 @@ async def get_all_resources(
     min_cost: float | None = Query(None, description="Minimum monthly cost filter"),
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(100, ge=1, le=500, description="Maximum number of results"),
-    current_user: User = Depends(get_current_user),
+    organization: Organization = Depends(get_current_org),
     db: AsyncSession = Depends(get_db),
     paywall_ctx: PaywallContext = Depends(get_paywall_context),
 ) -> list[AllCloudResource]:
@@ -189,10 +187,9 @@ async def get_all_resources(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail="Resource details require a Pro or Enterprise subscription.",
         )
-    # Verify account belongs to user
-    account = await crud_cloud_account.get_cloud_account_by_id(db, cloud_account_id, current_user.id)
-    if not account or account.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Cloud account not found")
+    await get_owned_or_404(
+        db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
+    )
 
     resources = await crud_inventory.get_resources_by_account(
         db, cloud_account_id, resource_type, is_optimizable, min_cost, skip, limit
@@ -205,7 +202,7 @@ async def get_all_resources(
 async def get_resource_details(
     request: Request,
     resource_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    organization: Organization = Depends(get_current_org),
     db: AsyncSession = Depends(get_db),
     paywall_ctx: PaywallContext = Depends(get_paywall_context),
 ) -> AllCloudResource:
@@ -219,15 +216,6 @@ async def get_resource_details(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail="Resource details require a Pro or Enterprise subscription.",
         )
-    resource = await crud_inventory.get_resource_by_id(db, resource_id)
-    if not resource:
-        raise HTTPException(status_code=404, detail="Resource not found")
-
-    # Verify resource belongs to user's account
-    account = await crud_cloud_account.get_cloud_account_by_id(
-        db, resource.cloud_account_id, current_user.id
+    return await get_owned_or_404(
+        db, AllCloudResourceModel, resource_id, organization.id, detail="Resource not found"
     )
-    if not account or account.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Resource not found")
-
-    return resource
