@@ -347,7 +347,7 @@ export default function PrivacyPolicyPage() {
         <h3 className="text-xl font-semibold text-gray-900 mt-6 mb-3">5.1 Service Providers</h3>
         <ul className="space-y-2">
           <li>
-            <strong>Hosting:</strong> Amazon Web Services (AWS Europe (Paris) region, France), for infrastructure
+            <strong>Hosting:</strong> Amazon Web Services, Stockholm region (eu-north-1), Sweden (for infrastructure)
           </li>
           <li>
             <strong>Email:</strong> Amazon SES (AWS Europe (Stockholm) region, Sweden), for transactional emails

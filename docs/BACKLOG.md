@@ -65,3 +65,16 @@ Reste hors du périmètre du test (dépôt public, mais pas lu par un client) : 
 | Jetons tiers : chiffrement par enveloppe, clé par tenant | V1-08 |
 | Outils d'administration du serveur à restreindre (question ouverte 15) | dès que possible |
 | Déploiement : `git reset --hard` et purge Docker automatiques sur le serveur | à revoir avec le premier client payant |
+
+## Engagements de la page /security à tenir
+
+La page `/security` (V0-03) affiche des faits tirés de `frontend/src/lib/security/facts.ts`. Ce qui suit n'est pas encore garanti par le code.
+
+| Sujet | Détail |
+| --- | --- |
+| Suppression sous 30 jours | Pas de suppression de compte en libre-service ni de purge planifiée : traitée à la main sur demande. Les sauvegardes de base, s'il y en a, ne sont pas couvertes |
+| Permissions AWS manquantes | Le scanner appelle aussi ECS, CloudWatch Logs (`DescribeLogGroups`), Backup, CloudFront, WorkSpaces, Secrets Manager (`ListSecrets`), Transfer, Kendra, CloudFormation, SageMaker notebooks : absents de la policy, ces scans échouent. Ajouter seulement des actions de métadonnées, dans `aws-scan-policy.json` |
+| Template CloudFormation | V0-04 doit le générer depuis `aws-scan-policy.json`, pas en recopier la liste |
+| `LEGACY_KEYS_IN_USE` | Passer à `false` quand le dernier compte `legacy_keys` a migré, avec un texte pour la connexion par rôle |
+| Permissions Azure, Microsoft 365, GCP | À publier sur la page avant la réouverture des connexions (V1-10, V2-13, V3-04) |
+| Données ML anonymisées | Rétention de 3 ans prévue par `cleanup_old_ml_data`, mais la tâche n'est pas planifiée. Durée non affichée tant qu'elle n'est pas appliquée (question ouverte 13) |
