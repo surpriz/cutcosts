@@ -20,7 +20,6 @@ export function StructuredData({ type = 'all' }: StructuredDataProps) {
     url: baseUrl,
     logo: `${baseUrl}/icon-512.png`,
     description: 'Find unused and oversized AWS resources and see what they cost you.',
-    foundingDate: '2024',
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'Customer Support',

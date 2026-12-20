@@ -1,7 +1,6 @@
 /**
- * Guards the public site against claims we cannot back up (V0-01):
- * certifications we do not hold, invented usage numbers, fake reviews
- * and testimonials.
+ * Guards the public site against claims we cannot back up (V0-01) and
+ * legal pages that contradict reality (V0-18).
  */
 import fs from "fs";
 import path from "path";
@@ -17,6 +16,7 @@ const PUBLIC_PATHS = [
   "components/layout",
   "components/seo",
   "components/onboarding",
+  "components/legal",
 ];
 
 const BANNED: Array<[string, RegExp]> = [
@@ -30,6 +30,10 @@ const BANNED: Array<[string, RegExp]> = [
   ["fake rating", /aggregateRating|ratingValue|ratingCount/],
   ["savings percentage", /(save|reduce)[^."'\n]{0,30}up to \d+%/i],
   ["expired offer date", /priceValidUntil/],
+  // V0-18: legal pages must match reality
+  ["template placeholder", /\[(YOUR|Your|SIRET|CITY|EU \/)[^\]]*\]/],
+  ["former US host", /Database Mart|yourserver|League City/],
+  ["analytics we do not run", /Google Analytics|\b_ga\b/],
 ];
 
 // Marketing pages only: the legal pages still describe accounts connected
