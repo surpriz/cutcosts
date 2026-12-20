@@ -10,7 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import decode_token
 from app.crud import user as user_crud
+from app.models.organization import Organization
 from app.models.user import User
+from app.services.organizations import ensure_personal_organization
 
 # HTTP Bearer token scheme
 security = HTTPBearer()
@@ -122,3 +124,20 @@ async def get_current_superuser(
             detail="Not enough permissions",
         )
     return current_user
+
+
+async def get_current_org(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_active_user)],
+) -> Organization:
+    """
+    Get the organization the current user works in.
+
+    Every tenant-scoped endpoint depends on this and filters its queries with
+    ``app.core.tenancy.scoped`` / ``get_owned_or_404``.
+
+    Users created before organizations existed get theirs on first use.
+    """
+    organization = await ensure_personal_organization(db, current_user)
+    await db.commit()
+    return organization

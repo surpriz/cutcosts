@@ -6,12 +6,8 @@
 
 **🚀 Live Site:** https://cutcosts.tech
 
-**🔧 Management Tools:**
-- **Portainer** (Docker): https://cutcosts.tech:9443 *(ignorer l'avertissement SSL)*
-  - **⚠️ Premier accès** : Créez votre compte admin dans les 5 minutes
-  - **Si timeout** : `docker restart portainer` puis reconnectez-vous immédiatement
-- **Netdata** (Monitoring): **https://cutcosts.tech/netdata** *(via Nginx reverse proxy)*
-  - Alternative : Accès direct via IP http://155.117.43.17:19999
+**🔧 Management Tools:** admin tooling (Docker management, monitoring) is documented privately, not in this repository.
+
 - **API Documentation**:
   - Swagger UI: https://cutcosts.tech/api/docs
   - ReDoc: https://cutcosts.tech/api/redoc

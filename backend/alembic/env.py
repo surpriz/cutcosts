@@ -10,11 +10,8 @@ from alembic import context
 load_dotenv()
 
 # Import your models' Base
+import app.models  # noqa: F401 - registers every model on Base.metadata
 from app.core.database import Base
-from app.models.cloud_account import CloudAccount  # noqa: F401
-from app.models.orphan_resource import OrphanResource  # noqa: F401
-from app.models.scan import Scan  # noqa: F401
-from app.models.user import User  # noqa: F401 - Import to register model with Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

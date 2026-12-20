@@ -1,3 +1,4 @@
+import { formatMoney } from "./money";
 /**
  * Helper functions for preparing chart data
  */
@@ -205,15 +206,13 @@ export function formatResourceType(type: string): string {
 }
 
 /**
- * Format currency
+ * Format currency.
+ *
+ * Kept for existing callers, whose amounts are US dollars. New code calls
+ * formatMoney() with the currency of the amount and the reader's locale.
  */
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  return formatMoney(amount, "USD", "en");
 }
 
 /**

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_active_user, get_db
+from app.core.config import settings
 from app.core.rate_limit import api_default_limit
 from app.core.subscription_dependencies import check_cloud_account_limit
 from app.crud import cloud_account as cloud_account_crud
@@ -20,6 +21,7 @@ from app.schemas.cloud_account import (
     CloudAccountCreate,
     CloudAccountUpdate,
 )
+from app.services import audit
 from app.services.aws_validator import AWSValidationError, validate_aws_credentials
 from app.services.azure_validator import AzureValidationError, validate_azure_credentials
 from app.services.microsoft365_validator import (
@@ -156,6 +158,17 @@ async def create_cloud_account(
     Raises:
         HTTPException: If validation fails, limit exceeded, or account creation fails
     """
+    # Frozen providers accept no new connection: they would need a stored
+    # secret. Accounts already connected keep working.
+    if account_in.provider not in settings.enabled_providers:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"New {account_in.provider} connections are not available yet. "
+                "Existing accounts keep working."
+            ),
+        )
+
     # Validate credentials before storing
     if account_in.provider == "aws":
         if not account_in.aws_access_key_id or not account_in.aws_secret_access_key:
@@ -264,6 +277,20 @@ async def create_cloud_account(
             user_id=current_user.id,
             account_in=account_in,
         )
+        if cloud_account.organization_id is not None:
+            await audit.record(
+                db,
+                organization_id=cloud_account.organization_id,
+                actor=str(current_user.id),
+                action=audit.ACCOUNT_CONNECTED,
+                target=str(cloud_account.id),
+                details={
+                    "provider": cloud_account.provider,
+                    "connection_method": cloud_account.connection_method,
+                },
+            )
+            await db.commit()
+            await db.refresh(cloud_account)
         return cloud_account
 
     except ValueError as e:
@@ -844,6 +871,16 @@ async def delete_cloud_account(
         )
 
     # Delete account
+    if account.organization_id is not None:
+        await audit.record(
+            db,
+            organization_id=account.organization_id,
+            actor=str(current_user.id),
+            action=audit.ACCOUNT_DELETED,
+            target=str(account.id),
+            details={"provider": account.provider},
+        )
+
     await cloud_account_crud.delete_cloud_account(db=db, db_account=account)
 
 

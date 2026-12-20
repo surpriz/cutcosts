@@ -1,0 +1,47 @@
+"""Audit trail of sensitive actions (account connection, role change, export...)."""
+
+import uuid
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.organization import AuditLog
+
+# Keys that must never reach the audit trail, whatever the caller passes.
+_FORBIDDEN_KEY_PARTS = ("secret", "password", "token", "credential", "private_key", "access_key")
+
+ACCOUNT_CONNECTED = "cloud_account.connected"
+ACCOUNT_DELETED = "cloud_account.deleted"
+ACCOUNT_CONNECTION_REFUSED = "cloud_account.connection_refused"
+
+
+def _scrub(details: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not details:
+        return None
+    return {
+        key: value
+        for key, value in details.items()
+        if not any(part in key.lower() for part in _FORBIDDEN_KEY_PARTS)
+    }
+
+
+async def record(
+    db: AsyncSession,
+    *,
+    organization_id: uuid.UUID,
+    actor: str,
+    action: str,
+    target: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> AuditLog:
+    """Add an audit entry to the session. The caller commits."""
+    entry = AuditLog(
+        organization_id=organization_id,
+        actor=actor,
+        action=action,
+        target=target,
+        details=_scrub(details),
+    )
+    db.add(entry)
+    await db.flush()
+    return entry
