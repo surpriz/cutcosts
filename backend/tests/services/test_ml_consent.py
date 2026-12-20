@@ -4,7 +4,6 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.crud import cloud_account as cloud_account_crud
 from app.crud import scan as scan_crud
 from app.models.cost_trend_data import CostTrendData
 from app.models.ml_training_data import MLTrainingData
@@ -21,12 +20,13 @@ from app.services.ml_data_collector import (
     has_ml_consent,
 )
 from app.services.user_action_tracker import track_user_action
+from tests.factories import create_account
 
 
 async def _scan_with_resource(db: AsyncSession, user: User):
-    account = await cloud_account_crud.create_cloud_account(
+    account = await create_account(
         db,
-        user.id,
+        user,
         CloudAccountCreate(
             provider="aws",
             account_name="ml-consent",
