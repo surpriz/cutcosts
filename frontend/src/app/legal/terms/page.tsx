@@ -17,7 +17,7 @@ export default function TermsOfServicePage() {
           <h1 className="text-4xl font-bold text-gray-900">Terms of Service</h1>
         </div>
         <p className="text-gray-600 text-lg">
-          Last updated: <strong>January 2025</strong>
+          Last updated: <strong>December 2026</strong>
         </p>
         <p className="text-gray-600 mt-2">
           These Terms of Service ("Terms") govern your access to and use of CutCosts ("Service", "we", "us", or
@@ -410,12 +410,12 @@ export default function TermsOfServicePage() {
           13. Governing Law and Jurisdiction
         </h2>
         <p>
-          These Terms are governed by the laws of <strong>[YOUR COUNTRY/STATE]</strong>, without regard to conflict
+          These Terms are governed by the laws of <strong>France</strong>, without regard to conflict
           of law principles.
         </p>
         <p className="mt-4">
           Any disputes arising from these Terms or your use of CutCosts shall be resolved in the courts of{" "}
-          <strong>[YOUR JURISDICTION]</strong>.
+          <strong>Lyon (France)</strong>.
         </p>
         <p className="mt-4 text-sm text-gray-600">
           <strong>EU Users:</strong> Nothing in these Terms affects your mandatory consumer rights under EU law.
@@ -437,7 +437,7 @@ export default function TermsOfServicePage() {
             </a>
           </p>
           <p className="text-gray-700">
-            Address: <span className="font-mono">[YOUR COMPANY ADDRESS]</span>
+            Address: <span className="font-mono">155 B Chemin des Ecureuils, 26450 Charols, France</span>
           </p>
         </div>
       </section>

@@ -69,7 +69,7 @@ export function CookieBanner() {
       localStorage.removeItem("language");
     }
 
-    // Analytics cookies (Google Analytics, etc.)
+    // Analytics cookies: none in use today
     if (prefs.analytics) {
       // Enable analytics (placeholder - implement GA4 here)
       console.log("Analytics enabled");
@@ -137,8 +137,8 @@ export function CookieBanner() {
                 </h2>
                 <p className="text-gray-700 dark:text-gray-300 text-sm md:text-base mb-4">
                   CutCosts uses <strong>essential cookies</strong> to provide secure authentication and core
-                  functionality. We'd also like to use <strong>optional cookies</strong> for analytics to help us
-                  improve the service. You can customize your preferences at any time.
+                  functionality, plus functional cookies to remember your preferences. We do not use analytics or
+                  advertising cookies. You can customize your preferences at any time.
                 </p>
                 <p className="text-gray-600 dark:text-gray-400 text-xs">
                   By clicking "Accept All", you agree to the storing of cookies on your device. Learn more in our{" "}
@@ -264,44 +264,6 @@ export function CookieBanner() {
                       }`}>
                         <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${
                           preferences.functional ? "right-1" : "left-1"
-                        }`}></div>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Analytics Cookies */}
-              <div className="mb-6 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-gray-900 dark:text-white mb-1">
-                      Analytics Cookies
-                    </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-                      Help us understand how you use CutCosts so we can improve the service. All data is
-                      anonymized.
-                    </p>
-                    <details className="text-xs text-gray-500 dark:text-gray-500">
-                      <summary className="cursor-pointer hover:text-gray-700 dark:hover:text-gray-300">
-                        View details
-                      </summary>
-                      <ul className="mt-2 ml-4 space-y-1 list-disc">
-                        <li><code>_ga</code> - Google Analytics (2 years)</li>
-                        <li><code>_ga_*</code> - GA4 session tracking (2 years)</li>
-                      </ul>
-                    </details>
-                  </div>
-                  <div className="ml-4">
-                    <button
-                      onClick={() => setPreferences({ ...preferences, analytics: !preferences.analytics })}
-                      className="relative"
-                    >
-                      <div className={`w-11 h-6 rounded-full transition-colors ${
-                        preferences.analytics ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-600"
-                      }`}>
-                        <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${
-                          preferences.analytics ? "right-1" : "left-1"
                         }`}></div>
                       </div>
                     </button>

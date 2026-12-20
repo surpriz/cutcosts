@@ -15,7 +15,7 @@ export function WelcomeStep({ onNext, onDismissPermanently }: WelcomeStepProps) 
     {
       icon: DollarSign,
       title: "Save Money",
-      description: "Detect wasteful cloud resources and reduce costs by up to 40%",
+      description: "Detect wasteful cloud resources and see what they cost you",
       gradient: "from-green-600 to-emerald-600",
     },
     {
@@ -50,7 +50,7 @@ export function WelcomeStep({ onNext, onDismissPermanently }: WelcomeStepProps) 
 
         <p className="text-lg text-gray-500 max-w-2xl mx-auto">
           Automatically detect orphaned resources, unused services, and wasteful
-          cloud spending across AWS, Azure, and GCP.
+          spending on AWS.
         </p>
       </div>
 
@@ -101,7 +101,7 @@ export function WelcomeStep({ onNext, onDismissPermanently }: WelcomeStepProps) 
                 Connect Account
               </h4>
               <p className="text-sm text-gray-600">
-                Add your AWS, Azure, or GCP credentials
+                Add your AWS credentials
               </p>
             </div>
           </div>
