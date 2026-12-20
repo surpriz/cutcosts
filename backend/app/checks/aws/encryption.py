@@ -11,8 +11,7 @@ from typing import Any
 from app.checks.aws.client import AWS_CONFIG, require_regions
 from app.checks.aws.common import AwsCheck
 from app.checks.aws.helpers import q
-from app.checks.aws.pricing import Component, CostEstimate, combine
-from app.checks.aws.rds_public import PublicRdsInstance
+from app.checks.aws.pricing import Component, CostEstimate, combine, rds_monthly_cost
 from app.checks.engine.base import CheckContext, ControlSpec, FindingDraft, ResourceRef
 from app.domain.enums import ActionType, DowntimeRisk, FindingCategory, Severity
 from app.domain.fix_guidance import FixGuidance
@@ -39,10 +38,6 @@ class UnencryptedStorageCheck(AwsCheck):
         default_severity=Severity.MEDIUM,
     )
     required_actions = ("ec2:DescribeVolumes", "rds:DescribeDBInstances", "pricing:GetProducts")
-
-    def __init__(self) -> None:
-        # Same RDS price as AWS-05, from the same per-scan price book.
-        self._rds_pricing = PublicRdsInstance()
 
     async def run(self, context: CheckContext) -> list[FindingDraft]:
         aws = self.caller()
@@ -153,7 +148,7 @@ class UnencryptedStorageCheck(AwsCheck):
     async def _database(
         self, context: CheckContext, region: str, db: dict[str, Any]
     ) -> FindingDraft:
-        cost = await self._rds_pricing._cost(context, region, db)
+        cost = await rds_monthly_cost(self.prices(context), region, db)
         db_id = db["DBInstanceIdentifier"]
         r = q(region)
         name = q(db_id)
