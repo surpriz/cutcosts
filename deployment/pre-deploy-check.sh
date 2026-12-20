@@ -62,10 +62,13 @@ echo ""
 echo "📋 Checking critical environment variables..."
 
 # Database URL
-if [ -z "$DATABASE_URL" ]; then
-    print_error "DATABASE_URL is not set"
-else
+# Prod sets DATABASE_URL in its env file; the staging compose builds it from POSTGRES_PASSWORD
+if [ -n "$DATABASE_URL" ]; then
     print_check "DATABASE_URL is set"
+elif [ -n "$POSTGRES_PASSWORD" ]; then
+    print_check "POSTGRES_PASSWORD is set (DATABASE_URL built by the compose file)"
+else
+    print_error "Neither DATABASE_URL nor POSTGRES_PASSWORD is set"
 fi
 
 # Secret Key
