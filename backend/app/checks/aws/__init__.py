@@ -1,1 +1,30 @@
-"""AWS controls."""
+"""Native AWS controls (V0). They register themselves in the default registry."""
+
+from app.checks.aws.common import AwsCheck
+from app.checks.aws.dangling_dns import DanglingDnsRecord
+from app.checks.aws.rds_public import PublicRdsInstance
+from app.checks.aws.s3_public import PublicS3Bucket
+from app.checks.aws.security_groups import OpenDatabasePort, OpenRemoteAdmin
+from app.checks.aws.snapshots_public import PublicSnapshot
+from app.checks.engine.registry import CheckRegistry, registry
+
+EXPOSURE_CHECKS: tuple[type[AwsCheck], ...] = (
+    PublicS3Bucket,
+    PublicSnapshot,
+    OpenRemoteAdmin,
+    OpenDatabasePort,
+    PublicRdsInstance,
+    DanglingDnsRecord,
+)
+
+
+def register_aws_checks(target: CheckRegistry = registry) -> None:
+    """Idempotent: importing this package twice registers nothing twice."""
+    for check_class in EXPOSURE_CHECKS:
+        if check_class.spec.id not in target:
+            target.register(check_class())
+
+
+register_aws_checks()
+
+__all__ = ["EXPOSURE_CHECKS", "register_aws_checks"]
