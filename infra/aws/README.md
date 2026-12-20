@@ -7,6 +7,7 @@
 - `ViewOnlyAccess` and `SecurityAudit` (AWS managed). Never `ReadOnlyAccess`, which reads S3 objects and table items.
 - Inline: `ce:GetCostAndUsage`, `ce:GetCostForecast`, CloudWatch metric reads, and `s3:ListBucketMultipartUploads` / `s3:ListBucketVersions` (key names, sizes and dates, to price incomplete uploads and old versions in `scan_idle_s3_buckets`).
 - Explicit deny on content reads (S3 objects, Lambda code, DynamoDB items, secrets, SSM parameters, KMS decrypt, log events, RDS log files, CloudFormation templates, CodeBuild projects, ECR layers...).
+- Not denied on purpose: `lambda:GetFunctionConfiguration` (AWS-12), `ecs:DescribeTaskDefinition` (Fargate sizing), `ec2:DescribeInstanceAttribute` (V1-05 user data). They can return secret values: scanners report that a secret is there, they never store the value.
 - Trust: only `CutCostsPrincipalArn`, only with the account's `ExternalId`.
 
 Any permission added here must also appear on the public "Security and data" page (V0-03).

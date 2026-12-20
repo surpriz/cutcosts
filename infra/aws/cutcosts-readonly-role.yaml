@@ -90,6 +90,11 @@ Resources:
               - Sid: DenyContentReads
                 # Explicit deny wins over the managed policies above, now and
                 # if AWS ever widens them.
+                # Deliberately NOT denied, because a scanner needs them:
+                # lambda:GetFunctionConfiguration (AWS-12, secrets in Lambda
+                # variables), ecs:DescribeTaskDefinition (Fargate sizing) and
+                # ec2:DescribeInstanceAttribute (V1-05, secrets in user data).
+                # They can return secret values: scanners flag, never store them.
                 Effect: Deny
                 Action:
                   - s3:GetObject
@@ -114,6 +119,10 @@ Resources:
                   - rds:DownloadDBLogFilePortion
                   - rds:DownloadCompleteDBLogFile
                   - cloudformation:GetTemplate
+                  - cloudformation:DescribeStacks  # outputs and parameters can hold secrets
+                  - glue:GetConnection  # returns connection passwords
+                  - glue:GetConnections
+                  - ssm:GetDocument
                   - codebuild:BatchGetProjects
                   - bedrock:GetKnowledgeBaseDocuments
                   - lex:GetUtterancesView

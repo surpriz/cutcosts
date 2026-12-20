@@ -58,5 +58,7 @@ def test_no_write_and_no_content_read_is_allowed() -> None:
 def test_content_reads_are_explicitly_denied() -> None:
     denied = {action for s in _statements("Deny") for action in s["Action"]}
     for action in ("s3:GetObject", "lambda:GetFunction", "secretsmanager:GetSecretValue",
-                   "rds:DownloadDBLogFilePortion", "cloudformation:GetTemplate"):
+                   "rds:DownloadDBLogFilePortion", "cloudformation:GetTemplate",
+                   "cloudformation:DescribeStacks", "glue:GetConnection", "glue:GetConnections",
+                   "ssm:GetDocument"):
         assert action in denied
