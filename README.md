@@ -304,48 +304,7 @@ CloudWaste detects **25 types of orphaned AWS resources** + **Azure managed disk
 
 ### Required AWS IAM Permissions (Read-Only)
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": [
-      "ec2:Describe*",
-      "rds:Describe*",
-      "s3:List*",
-      "s3:Get*",
-      "elasticloadbalancing:Describe*",
-      "fsx:Describe*",
-      "neptune:Describe*",
-      "kafka:Describe*",
-      "kafka:List*",
-      "eks:Describe*",
-      "eks:List*",
-      "sagemaker:Describe*",
-      "redshift:Describe*",
-      "elasticache:Describe*",
-      "ec2:DescribeVpnConnections",
-      "ec2:DescribeTransitGatewayAttachments",
-      "es:Describe*",
-      "globalaccelerator:Describe*",
-      "kinesis:Describe*",
-      "kinesis:List*",
-      "ec2:DescribeVpcEndpoints",
-      "docdb:Describe*",
-      "lambda:List*",
-      "lambda:Get*",
-      "dynamodb:Describe*",
-      "dynamodb:List*",
-      "ce:GetCostAndUsage",
-      "ce:GetCostForecast",
-      "cloudwatch:GetMetricStatistics",
-      "cloudwatch:ListMetrics",
-      "sts:GetCallerIdentity"
-    ],
-    "Resource": "*"
-  }]
-}
-```
+The policy lives in a single file, `frontend/src/lib/security/aws-scan-policy.json`. The account setup screen and the public `/security` page both read it, and the CloudFormation template (V0-04) must be generated from it. Edit the permissions there, nowhere else.
 
 ### Required Azure Permissions (Read-Only)
 
