@@ -10,10 +10,13 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Unicité d'un compte cloud | Contrainte unique (organisation, fournisseur, identifiant) à ajouter avec la connexion par rôle | V0-04 |
 | Bascule des routes sur `get_current_org` | Les routes filtrent encore par `user_id`, avec vérification à la main. Remplacer par `core/tenancy.py`, un test d'isolation par route | V0-06 |
 | CRUD de statistiques avec `user_id` optionnel | `crud/orphan_resource.py`, `crud/scan.py` : sans l'argument, aucune restriction | V0-06 |
-| Source de taux de change | `StaticFxRates` ne sert qu'aux tests. Il faut une source datée (BCE) et un cache | V0-12 |
+| Source de taux de change | `FX_USD_PER_EUR` (réglage fixe) sert au classement des constats en attendant. Il faut une source datée (BCE) et un cache | V0-12 |
 | Montants legacy en `Float` | `orphan_resources`, `scans.estimated_monthly_waste`, tables ML : à convertir au moment du rattachement | V0-07 |
 | `$` et `€` écrits en dur | ~47 endroits dans le frontend, à remplacer par `formatMoney` écran par écran | au fil de V0 |
 | Textes d'interface en dur | Seul l'écran de choix du fournisseur est traduit. Le reste suit, écran par écran | au fil de V0, fin en V1-12 |
+| AWS-20 sans détection | Contrôle déclaré, rien n'est émis : aucun code ne mesure la couverture Savings Plans / instances réservées. À écrire nativement (Cost Explorer, nouvelles permissions à publier) | V0-11 |
+| Détections AWS legacy hors AWS-14 à AWS-19 | ~50 types (gp2→gp3, NAT, RDS, S3, Lambda…) restent dans `orphan_resources` seulement. À rattacher contrôle par contrôle, avec un `ControlSpec` et un `fix_guidance` | V1-01 |
+| Interface sur `findings` | Les constats AWS FinOps sont écrits en double (`orphan_resources` + `findings`). Basculer les écrans puis arrêter l'écriture legacy | V0-12 |
 | Policy AWS trop large | `s3:Get*`, `lambda:GetFunction` dans l'aide de connexion | V0-04 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
