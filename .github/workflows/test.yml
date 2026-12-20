@@ -4,7 +4,7 @@ on:
   push:
     branches: [master, develop]
   pull_request:
-    branches: [master]
+    branches: [master, develop]
   workflow_call:  # Permet à d'autres workflows d'appeler celui-ci (ex: deploy-production.yml)
 
 jobs:

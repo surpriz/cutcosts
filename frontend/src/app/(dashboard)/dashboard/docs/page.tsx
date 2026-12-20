@@ -18,7 +18,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import Link from "next/link";
-import { AWS_POLICY_ACTIONS } from "@/lib/awsPolicy";
+import { awsPolicyActions } from "@/lib/security/facts";
 
 export default function DocsPage() {
   const [activeSection, setActiveSection] = useState<string>("introduction");
@@ -219,7 +219,7 @@ function GettingStartedSection() {
             <div>
               <p className="font-semibold text-gray-900 mb-2">🔵 AWS - Required IAM Permissions:</p>
               <ul className="list-disc list-inside space-y-1 ml-4">
-                {AWS_POLICY_ACTIONS.map((action) => (
+                {awsPolicyActions().map((action) => (
                   <li key={action} className="font-mono text-xs">{action}</li>
                 ))}
               </ul>

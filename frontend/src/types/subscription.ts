@@ -7,7 +7,8 @@ export interface SubscriptionPlan {
   name: string;
   display_name: string;
   description: string | null;
-  price_monthly: number;
+  /** Decimal: the API sends it as a string, e.g. "29.00". */
+  price_monthly: number | string;
   currency: string;
   stripe_price_id: string | null;
 
