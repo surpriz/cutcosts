@@ -1,0 +1,62 @@
+"""Guards on the CloudFormation role template (rules 7.1, 7.2, 7.4, 7.6)."""
+
+from pathlib import Path
+
+import yaml
+
+TEMPLATE = Path(__file__).resolve().parents[3] / "infra" / "aws" / "cutcosts-readonly-role.yaml"
+
+
+class _CfnLoader(yaml.SafeLoader):
+    pass
+
+
+def _tag(loader, suffix, node):  # !Ref, !Sub, !GetAtt...
+    if isinstance(node, yaml.ScalarNode):
+        return {suffix: loader.construct_scalar(node)}
+    return {suffix: loader.construct_sequence(node)}
+
+
+_CfnLoader.add_multi_constructor("!", _tag)
+
+
+def _role() -> dict:
+    document = yaml.load(TEMPLATE.read_text(), Loader=_CfnLoader)  # noqa: S506 - safe loader subclass
+    return document["Resources"]["CutCostsReadOnlyRole"]["Properties"]
+
+
+def _statements(effect: str) -> list[dict]:
+    return [
+        statement
+        for policy in _role()["Policies"]
+        for statement in policy["PolicyDocument"]["Statement"]
+        if statement["Effect"] == effect
+    ]
+
+
+def test_trust_requires_the_external_id() -> None:
+    (statement,) = _role()["AssumeRolePolicyDocument"]["Statement"]
+    assert statement["Action"] == "sts:AssumeRole"
+    assert statement["Condition"]["StringEquals"]["sts:ExternalId"] == {"Ref": "ExternalId"}
+
+
+def test_managed_policies_are_view_only_and_security_audit_never_read_only() -> None:
+    arns = " ".join(str(arn) for arn in _role()["ManagedPolicyArns"])
+    assert "job-function/ViewOnlyAccess" in arns
+    assert "SecurityAudit" in arns
+    assert "ReadOnlyAccess" not in arns.replace("ViewOnlyAccess", "")
+
+
+def test_no_write_and_no_content_read_is_allowed() -> None:
+    allowed = [action for s in _statements("Allow") for action in s["Action"]]
+    forbidden_prefixes = ("s3:Get", "lambda:GetFunction", "dynamodb:GetItem", "secretsmanager:Get")
+    assert not [a for a in allowed if a.startswith(forbidden_prefixes) or "*" in a]
+    write_verbs = ("Put", "Create", "Delete", "Update", "Modify", "Terminate", "Stop", "Start")
+    assert not [a for a in allowed if a.split(":")[1].startswith(write_verbs)]
+
+
+def test_content_reads_are_explicitly_denied() -> None:
+    denied = {action for s in _statements("Deny") for action in s["Action"]}
+    for action in ("s3:GetObject", "lambda:GetFunction", "secretsmanager:GetSecretValue",
+                   "rds:DownloadDBLogFilePortion", "cloudformation:GetTemplate"):
+        assert action in denied

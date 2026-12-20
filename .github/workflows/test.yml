@@ -69,8 +69,13 @@ jobs:
           cd backend
           pip install mypy
           FOUNDATIONS="app/domain app/checks app/core/tenancy.py app/services/audit.py app/services/organizations.py app/models/organization.py app/models/finding.py"
-          ruff check $FOUNDATIONS
-          mypy $FOUNDATIONS --follow-imports=silent
+          ruff check $FOUNDATIONS app/providers/aws_session.py app/api/v1/aws_connection.py
+          mypy $FOUNDATIONS app/providers/aws_session.py app/api/v1/aws_connection.py --follow-imports=silent
+
+      - name: Lint the customer role template (blocking)
+        run: |
+          pip install cfn-lint
+          cfn-lint infra/aws/*.yaml
 
       - name: Run tests with coverage
         run: |
