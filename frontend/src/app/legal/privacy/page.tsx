@@ -384,16 +384,16 @@ export default function PrivacyPolicyPage() {
         <p>We retain your data for the following periods:</p>
         <ul className="space-y-2 mt-4">
           <li>
-            <strong>Account data:</strong> Until you delete your account + 30 days (for recovery)
+            <strong>Account data:</strong> Until your account is deleted. To delete it, email privacy@cutcosts.tech
           </li>
           <li>
             <strong>Cloud credentials:</strong> Until you remove the cloud account from CutCosts
           </li>
           <li>
-            <strong>Scan history:</strong> 12 months (configurable in settings)
+            <strong>Scan history and detected resources:</strong> Until you remove the cloud account they belong to, or your account is deleted
           </li>
           <li>
-            <strong>ML data:</strong> 1-3 years (your choice) or until you withdraw consent
+            <strong>ML data:</strong> Only if you opted in. Kept up to 3 years, then deleted automatically. Withdrawing consent stops new collection; to delete what was already collected, email privacy@cutcosts.tech
           </li>
           <li>
             <strong>Legal/tax records:</strong> As required by law (typically 7 years)
@@ -492,8 +492,8 @@ export default function PrivacyPolicyPage() {
               <div>
                 <p className="font-semibold text-gray-900">Delete Your Data</p>
                 <p className="text-gray-600 text-sm mt-1">
-                  Go to <strong>Settings → Privacy → Delete My ML Data</strong> or contact us to delete your entire
-                  account
+                  Remove a cloud account in <strong>Cloud Accounts</strong> to delete its access keys, scans and detected
+                  resources. For ML data or your whole account, email privacy@cutcosts.tech
                 </p>
               </div>
             </div>
