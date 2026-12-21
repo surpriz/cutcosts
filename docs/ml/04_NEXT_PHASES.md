@@ -28,7 +28,7 @@
 - Archived privacy settings page
 - Restarted backend + Celery worker
 
-**Result:** CloudWaste now collects ML data automatically for all users.
+**Result:** CutCosts now collects ML data automatically for all users.
 
 ---
 
@@ -512,7 +512,7 @@ pip install pyarrow  # For Parquet support
 **Timeline:** Month 4+ (when 100K+ samples)
 **Priority:** 🟢 Low (wait for data)
 **Complexity:** High
-**Goal:** Train and deploy ML models for CloudWaste V2
+**Goal:** Train and deploy ML models for CutCosts V2
 
 ### 5.1 When to Start Phase 5
 
@@ -631,9 +631,9 @@ class MLPredictor:
 3. Train anomaly detection model (2-4 weeks)
 4. Deploy models to production (1-2 weeks)
 5. A/B test predictions (1-2 weeks)
-6. Launch CloudWaste V2 with AI! 🚀
+6. Launch CutCosts V2 with AI! 🚀
 
-**Result:** CloudWaste V2 with AI-powered predictions
+**Result:** CutCosts V2 with AI-powered predictions
 
 ---
 
@@ -675,7 +675,7 @@ Current: You are here ───────────────────�
 
 1. 📅 Reach 100K+ samples
 2. 📅 Start Phase 5 (ML training)
-3. 🚀 Launch CloudWaste V2 with AI
+3. 🚀 Launch CutCosts V2 with AI
 
 ---
 

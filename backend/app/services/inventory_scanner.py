@@ -51,7 +51,7 @@ class AWSInventoryScanner:
     def __init__(
         self,
         provider: Any,
-        user_id: Optional[uuid.UUID] = None,
+        organization_id: Optional[uuid.UUID] = None,
         db: Optional[AsyncSession] = None,
     ) -> None:
         """
@@ -59,29 +59,30 @@ class AWSInventoryScanner:
 
         Args:
             provider: AWS provider instance with authenticated session
-            user_id: Optional user UUID for loading custom detection rules
+            organization_id: Optional organization UUID for loading custom detection rules
             db: Optional database session for loading detection rules
         """
         self.provider = provider
         self.session = provider.session
-        self.user_id = user_id
+        self.organization_id = organization_id
         self.db = db
         self.user_detection_rules: dict[str, dict] = {}  # Will be loaded async
 
     async def _load_detection_rules(self) -> None:
         """
-        Load user's custom detection rules from database.
+        Load the organization's custom detection rules from database.
 
-        This method loads all detection rules for the user if user_id and db are provided.
+        Loads them only if organization_id and db are provided.
         Rules are stored in self.user_detection_rules for quick access during scanning.
         """
-        if not self.user_id or not self.db:
-            logger.info("inventory.detection_rules_skip", reason="no_user_or_db")
+        if not self.organization_id or not self.db:
+            logger.info("inventory.detection_rules_skip", reason="no_organization_or_db")
             return
 
         try:
-            # Load all user rules from database
-            rules = await detection_rule_crud.get_user_rules(self.db, self.user_id)
+            rules = await detection_rule_crud.get_organization_rules(
+                self.db, self.organization_id
+            )
 
             # Convert to dict for quick lookup
             for rule in rules:
@@ -89,14 +90,14 @@ class AWSInventoryScanner:
 
             logger.info(
                 "inventory.detection_rules_loaded",
-                user_id=str(self.user_id),
+                organization_id=str(self.organization_id),
                 rules_count=len(self.user_detection_rules),
             )
         except Exception as e:
             logger.error(
                 "inventory.detection_rules_load_error",
                 error=str(e),
-                user_id=str(self.user_id),
+                organization_id=str(self.organization_id),
             )
 
     def _should_include_resource(

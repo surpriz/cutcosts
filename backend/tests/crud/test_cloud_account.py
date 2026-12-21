@@ -4,8 +4,6 @@ import json
 import uuid
 
 import pytest
-
-from tests.factories import create_account
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import cloud_account as cloud_account_crud
@@ -13,26 +11,12 @@ from app.core.security import credential_encryption
 from app.models.user import User
 from app.models.cloud_account import CloudAccount
 from app.schemas.cloud_account import CloudAccountCreate, CloudAccountUpdate
+from app.services.organizations import ensure_personal_organization
+from tests.factories import create_account as _create
 
 
 class TestCloudAccountCRUD:
     """Test CRUD operations for CloudAccount model."""
-
-    @pytest.mark.asyncio
-    async def test_new_aws_account_with_keys_is_refused(
-        self, db_session: AsyncSession, test_user: User
-    ):
-        """V0-04: AWS connects by role; the CRUD never stores AWS keys again."""
-        account_data = CloudAccountCreate(
-            provider="aws",
-            account_name="Test AWS Account",
-            account_identifier="123456789012",
-            aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
-            aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-        )
-
-        with pytest.raises(ValueError, match="connect by role"):
-            await cloud_account_crud.create_cloud_account(db_session, test_user.id, account_data)
 
     @pytest.mark.asyncio
     async def test_legacy_aws_account_keeps_encrypted_keys(
@@ -46,12 +30,22 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
             regions=["us-east-1", "eu-west-1"],
+            description="Test AWS account",
         )
 
-        account = await create_account(db_session, test_user.id, account_data)
+        account = await _create(db_session, test_user, account_data)
 
+        assert account.id is not None
+        assert account.user_id == test_user.id
+        assert account.provider == "aws"
+        assert account.account_name == "Test AWS Account"
+        assert account.account_identifier == "123456789012"
+        assert account.regions == ["us-east-1", "eu-west-1"]
         assert account.connection_method == "legacy_keys"
         assert account.credentials_encrypted is not None
+        assert account.is_active is True
+
+        # Verify credentials are encrypted (not plain text)
         assert b"AKIAIOSFODNN7EXAMPLE" not in account.credentials_encrypted
 
     @pytest.mark.asyncio
@@ -68,9 +62,7 @@ class TestCloudAccountCRUD:
             description="Test Azure account",
         )
 
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
 
         assert account.id is not None
         assert account.provider == "azure"
@@ -79,20 +71,22 @@ class TestCloudAccountCRUD:
         assert b"tenant-123" not in account.credentials_encrypted
 
     @pytest.mark.asyncio
-    async def test_create_aws_account_missing_credentials(
+    async def test_new_aws_account_with_keys_is_refused(
         self, db_session: AsyncSession, test_user: User
     ):
-        """Test creating AWS account without required credentials raises error."""
+        """V0-04: AWS connects by role; the CRUD never stores AWS keys again."""
+        organization = await ensure_personal_organization(db_session, test_user)
         account_data = CloudAccountCreate(
             provider="aws",
             account_name="Test AWS Account",
             account_identifier="123456789012",
-            # Missing credentials
+            aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
+            aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
 
         with pytest.raises(ValueError, match="connect by role"):
             await cloud_account_crud.create_cloud_account(
-                db_session, test_user.id, account_data
+                db_session, organization.id, test_user.id, account_data
             )
 
     @pytest.mark.asyncio
@@ -109,9 +103,7 @@ class TestCloudAccountCRUD:
         )
 
         with pytest.raises(ValueError, match="Azure credentials .* are required"):
-            await create_account(
-                db_session, test_user.id, account_data
-            )
+            await _create(db_session, test_user, account_data)
 
     @pytest.mark.asyncio
     async def test_get_cloud_account_by_id(self, db_session: AsyncSession, test_user: User):
@@ -125,13 +117,11 @@ class TestCloudAccountCRUD:
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
             regions=["us-east-1"],
         )
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
 
         # Retrieve account
         retrieved = await cloud_account_crud.get_cloud_account_by_id(
-            db_session, account.id, test_user.id
+            db_session, account.id, account.organization_id
         )
 
         assert retrieved is not None
@@ -139,8 +129,10 @@ class TestCloudAccountCRUD:
         assert retrieved.account_name == "Test Account"
 
     @pytest.mark.asyncio
-    async def test_get_cloud_account_wrong_user(self, db_session: AsyncSession, test_user: User):
-        """Test that user can't access another user's cloud account."""
+    async def test_get_cloud_account_other_organization(
+        self, db_session: AsyncSession, test_user: User
+    ):
+        """Another organization cannot fetch the account."""
         # Create account for test_user
         account_data = CloudAccountCreate(
             provider="aws",
@@ -149,20 +141,16 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
 
-        # Try to retrieve with different user_id
-        wrong_user_id = uuid.uuid4()
         retrieved = await cloud_account_crud.get_cloud_account_by_id(
-            db_session, account.id, wrong_user_id
+            db_session, account.id, uuid.uuid4()
         )
 
         assert retrieved is None
 
     @pytest.mark.asyncio
-    async def test_get_cloud_accounts_by_user(self, db_session: AsyncSession, test_user: User):
+    async def test_get_cloud_accounts_by_organization(self, db_session: AsyncSession, test_user: User):
         """Test retrieving all cloud accounts for a user."""
         # Create multiple accounts
         for i in range(3):
@@ -173,13 +161,11 @@ class TestCloudAccountCRUD:
                 aws_access_key_id=f"AKIAIOSFODNN7EXAMPLE{i}",
                 aws_secret_access_key=f"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE{i}",
             )
-            await create_account(
-                db_session, test_user.id, account_data
-            )
+            await _create(db_session, test_user, account_data)
 
         # Retrieve all accounts
-        accounts = await cloud_account_crud.get_cloud_accounts_by_user(
-            db_session, test_user.id
+        accounts = await cloud_account_crud.get_cloud_accounts_by_organization(
+            db_session, (await ensure_personal_organization(db_session, test_user)).id
         )
 
         assert len(accounts) == 3
@@ -202,19 +188,17 @@ class TestCloudAccountCRUD:
                 aws_access_key_id=f"AKIAIOSFODNN7EXAMPLE{i}",
                 aws_secret_access_key=f"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE{i}",
             )
-            await create_account(
-                db_session, test_user.id, account_data
-            )
+            await _create(db_session, test_user, account_data)
 
         # Get first 2 accounts
-        first_page = await cloud_account_crud.get_cloud_accounts_by_user(
-            db_session, test_user.id, skip=0, limit=2
+        first_page = await cloud_account_crud.get_cloud_accounts_by_organization(
+            db_session, (await ensure_personal_organization(db_session, test_user)).id, skip=0, limit=2
         )
         assert len(first_page) == 2
 
         # Get next 2 accounts
-        second_page = await cloud_account_crud.get_cloud_accounts_by_user(
-            db_session, test_user.id, skip=2, limit=2
+        second_page = await cloud_account_crud.get_cloud_accounts_by_organization(
+            db_session, (await ensure_personal_organization(db_session, test_user)).id, skip=2, limit=2
         )
         assert len(second_page) == 2
 
@@ -236,9 +220,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
 
         # Update account
         update_data = CloudAccountUpdate(
@@ -265,9 +247,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAOLDKEYEXAMPLE",
             aws_secret_access_key="oldSecretKeyExample123456789",
         )
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
         original_encrypted = account.credentials_encrypted
 
         # Update credentials
@@ -299,9 +279,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
         account_id = account.id
 
         # Delete account
@@ -310,7 +288,7 @@ class TestCloudAccountCRUD:
 
         # Verify account is deleted
         deleted = await cloud_account_crud.get_cloud_account_by_id(
-            db_session, account_id, test_user.id
+            db_session, account_id, account.organization_id
         )
         assert deleted is None
 
@@ -328,9 +306,7 @@ class TestCloudAccountCRUD:
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
             regions=["us-east-1", "eu-west-1"],
         )
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
 
         # Get decrypted credentials
         account_with_creds = await cloud_account_crud.get_decrypted_credentials(account)
@@ -358,9 +334,7 @@ class TestCloudAccountCRUD:
             azure_client_secret="azure-secret-123-very-long-key",
             azure_subscription_id="abcdef12-3456-7890-abcd-ef1234567890",
         )
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
 
         # Get decrypted credentials
         account_with_creds = await cloud_account_crud.get_decrypted_credentials(account)
@@ -387,9 +361,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id=original_access_key,
             aws_secret_access_key=original_secret_key,
         )
-        account = await create_account(
-            db_session, test_user.id, account_data
-        )
+        account = await _create(db_session, test_user, account_data)
 
         # Decrypt and verify
         decrypted_json = credential_encryption.decrypt(account.credentials_encrypted)
@@ -399,7 +371,7 @@ class TestCloudAccountCRUD:
         assert creds["secret_access_key"] == original_secret_key
 
     @pytest.mark.asyncio
-    async def test_multiple_users_separate_accounts(
+    async def test_organizations_have_separate_accounts(
         self, db_session: AsyncSession, test_user: User, test_superuser: User
     ):
         """Test that multiple users have separate cloud accounts."""
@@ -411,7 +383,7 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE1",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE1",
         )
-        await create_account(db_session, test_user.id, account_data1)
+        await _create(db_session, test_user, account_data1)
 
         # Create account for test_superuser
         account_data2 = CloudAccountCreate(
@@ -421,16 +393,14 @@ class TestCloudAccountCRUD:
             aws_access_key_id="AKIAIOSFODNN7EXAMPLE2",
             aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLE2",
         )
-        await create_account(
-            db_session, test_superuser.id, account_data2
-        )
+        await _create(db_session, test_superuser, account_data2)
 
         # Verify each user sees only their accounts
-        user1_accounts = await cloud_account_crud.get_cloud_accounts_by_user(
-            db_session, test_user.id
+        user1_accounts = await cloud_account_crud.get_cloud_accounts_by_organization(
+            db_session, (await ensure_personal_organization(db_session, test_user)).id
         )
-        user2_accounts = await cloud_account_crud.get_cloud_accounts_by_user(
-            db_session, test_superuser.id
+        user2_accounts = await cloud_account_crud.get_cloud_accounts_by_organization(
+            db_session, (await ensure_personal_organization(db_session, test_superuser)).id
         )
 
         assert len(user1_accounts) == 1

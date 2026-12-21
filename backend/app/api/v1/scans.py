@@ -8,13 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, get_db
+from app.api.deps import get_current_org, get_db
 from app.core.rate_limit import scan_limit
 from app.core.paywall_dependencies import get_paywall_context
-from app.crud import cloud_account as cloud_account_crud
+from app.core.tenancy import get_owned_or_404
 from app.crud import scan as scan_crud
+from app.models.cloud_account import CloudAccount
+from app.models.organization import Organization
 from app.models.scan import ScanType
-from app.models.user import User
 from app.schemas.orphan_resource import redact_orphan_resource
 from app.schemas.paywall import PaywallContext
 from app.schemas.scan import Scan, ScanCreate, ScanProgress, ScanSummary, ScanWithResources
@@ -102,7 +103,7 @@ async def create_scan(
     response: Response,
     scan_in: ScanCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> Scan:
     """
     Create a new scan job for a cloud account.
@@ -112,16 +113,13 @@ async def create_scan(
 
     Scans are unlimited for all plans (pay-for-value model).
     """
-    # Verify account belongs to user
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, scan_in.cloud_account_id, current_user.id
+    account = await get_owned_or_404(
+        db,
+        CloudAccount,
+        scan_in.cloud_account_id,
+        organization.id,
+        detail="Cloud account not found or you don't have permission to access it",
     )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Cloud account not found or you don't have permission to access it",
-        )
 
     if not account.is_active:
         raise HTTPException(
@@ -209,7 +207,7 @@ async def create_inventory_scan(
     response: Response,
     scan_request: InventoryScanRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> Scan:
     """
     Create a new inventory scan job for Cost Optimization Hub.
@@ -229,16 +227,13 @@ async def create_inventory_scan(
     Returns:
         Scan object with scan_type='inventory'
     """
-    # Verify account belongs to user
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, scan_request.cloud_account_id, current_user.id
+    account = await get_owned_or_404(
+        db,
+        CloudAccount,
+        scan_request.cloud_account_id,
+        organization.id,
+        detail="Cloud account not found or you don't have permission to access it",
     )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Cloud account not found or you don't have permission to access it",
-        )
 
     if not account.is_active:
         raise HTTPException(
@@ -310,14 +305,14 @@ Supports pagination with `skip` and `limit` parameters.
 )
 async def list_scans(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
 ) -> list[Scan]:
     """
-    List all scans for the current user's cloud accounts.
+    List all scans of the current organization's cloud accounts.
     """
-    scans = await scan_crud.get_scans_by_user(db, current_user.id, skip, limit)
+    scans = await scan_crud.get_scans_by_organization(db, organization.id, skip, limit)
     return scans
 
 
@@ -371,7 +366,7 @@ Returns total scans, resources found, estimated waste, etc.
 )
 async def get_scan_summary(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     cloud_account_id: uuid.UUID | None = Query(None),
 ) -> ScanSummary:
     """
@@ -379,18 +374,12 @@ async def get_scan_summary(
 
     Optionally filter by cloud account ID.
     """
-    # If cloud_account_id provided, verify it belongs to user
     if cloud_account_id:
-        account = await cloud_account_crud.get_cloud_account_by_id(
-            db, cloud_account_id, current_user.id
+        await get_owned_or_404(
+            db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
         )
-        if not account:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Cloud account not found",
-            )
 
-    stats = await scan_crud.get_scan_statistics(db, cloud_account_id, user_id=current_user.id)
+    stats = await scan_crud.get_scan_statistics(db, organization.id, cloud_account_id)
     return ScanSummary(**stats)
 
 
@@ -438,14 +427,6 @@ Returns scan metadata, statistics, and full list of orphaned resources found.
                 }
             }
         },
-        403: {
-            "description": "Not authorized to view this scan",
-            "content": {
-                "application/json": {
-                    "example": {"detail": "Not authorized to view this scan"}
-                }
-            }
-        },
         404: {
             "description": "Scan not found",
             "content": {
@@ -459,7 +440,7 @@ Returns scan metadata, statistics, and full list of orphaned resources found.
 async def get_scan(
     scan_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     paywall_ctx: Annotated[PaywallContext, Depends(get_paywall_context)],
 ) -> ScanWithResources:
     """
@@ -468,7 +449,7 @@ async def get_scan(
     For free-tier users viewing post-paywall scans, orphan resource details
     are redacted (resource_id, resource_name, cost set to null).
     """
-    scan = await scan_crud.get_scan_by_id(db, scan_id, load_resources=True)
+    scan = await scan_crud.get_scan_by_id(db, scan_id, organization.id, load_resources=True)
 
     if not scan:
         raise HTTPException(
@@ -476,16 +457,6 @@ async def get_scan(
             detail="Scan not found",
         )
 
-    # Verify scan belongs to user's account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, scan.cloud_account_id, current_user.id
-    )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to view this scan",
-        )
 
     # Redact orphan resources for free-tier on post-paywall scans
     if not paywall_ctx.is_paid and scan.created_at >= paywall_ctx.paywall_cutoff_date:
@@ -548,25 +519,18 @@ Supports pagination with `skip` and `limit` parameters.
 async def list_scans_by_account(
     cloud_account_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
 ) -> list[Scan]:
     """
     List all scans for a specific cloud account.
     """
-    # Verify account belongs to user
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, cloud_account_id, current_user.id
+    await get_owned_or_404(
+        db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
     )
 
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Cloud account not found",
-        )
-
-    scans = await scan_crud.get_scans_by_account(db, cloud_account_id, skip, limit)
+    scans = await scan_crud.get_scans_by_account(db, cloud_account_id, organization.id, skip, limit)
     return scans
 
 
@@ -596,13 +560,12 @@ Delete all scans for the current user's cloud accounts.
 )
 async def delete_all_scans(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> None:
     """
-    Delete all scans for the current user's cloud accounts.
+    Delete all scans of the current organization's cloud accounts.
     """
-    # Delete all scans for the user
-    await scan_crud.delete_all_scans_by_user(db, current_user.id)
+    await scan_crud.delete_all_scans_by_organization(db, organization.id)
 
 
 @router.get(
@@ -665,14 +628,6 @@ Poll this endpoint every 2-5 seconds to monitor scan progress in real-time.
                 }
             }
         },
-        403: {
-            "description": "Not authorized to view this scan",
-            "content": {
-                "application/json": {
-                    "example": {"detail": "Not authorized to view this scan"}
-                }
-            }
-        },
         404: {
             "description": "Scan not found",
             "content": {
@@ -686,7 +641,7 @@ Poll this endpoint every 2-5 seconds to monitor scan progress in real-time.
 async def get_scan_progress(
     scan_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> ScanProgress:
     """
     Get real-time progress of an ongoing scan.
@@ -698,7 +653,7 @@ async def get_scan_progress(
     - FAILURE: Task failed with an error
     """
     # Get scan
-    scan = await scan_crud.get_scan_by_id(db, scan_id)
+    scan = await scan_crud.get_scan_by_id(db, scan_id, organization.id)
 
     if not scan:
         raise HTTPException(
@@ -706,16 +661,6 @@ async def get_scan_progress(
             detail="Scan not found",
         )
 
-    # Verify scan belongs to user's account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, scan.cloud_account_id, current_user.id
-    )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to view this scan",
-        )
 
     # If scan doesn't have a task ID or is already completed/failed, return default state
     if not scan.celery_task_id or scan.status in ["completed", "failed"]:
@@ -815,14 +760,6 @@ Delete a specific scan and all its associated orphan resources.
                 }
             }
         },
-        403: {
-            "description": "Not authorized to delete this scan",
-            "content": {
-                "application/json": {
-                    "example": {"detail": "Not authorized to delete this scan"}
-                }
-            }
-        },
         404: {
             "description": "Scan not found",
             "content": {
@@ -836,13 +773,13 @@ Delete a specific scan and all its associated orphan resources.
 async def delete_scan(
     scan_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> None:
     """
     Delete a scan and all its associated orphan resources.
     """
     # Get scan to verify ownership
-    scan = await scan_crud.get_scan_by_id(db, scan_id)
+    scan = await scan_crud.get_scan_by_id(db, scan_id, organization.id)
 
     if not scan:
         raise HTTPException(
@@ -850,17 +787,6 @@ async def delete_scan(
             detail="Scan not found",
         )
 
-    # Verify scan belongs to user's account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, scan.cloud_account_id, current_user.id
-    )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to delete this scan",
-        )
-
     # Delete scan (cascade will delete orphan resources)
-    await scan_crud.delete_scan(db, scan_id)
+    await scan_crud.delete_scan(db, scan)
 

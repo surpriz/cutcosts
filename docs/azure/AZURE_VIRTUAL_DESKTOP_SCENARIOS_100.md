@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Virtual Desktop
+# 📊 CutCosts - Couverture 100% Azure Virtual Desktop
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Virtual Desktop (AVD) !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Virtual Desktop (AVD) !
 
 ## 🎯 Scénarios Couverts (18/18 = 100%)
 
@@ -1248,7 +1248,7 @@ Coût par user : $153.59/user/mois
 ```bash
 # 1. Créer Service Principal
 az ad sp create-for-rbac \
-  --name "CloudWaste-AVD-Scanner" \
+  --name "CutCosts-AVD-Scanner" \
   --role "Reader" \
   --scopes "/subscriptions/{subscription-id}"
 
@@ -1279,7 +1279,7 @@ az role assignment list \
 
 1. **Compte Azure actif** avec Service Principal
 2. **Permissions requises** (voir section ci-dessus)
-3. **CloudWaste backend** avec azure-monitor-query==1.3.0
+3. **CutCosts backend** avec azure-monitor-query==1.3.0
 4. **Resource Group de test** : `cloudwaste-tests-avd`
 5. **Variables d'environnement** :
    ```bash
@@ -1781,7 +1781,7 @@ az vm show -g $RG -n $VM_NAME --query "hardwareProfile.vmSize"
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour Azure Virtual Desktop avec :
+CutCosts atteint **100% de couverture** pour Azure Virtual Desktop avec :
 
 ✅ **18 scénarios implémentés** (12 Phase 1 + 6 Phase 2)
 ✅ **ROI exceptionnel** : Jusqu'à **$88,248/an** pour 100 users
@@ -1793,7 +1793,7 @@ CloudWaste atteint **100% de couverture** pour Azure Virtual Desktop avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour Azure Virtual Desktop. Nous identifions les host pools sans autoscale (économie 67%), les environnements sur-provisionnés (60% savings), les personal desktops inutilisés, et les configurations peak hours mal alignées (jusqu'à $2,301/mois waste). Notre analyse AVD-spécifique couvre Pooled vs Personal, FSLogix storage optimization, et autoscale ROI calculator. Économies moyennes : $88,248 annuellement pour 100 users avec recommandations actionnables automatiques incluant migration Windows 365 vs AVD analysis."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour Azure Virtual Desktop. Nous identifions les host pools sans autoscale (économie 67%), les environnements sur-provisionnés (60% savings), les personal desktops inutilisés, et les configurations peak hours mal alignées (jusqu'à $2,301/mois waste). Notre analyse AVD-spécifique couvre Pooled vs Personal, FSLogix storage optimization, et autoscale ROI calculator. Économies moyennes : $88,248 annuellement pour 100 users avec recommandations actionnables automatiques incluant migration Windows 365 vs AVD analysis."**
 
 ### Prochaines étapes recommandées :
 

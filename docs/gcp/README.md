@@ -1,4 +1,4 @@
-# 📁 Documentation GCP - CloudWaste
+# 📁 Documentation GCP - CutCosts
 
 Ce répertoire contient la documentation complète pour l'implémentation de la détection de gaspillage sur **Google Cloud Platform (GCP)**.
 
@@ -181,31 +181,31 @@ gcloud services enable composer.googleapis.com
 ### Service Account Setup:
 ```bash
 # 1. Créer Service Account
-gcloud iam service-accounts create cloudwaste-scanner \
-  --display-name="CloudWaste Scanner" \
+gcloud iam service-accounts create cutcosts-scanner \
+  --display-name="CutCosts Scanner" \
   --description="Read-only scanner for waste detection"
 
 # 2. Attacher rôles (READ-ONLY)
 gcloud projects add-iam-policy-binding PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com" \
   --role="roles/compute.viewer"
 
 gcloud projects add-iam-policy-binding PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com" \
   --role="roles/container.viewer"
 
 gcloud projects add-iam-policy-binding PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com" \
   --role="roles/monitoring.viewer"
 
 # (Répéter pour tous les services listés dans GCP.md)
 
 # 3. Générer clé JSON
-gcloud iam service-accounts keys create cloudwaste-key.json \
-  --iam-account=cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com
+gcloud iam service-accounts keys create cutcosts-key.json \
+  --iam-account=cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com
 
 # 4. Tester credentials
-export GOOGLE_APPLICATION_CREDENTIALS="cloudwaste-key.json"
+export GOOGLE_APPLICATION_CREDENTIALS="cutcosts-key.json"
 python -c "from google.cloud import compute_v1; print('✅ Credentials OK')"
 ```
 
@@ -277,7 +277,7 @@ google-auth==2.25.0
 - [IAM Permissions Reference](https://cloud.google.com/iam/docs/permissions-reference)
 - [Python Client Libraries](https://cloud.google.com/python/docs/reference)
 
-### CloudWaste Documentation:
+### CutCosts Documentation:
 - [AWS Resources](../aws/) - 25+ ressources AWS implémentées
 - [Azure Resources](../azure/) - 20+ ressources Azure implémentées
 - [Backend Providers](../../backend/app/providers/) - Code providers existants
@@ -287,7 +287,7 @@ google-auth==2.25.0
 ## 📞 Support
 
 Questions ou suggestions sur l'implémentation GCP ?
-- 📧 Email: team@cloudwaste.com
+- 📧 Email: contact@cutcosts.tech
 - 💬 Slack: #gcp-implementation
 - 📝 Issues: GitHub Issues
 

@@ -1,6 +1,6 @@
 {
-  "name": "CloudWaste - Cloud Cost Optimization",
-  "short_name": "CloudWaste",
+  "name": "CutCosts - Cloud Cost Optimization",
+  "short_name": "CutCosts",
   "description": "Detect orphaned cloud resources and reduce costs across AWS, Azure, and GCP",
   "start_url": "/",
   "display": "standalone",

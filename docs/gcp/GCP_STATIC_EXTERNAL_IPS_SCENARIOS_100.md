@@ -2120,7 +2120,7 @@ if __name__ == "__main__":
 
 set -e
 
-PROJECT_ID="cloudwaste-test-project"
+PROJECT_ID="cutcosts-test-project"
 REGION="us-central1"
 
 echo "========================================"
@@ -2324,11 +2324,11 @@ gcloud compute addresses update IP_NAME \
 }
 ```
 
-**Custom role pour CloudWaste:**
+**Custom role pour CutCosts:**
 ```bash
 gcloud iam roles create cloudwaste_static_ip_scanner \
     --project=PROJECT_ID \
-    --title="CloudWaste Static IP Scanner" \
+    --title="CutCosts Static IP Scanner" \
     --description="Read-only access for IP waste detection" \
     --permissions=compute.addresses.list,compute.addresses.get,compute.instances.list,compute.instances.get \
     --stage=GA

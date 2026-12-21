@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% AWS Elastic IP Addresses
+# 📊 CutCosts - Couverture 100% AWS Elastic IP Addresses
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Elastic IP Addresses !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS Elastic IP Addresses !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -369,7 +369,7 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS El
 2. **Permissions requises** (Read-Only) :
    ```bash
    # 1. Vérifier permissions EC2 (OBLIGATOIRE pour Phase 1)
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name ElasticIPReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name ElasticIPReadOnly
 
    # Si absent, créer policy managed
    cat > eip-policy.json <<EOF
@@ -390,10 +390,10 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS El
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-ElasticIP-ReadOnly --policy-document file://eip-policy.json
+   aws iam create-policy --policy-name CutCosts-ElasticIP-ReadOnly --policy-document file://eip-policy.json
 
    # Attacher policy à user
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-ElasticIP-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-ElasticIP-ReadOnly
 
    # 2. Ajouter CloudWatch permissions pour Phase 2 (scénarios 7-10)
    cat > cloudwatch-policy.json <<EOF
@@ -411,14 +411,14 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS El
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-CloudWatch-ReadOnly --policy-document file://cloudwatch-policy.json
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudWatch-ReadOnly
+   aws iam create-policy --policy-name CutCosts-CloudWatch-ReadOnly --policy-document file://cloudwatch-policy.json
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudWatch-ReadOnly
 
    # 3. Vérifier les 2 permissions
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
    ```
 
-3. **CloudWaste backend** avec Phase 2 déployé (boto3 CloudWatch integration)
+3. **CutCosts backend** avec Phase 2 déployé (boto3 CloudWatch integration)
 4. **Variables d'environnement** :
    ```bash
    export AWS_REGION="us-east-1"
@@ -449,9 +449,9 @@ aws ec2 describe-addresses --allocation-ids $EIP_ALLOC_ID \
 
 **Test** :
 ```bash
-# Attendre 7 jours OU modifier detection_rules dans CloudWaste pour min_age_days=0 (test immédiat)
+# Attendre 7 jours OU modifier detection_rules dans CutCosts pour min_age_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -547,7 +547,7 @@ aws ec2 describe-instances --instance-ids $INSTANCE_ID \
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1052,7 +1052,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
 
 ### Affirmation Produit :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS Elastic IP Addresses, incluant les optimisations avancées basées sur les métriques CloudWatch en temps réel. Nous identifions en moyenne 40-60% d'économies sur les coûts Elastic IP avec des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS Elastic IP Addresses, incluant les optimisations avancées basées sur les métriques CloudWatch en temps réel. Nous identifions en moyenne 40-60% d'économies sur les coûts Elastic IP avec des recommandations actionnables automatiques."**
 
 ### Pitch Client :
 
@@ -1064,7 +1064,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
 - Coût caché : 100 Elastic IPs × 50% waste × $3.60 = **$180/mois gaspillés** = $2,160/an
 - NAT Gateways avec EIPs inutilisés = **$36/mois** par gateway (+ data processing)
 
-**Solution CloudWaste** :
+**Solution CutCosts** :
 - ✅ Détection automatique de **10 scénarios de gaspillage**
 - ✅ Scan quotidien avec alertes temps réel
 - ✅ Calculs de coût précis (EIP + ressources associées)
@@ -1076,7 +1076,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
 **Différenciateurs vs Concurrents** :
 - **AWS Cost Explorer** : Détecte SEULEMENT les EIPs unassociated (1/10 scénarios), pas de calcul "already wasted"
 - **AWS Trusted Advisor** : Recommandations génériques, refresh lent (24h+), pas de CloudWatch integration
-- **CloudWaste** : **10/10 scénarios** + métriques temps réel + ROI tracking + NAT Gateway detection
+- **CutCosts** : **10/10 scénarios** + métriques temps réel + ROI tracking + NAT Gateway detection
 
 **USP (Unique Selling Proposition)** :
 - Seule solution qui détecte EIPs sur instances **idle via CloudWatch** (scénario 7-8)
@@ -1132,10 +1132,10 @@ docker-compose restart celery_worker
 1. **Permission "ec2:DescribeAddresses" manquante**
    ```bash
    # Vérifier
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-ElasticIP-ReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name CutCosts-ElasticIP-ReadOnly
 
    # Fix
-   aws iam put-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-ElasticIP-ReadOnly --policy-document '{
+   aws iam put-user-policy --user-name cutcosts-scanner --policy-name CutCosts-ElasticIP-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1147,7 +1147,7 @@ docker-compose restart celery_worker
 
 2. **Région AWS incorrecte**
    - Elastic IPs sont régionales (pas globales)
-   - Vérifier que la région configurée dans CloudWaste contient des EIPs
+   - Vérifier que la région configurée dans CutCosts contient des EIPs
    ```bash
    # Lister EIPs dans région
    aws ec2 describe-addresses --region us-east-1 --query "Addresses[].PublicIp" --output table
@@ -1167,10 +1167,10 @@ docker-compose restart celery_worker
 1. **Permission "cloudwatch:GetMetricStatistics" manquante** ⚠️ **CRITIQUE**
    ```bash
    # Vérifier
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
 
    # Fix
-   aws iam create-policy --policy-name CloudWaste-CloudWatch-ReadOnly --policy-document '{
+   aws iam create-policy --policy-name CutCosts-CloudWatch-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1179,7 +1179,7 @@ docker-compose restart celery_worker
      }]
    }'
 
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudWatch-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudWatch-ReadOnly
    ```
 
 2. **CloudWatch metrics pas encore disponibles**
@@ -1333,7 +1333,7 @@ ON CONFLICT (user_id, resource_type) DO NOTHING;
   - **Les DEUX continuent à être facturés** (NAT $32.40/mois + EIP $3.60/mois)
 
 **Solution** :
-- CloudWaste détecte cette situation via scénario 6 (`elastic_ip_on_stopped_nat_gateway`)
+- CutCosts détecte cette situation via scénario 6 (`elastic_ip_on_stopped_nat_gateway`)
 - Recommandation : Forcer dissociation manuelle pour accélérer arrêt facturation
   ```bash
   # Get association
@@ -1379,8 +1379,8 @@ cat > eip-policy.json <<EOF
 }
 EOF
 
-aws iam create-policy --policy-name CloudWaste-ElasticIP-ReadOnly --policy-document file://eip-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-ElasticIP-ReadOnly
+aws iam create-policy --policy-name CutCosts-ElasticIP-ReadOnly --policy-document file://eip-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-ElasticIP-ReadOnly
 
 # CloudWatch permissions
 cat > cloudwatch-policy.json <<EOF
@@ -1394,10 +1394,10 @@ cat > cloudwatch-policy.json <<EOF
 }
 EOF
 
-aws iam create-policy --policy-name CloudWaste-CloudWatch-ReadOnly --policy-document file://cloudwatch-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudWatch-ReadOnly
+aws iam create-policy --policy-name CutCosts-CloudWatch-ReadOnly --policy-document file://cloudwatch-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudWatch-ReadOnly
 
-# 4. Vérifier backend CloudWaste
+# 4. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i "aws\|boto3\|elastic.*ip"
 ```
 
@@ -1409,7 +1409,7 @@ EIP_PUBLIC_IP=$(aws ec2 describe-addresses --allocation-ids $EIP_ALLOC_ID --quer
 
 echo "Allocated test EIP: $EIP_PUBLIC_IP (Allocation ID: $EIP_ALLOC_ID)"
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1469,7 +1469,7 @@ aws cloudwatch get-metric-statistics \
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour AWS Elastic IP Addresses avec :
+CutCosts atteint **100% de couverture** pour AWS Elastic IP Addresses avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **~1,290 lignes de code** de détection avancée CloudWatch
@@ -1480,7 +1480,7 @@ CloudWaste atteint **100% de couverture** pour AWS Elastic IP Addresses avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS Elastic IP Addresses, incluant les optimisations avancées basées sur les métriques CloudWatch temps réel. Nous identifions en moyenne 40-60% d'économies sur les coûts Elastic IP ($3.60/mois par EIP orpheline + $36/mois par NAT Gateway inutilisé) avec des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS Elastic IP Addresses, incluant les optimisations avancées basées sur les métriques CloudWatch temps réel. Nous identifions en moyenne 40-60% d'économies sur les coûts Elastic IP ($3.60/mois par EIP orpheline + $36/mois par NAT Gateway inutilisé) avec des recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

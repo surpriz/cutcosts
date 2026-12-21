@@ -56,7 +56,7 @@ Register a new user account and send email verification.
 
 ### cURL
 \```bash
-curl -X POST https://api.cutcosts.com/api/v1/auth/register \\
+curl -X POST https://cutcosts.tech/api/v1/auth/register \\
   -H "Content-Type: application/json" \\
   -d '{
     "email": "user@example.com",
@@ -69,7 +69,7 @@ curl -X POST https://api.cutcosts.com/api/v1/auth/register \\
 \```python
 import httpx
 
-url = "https://api.cutcosts.com/api/v1/auth/register"
+url = "https://cutcosts.tech/api/v1/auth/register"
 data = {
     "email": "user@example.com",
     "password": "securepass123",
@@ -83,7 +83,7 @@ print(f"User created: {user['id']}, email_verified: {user['email_verified']}")
 
 ### JavaScript (fetch)
 \```javascript
-const response = await fetch('https://api.cutcosts.com/api/v1/auth/register', {
+const response = await fetch('https://cutcosts.tech/api/v1/auth/register', {
   method: 'POST',
   headers: {'Content-Type': 'application/json'},
   body: JSON.stringify({
@@ -261,7 +261,7 @@ Set `remember_me=true` to extend refresh token lifetime to 30 days instead of 7 
 
 ### cURL
 \```bash
-curl -X POST https://api.cutcosts.com/api/v1/auth/login \\
+curl -X POST https://cutcosts.tech/api/v1/auth/login \\
   -H "Content-Type: application/x-www-form-urlencoded" \\
   -d "username=user@example.com&password=securepass123&remember_me=false"
 \```
@@ -270,7 +270,7 @@ curl -X POST https://api.cutcosts.com/api/v1/auth/login \\
 \```python
 import httpx
 
-url = "https://api.cutcosts.com/api/v1/auth/login"
+url = "https://cutcosts.tech/api/v1/auth/login"
 data = {
     "username": "user@example.com",
     "password": "securepass123",
@@ -296,7 +296,7 @@ const formData = new URLSearchParams({
   remember_me: 'false'
 });
 
-const response = await fetch('https://api.cutcosts.com/api/v1/auth/login', {
+const response = await fetch('https://cutcosts.tech/api/v1/auth/login', {
   method: 'POST',
   headers: {'Content-Type': 'application/x-www-form-urlencoded'},
   body: formData
@@ -459,7 +459,7 @@ Call this endpoint when your access token expires (after 30 minutes) to get a ne
 
 ### cURL
 \```bash
-curl -X POST https://api.cutcosts.com/api/v1/auth/refresh \\
+curl -X POST https://cutcosts.tech/api/v1/auth/refresh \\
   -H "Content-Type: application/json" \\
   -d '{"refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."}'
 \```
@@ -468,7 +468,7 @@ curl -X POST https://api.cutcosts.com/api/v1/auth/refresh \\
 \```python
 import httpx
 
-url = "https://api.cutcosts.com/api/v1/auth/refresh"
+url = "https://cutcosts.tech/api/v1/auth/refresh"
 data = {"refresh_token": refresh_token}
 
 response = httpx.post(url, json=data)
@@ -481,7 +481,7 @@ refresh_token = tokens["refresh_token"]
 
 ### JavaScript (fetch)
 \```javascript
-const response = await fetch('https://api.cutcosts.com/api/v1/auth/refresh', {
+const response = await fetch('https://cutcosts.tech/api/v1/auth/refresh', {
   method: 'POST',
   headers: {'Content-Type': 'application/json'},
   body: JSON.stringify({

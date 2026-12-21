@@ -1,4 +1,4 @@
-# 📊 CloudWaste - Couverture 100% Azure Functions
+# 📊 CutCosts - Couverture 100% Azure Functions
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -1855,7 +1855,7 @@ Consumption ($0 idle) si:
 Breakeven: ~100K-150K invocations/mois
 ```
 
-**CloudWaste ROI**: 50% des Premium apps ont <10K invocations/mois → **$233,280/an** waste (20 apps)
+**CutCosts ROI**: 50% des Premium apps ont <10K invocations/mois → **$233,280/an** waste (20 apps)
 
 #### 2. **50% des Premium Plans sont Idle ou Sous-Utilisés**
 
@@ -1875,7 +1875,7 @@ Si migré vers Consumption:
 Économie: $388/mois = $4,656/an (99.98%)
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Détecter Premium avec <1000 invocations/mois
 - Recommander migration Consumption
 - ROI: **$4,656/an par app** migrée
@@ -1897,7 +1897,7 @@ Rightsizing EP3 → EP1:
 - Économie: $1,165/mois = $13,980/an (75%)
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Query CPU/memory metrics via Azure Monitor
 - Recommander downgrade si <20% CPU
 - ROI: **$13,980/an par app** optimisée
@@ -1925,7 +1925,7 @@ Consumption (dev):
 Économie: $388/mois = $4,656/an par environnement
 ```
 
-**CloudWaste ROI**: 5 environnements dev/test × **$4,656/an** = **$23,280/an**
+**CutCosts ROI**: 5 environnements dev/test × **$4,656/an** = **$23,280/an**
 
 #### 5. **Long Execution Time: Code Optimization = 80-90% Savings**
 
@@ -1971,7 +1971,7 @@ Coût: 100K × $0.000016 = $1.60/mois
 Économie: $11.20/mois = $134.40/an (87.5%)
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Identifier functions >5 min duration
 - Recommander optimizations (async, caching, batching)
 - ROI: **$134-864/an par function** optimisée
@@ -1992,7 +1992,7 @@ Coût: 100K × $0.000016 = $1.60/mois
 | Long execution time | 3 (15%) | $864 | $2,592 |
 | **TOTAL** | | | **$184,224/an** |
 
-**CloudWaste Pricing**: ~$5,000-8,000/an (20 apps)
+**CutCosts Pricing**: ~$5,000-8,000/an (20 apps)
 **ROI Net**: **$176,224-179,224/an (2,203-2,240% ROI)**
 **Payback Period**: **< 2 semaines**
 
@@ -2252,7 +2252,7 @@ Coût: 100K × $0.000016 = $1.60/mois
 
 set -e
 
-echo "🚀 CloudWaste - Test Azure Functions Scenarios"
+echo "🚀 CutCosts - Test Azure Functions Scenarios"
 echo "=============================================="
 
 LOCATION="eastus"
@@ -2297,7 +2297,7 @@ echo ""
 echo "✅ All tests completed!"
 echo "   Total wasteful cost detected: ~\$776/mois"
 echo "   Savings potential: \$776/mois (migrate to Consumption)"
-echo "   Run CloudWaste scanner to detect these issues"
+echo "   Run CutCosts scanner to detect these issues"
 ```
 
 **Usage**:
@@ -2340,5 +2340,5 @@ chmod +x test-all-functions-scenarios.sh
 ---
 
 **Dernière mise à jour**: 2025-01-28
-**Auteur**: CloudWaste Documentation Team
+**Auteur**: CutCosts Documentation Team
 **Version**: 1.0.0

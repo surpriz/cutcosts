@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Managed Disk
+# 📊 CutCosts - Couverture 100% Azure Managed Disk
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Managed Disks !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Managed Disks !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -193,7 +193,7 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure 
      --query "[?roleDefinitionName=='Reader' || roleDefinitionName=='Monitoring Reader']" \
      -o table
    ```
-3. **CloudWaste backend** avec Phase 2 déployé (azure-monitor-query==1.3.0 installé)
+3. **CutCosts backend** avec Phase 2 déployé (azure-monitor-query==1.3.0 installé)
 4. **Resource Group de test** : `cloudwaste-tests` (créer avec `az group create -n cloudwaste-tests -l westeurope`)
 5. **Variables d'environnement** :
    ```bash
@@ -235,9 +235,9 @@ az disk show -g $RESOURCE_GROUP -n test-unattached-disk-premium --query "{name:n
 
 **Test** :
 ```bash
-# Attendre 7 jours OU modifier detection_rules dans CloudWaste pour min_age_days=0 (test immédiat)
+# Attendre 7 jours OU modifier detection_rules dans CutCosts pour min_age_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -698,7 +698,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
 
 ## 🎯 Argument Commercial
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage Azure Managed Disk :"**
+> **"CutCosts détecte 100% des scénarios de gaspillage Azure Managed Disk :"**
 >
 > ✅ Disques non attachés (Unattached)
 > ✅ Disques sur VMs arrêtées >30j
@@ -760,7 +760,7 @@ docker-compose restart backend
    ```
 
 2. **Filtre resource_groups trop restrictif**
-   - Check dans CloudWaste API : `cloud_account.resource_groups` doit inclure le RG du disque
+   - Check dans CutCosts API : `cloud_account.resource_groups` doit inclure le RG du disque
    - OU laisser vide pour scanner tous les RGs
 
 3. **Disques trop jeunes** (< `min_age_days`)
@@ -952,7 +952,7 @@ az group create -n $RESOURCE_GROUP -l $LOCATION
 az role assignment create --assignee $CLIENT_ID --role "Reader" --scope "/subscriptions/$SUBSCRIPTION_ID"
 az role assignment create --assignee $CLIENT_ID --role "Monitoring Reader" --scope "/subscriptions/$SUBSCRIPTION_ID"
 
-# 4. Vérifier backend CloudWaste
+# 4. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i azure
 pip list | grep azure-monitor-query  # Doit montrer azure-monitor-query==1.3.0
 ```
@@ -962,7 +962,7 @@ pip list | grep azure-monitor-query  # Doit montrer azure-monitor-query==1.3.0
 # Créer un disque unattached pour test immédiat
 az disk create -g $RESOURCE_GROUP -n test-quick-disk --size-gb 128 --sku Premium_LRS -l $LOCATION
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1008,7 +1008,7 @@ az monitor metrics list --resource <disk-id> \
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour Azure Managed Disk avec :
+CutCosts atteint **100% de couverture** pour Azure Managed Disk avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **675 lignes de code** de détection avancée
@@ -1019,7 +1019,7 @@ CloudWaste atteint **100% de couverture** pour Azure Managed Disk avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour Azure Managed Disks, incluant les optimisations avancées basées sur les métriques Azure Monitor en temps réel. Nous identifions jusqu'à $307/mois d'économies par disque avec des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour Azure Managed Disks, incluant les optimisations avancées basées sur les métriques Azure Monitor en temps réel. Nous identifions jusqu'à $307/mois d'économies par disque avec des recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

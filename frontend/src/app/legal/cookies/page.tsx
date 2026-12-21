@@ -17,7 +17,7 @@ export default function CookiePolicyPage() {
           <h1 className="text-4xl font-bold text-gray-900">Cookie Policy</h1>
         </div>
         <p className="text-gray-600 text-lg">
-          Last updated: <strong>January 2025</strong>
+          Last updated: <strong>December 2026</strong>
         </p>
         <p className="text-gray-600 mt-2">
           This Cookie Policy explains how CutCosts uses cookies and similar tracking technologies on our website
@@ -36,7 +36,7 @@ export default function CookiePolicyPage() {
             <strong>✓ Functional cookies:</strong> Remember your preferences (theme, language)
           </li>
           <li>
-            <strong>✓ Analytics cookies:</strong> Help us improve the service (optional, requires consent)
+            <strong>✗ Analytics cookies:</strong> We do not use analytics cookies
           </li>
           <li>
             <strong>✗ Advertising cookies:</strong> We do not use advertising or tracking cookies
@@ -111,7 +111,7 @@ export default function CookiePolicyPage() {
             <strong>First-party cookies:</strong> Set by CutCosts directly
           </li>
           <li>
-            <strong>Third-party cookies:</strong> Set by external services we use (e.g., analytics)
+            <strong>Third-party cookies:</strong> Set by external services. CutCosts does not set any
           </li>
         </ul>
       </section>
@@ -241,54 +241,6 @@ export default function CookiePolicyPage() {
           </div>
         </div>
 
-        {/* Analytics Cookies */}
-        <div className="not-prose bg-white border border-gray-200 rounded-lg p-6 mb-6">
-          <div className="flex items-start gap-3 mb-3">
-            <AlertCircle className="w-6 h-6 text-yellow-600 flex-shrink-0 mt-1" />
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900">Analytics Cookies (Optional)</h3>
-              <p className="text-gray-600 text-sm mt-1">
-                These cookies help us understand how users interact with CutCosts. <strong>Requires your consent.</strong>
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-4 py-2 text-left font-semibold text-gray-700">Cookie Name</th>
-                  <th className="px-4 py-2 text-left font-semibold text-gray-700">Purpose</th>
-                  <th className="px-4 py-2 text-left font-semibold text-gray-700">Duration</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                <tr>
-                  <td className="px-4 py-3 font-mono text-xs">_ga</td>
-                  <td className="px-4 py-3 text-gray-600">
-                    Google Analytics - Tracks user behavior (anonymized)
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">2 years</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-3 font-mono text-xs">_ga_*</td>
-                  <td className="px-4 py-3 text-gray-600">
-                    Google Analytics 4 - Session tracking
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">2 years</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mt-4 p-4 bg-yellow-50 rounded-lg">
-            <p className="text-yellow-900 text-xs">
-              <strong>Note:</strong> Analytics cookies are only set if you accept them in the cookie banner. You can
-              withdraw consent at any time.
-            </p>
-          </div>
-        </div>
-
         {/* No Advertising Cookies */}
         <div className="not-prose bg-green-50 border border-green-200 rounded-lg p-6">
           <div className="flex items-start gap-3">
@@ -310,28 +262,9 @@ export default function CookiePolicyPage() {
       <section id="third-party-cookies" className="mb-12">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">4. Third-Party Cookies</h2>
         <p>
-          We use a limited number of trusted third-party services that may set cookies:
+          CutCosts does not currently use any third-party service that sets cookies on this site. Payments happen
+          on Stripe&apos;s own checkout page, under Stripe&apos;s cookie policy.
         </p>
-
-        <div className="not-prose mt-6 space-y-4">
-          <div className="border-l-4 border-blue-500 pl-4">
-            <p className="font-semibold text-gray-900">Google Analytics (Optional)</p>
-            <p className="text-gray-600 text-sm mt-1">
-              Used for anonymized usage analytics. Only active if you consent to analytics cookies.
-            </p>
-            <p className="text-gray-600 text-xs mt-2">
-              Privacy Policy:{" "}
-              <a
-                href="https://policies.google.com/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-600 hover:underline"
-              >
-                Google Privacy Policy
-              </a>
-            </p>
-          </div>
-        </div>
 
         <p className="mt-6 text-sm text-gray-600">
           We regularly review our third-party services to ensure they comply with GDPR and respect your privacy.
@@ -395,8 +328,8 @@ export default function CookiePolicyPage() {
 
         <h3 className="text-xl font-semibold text-gray-900 mt-6 mb-3">5.3 Do Not Track (DNT)</h3>
         <p>
-          We respect the "Do Not Track" (DNT) browser setting. If you have DNT enabled, we will not set analytics
-          cookies, even if you have not explicitly rejected them.
+          We respect the &quot;Do Not Track&quot; (DNT) browser setting. We do not set analytics or tracking cookies, whatever
+          your DNT setting.
         </p>
       </section>
 
@@ -412,7 +345,7 @@ export default function CookiePolicyPage() {
           <li>Updating the "Last updated" date at the top of this page</li>
         </ul>
         <p className="mt-4 text-sm text-gray-600">
-          <strong>Last updated:</strong> January 2025
+          <strong>Last updated:</strong> December 2026
         </p>
       </section>
 
@@ -431,7 +364,7 @@ export default function CookiePolicyPage() {
             </a>
           </p>
           <p className="text-gray-700">
-            Address: <span className="font-mono">[YOUR COMPANY ADDRESS]</span>
+            Address: <span className="font-mono">155 B Chemin des Ecureuils, 26450 Charols, France</span>
           </p>
         </div>
       </section>

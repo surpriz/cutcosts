@@ -23,6 +23,7 @@ from app.providers.azure import AzureProvider
 from app.providers.gcp import GCPProvider
 from app.providers.microsoft365 import Microsoft365Provider
 from app.services.email_service import send_scan_summary_email
+from app.services.findings_sync import configured_fx_rates, sync_aws_legacy_findings_safely
 from app.services.ml_data_collector import (
     aggregate_monthly_cost_trends,
     collect_ml_training_data,
@@ -160,10 +161,12 @@ async def _scan_cloud_account_async(
                 await db.commit()
                 return {"error": scan.error_message}
 
-            # Get user's detection rules
+            # Detection rules of the account's organization
             from app.crud import detection_rule as detection_rule_crud
             user_detection_rules = {}
-            user_rules = await detection_rule_crud.get_user_rules(db, account.user_id)
+            user_rules = await detection_rule_crud.get_organization_rules(
+                db, account.organization_id
+            )
             for rule in user_rules:
                 user_detection_rules[rule.resource_type] = rule.rules
 
@@ -279,6 +282,19 @@ async def _scan_cloud_account_async(
 
                 await db.commit()
 
+                # Dual write into the unified findings table (V0-07). Never
+                # fails the scan: errors are logged and rolled back.
+                await sync_aws_legacy_findings_safely(
+                    db,
+                    account=account,
+                    scan_id=scan.id,
+                    orphans=all_orphans,
+                    regions_scanned=regions_to_scan,
+                    incomplete_scans=provider.incomplete_scans,
+                    fx=configured_fx_rates(),
+                    is_demo=scan.is_demo,
+                )
+
                 # Collect ML training data if user has consented
                 result = await db.execute(select(User).where(User.id == account.user_id))
                 user = result.scalar_one_or_none()
@@ -329,7 +345,7 @@ async def _scan_cloud_account_async(
                     # Create inventory scanner with user_id and db for detection rules
                     inventory_scanner = AWSInventoryScanner(
                         provider=provider,
-                        user_id=account.user_id,
+                        organization_id=account.organization_id,
                         db=db,
                     )
 

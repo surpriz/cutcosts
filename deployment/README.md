@@ -1,6 +1,6 @@
-# CloudWaste - Production Deployment Guide
+# CutCosts - Production Deployment Guide
 
-Complete guide for deploying CloudWaste to production using Docker + GitHub Actions CI/CD.
+Complete guide for deploying CutCosts to production using Docker + GitHub Actions CI/CD.
 
 ---
 
@@ -23,7 +23,8 @@ Complete guide for deploying CloudWaste to production using Docker + GitHub Acti
 | File | Purpose |
 |------|---------|
 | `docker-compose.prod.yml` | Production Docker stack |
-| `docker-compose.staging.yml` | Local staging environment |
+| `docker-compose.staging.yml` | Staging stack (staging.cutcosts.tech, branch `develop`) |
+| `nginx/staging.conf` | Staging server block, loaded by the prod nginx |
 | `nginx.conf` | Reverse proxy + SSL configuration |
 | `zero-downtime-deploy.sh` | **Main deployment script** (Blue-Green + rollback) |
 | `pre-deploy-check.sh` | Environment validation before deployment |
@@ -46,7 +47,7 @@ Complete guide for deploying CloudWaste to production using Docker + GitHub Acti
 
 1. **Update repository URL** in `setup-server.sh` (line 37):
    ```bash
-   GITHUB_REPO="https://github.com/YOUR_USERNAME/CloudWaste.git"
+   GITHUB_REPO="https://github.com/surpriz/cutcosts.git"
    ```
 
 2. **Generate SSH key** for GitHub Actions:
@@ -83,7 +84,7 @@ Complete guide for deploying CloudWaste to production using Docker + GitHub Acti
 ssh administrator@YOUR_VPS_IP
 
 # 2. Download setup script
-wget https://raw.githubusercontent.com/YOUR_USERNAME/CloudWaste/master/deployment/setup-server.sh
+wget https://raw.githubusercontent.com/YOUR_USERNAME/CutCosts/master/deployment/setup-server.sh
 
 # 3. Run setup (installs Docker, Nginx, SSL, monitoring)
 chmod +x setup-server.sh
@@ -134,7 +135,7 @@ Once initial setup is complete, every `git push` to `master` triggers **automati
 
 ### 🔵🟢 Blue-Green Deployment Strategy
 
-CloudWaste uses an advanced deployment strategy ensuring **zero service interruption**:
+CutCosts uses an advanced deployment strategy ensuring **zero service interruption**:
 
 1. **Build Phase** → New images built while old containers run
 2. **Migration Phase** → Database migrations applied
@@ -179,9 +180,75 @@ GitHub Actions UI: **Actions tab → Deploy to Production → Run workflow**
 
 ---
 
+## 🧪 Staging (staging.cutcosts.tech)
+
+Push sur `develop` → tests → déploiement sur https://staging.cutcosts.tech. Push sur `master` → prod, comme avant.
+
+```mermaid
+flowchart LR
+    dev[push develop] --> ws[deploy-staging.yml] --> st[/opt/cutcosts-staging<br/>stack cutcosts_staging/]
+    main[push master] --> wp[deploy-production.yml] --> pr[/opt/cloudwaste<br/>stack prod/]
+    nginx[nginx prod :443] -->|cutcosts.tech| pr
+    nginx -->|staging.cutcosts.tech<br/>basic auth + noindex| st
+```
+
+Tout tourne sur le même VPS :
+
+- Le staging a sa propre base, son Redis, ses volumes et ses secrets. Rien n'est partagé avec la prod.
+- C'est le nginx de prod qui sert le staging, via le réseau Docker `cutcosts_edge`. Le bloc `deployment/nginx/staging.conf` est copié dans `/etc/cutcosts/nginx/` par le **déploiement prod** (donc depuis `master`), seulement une fois le certificat et le htpasswd en place. Un push sur `develop` ne modifie jamais la config du nginx de prod.
+- Si la stack staging est arrêtée, la prod n'est pas touchée : nginx résout les conteneurs staging à chaque requête et le staging répond juste en 502.
+- Les deux workflows partagent un verrou (`concurrency: vps-deploy`) : jamais deux builds en même temps sur le VPS.
+- La stack staging est bridée (1 worker uvicorn, Celery à 1, plafonds mémoire) pour ne pas affamer la prod.
+
+### Installation (une fois)
+
+L'ordre compte : la prod doit d'abord tourner avec le nouveau compose (réseau `cutcosts_edge`, montages nginx).
+
+1. **Merger sur `master`** et laisser la prod se déployer.
+2. **DNS** : enregistrement `A staging` vers l'IP du VPS.
+3. **Sur le VPS, certificat** (webroot, nginx reste en ligne) :
+   ```bash
+   sudo mkdir -p /var/www/certbot
+   sudo certbot certonly --webroot -w /var/www/certbot -d staging.cutcosts.tech
+   ```
+4. **Basic auth** (dossier lisible par l'utilisateur de déploiement) :
+   ```bash
+   sudo mkdir -p /etc/cutcosts/nginx
+   sudo chown $DEPLOY_USER /etc/cutcosts/nginx
+   printf "staging:%s\n" "$(openssl passwd -apr1 'UN_MOT_DE_PASSE')" > /etc/cutcosts/nginx/staging.htpasswd
+   ```
+5. **Clone staging** :
+   ```bash
+   sudo git clone <repo> /opt/cutcosts-staging && sudo chown -R $DEPLOY_USER /opt/cutcosts-staging
+   cd /opt/cutcosts-staging && git checkout develop
+   cp .env.staging.example .env.staging && chmod 600 .env.staging
+   # remplir : nouveaux secrets, Stripe en mode test, PUBLIC_CHECK_BASIC_AUTH=staging:UN_MOT_DE_PASSE
+   ```
+6. **Google OAuth** : ajouter `https://staging.cutcosts.tech/api/v1/auth/google/callback` aux redirect URIs du client.
+7. **Stripe (mode test)** : webhook vers `https://staging.cutcosts.tech/api/v1/subscriptions/webhooks/stripe`, secret dans `.env.staging`.
+8. **Activer le bloc nginx** : relancer le déploiement prod (Actions → Deploy to Production → Run workflow). Il installe le bloc staging maintenant que cert et htpasswd existent.
+9. **Premier déploiement staging** : push sur `develop`, ou Actions → Deploy to Staging → Run workflow.
+
+Aucun nouveau secret GitHub : le workflow réutilise `VPS_HOST`, `VPS_USER` et `VPS_SSH_PRIVATE_KEY`.
+
+> ⚠️ **Limite connue :** le staging tourne sur le VPS de prod avec le même utilisateur et le même accès Docker. Pousser sur `develop` donne donc le même pouvoir sur la machine que pousser sur `master`. C'est acceptable tant que seul le fondateur pousse. Dès qu'un collaborateur arrive, il faut protéger `develop` comme `master`, ou passer le staging sur un VPS séparé.
+
+### Opérations courantes
+
+```bash
+cd /opt/cutcosts-staging
+docker compose -f deployment/docker-compose.staging.yml ps
+docker logs -f cutcosts_staging_backend
+docker compose -f deployment/docker-compose.staging.yml down      # libère la RAM, la prod continue
+```
+
+Remettre la base staging à zéro : `down -v` puis redéployer. **Ne jamais lancer `down -v` dans `/opt/cloudwaste`.**
+
+---
+
 ## 📊 Sentry Error Monitoring
 
-CloudWaste includes **full Sentry integration** for backend (FastAPI) and frontend (Next.js).
+CutCosts includes **full Sentry integration** for backend (FastAPI) and frontend (Next.js).
 
 ### What Sentry Captures
 
@@ -240,7 +307,7 @@ docker exec cloudwaste_frontend env | grep "^NEXT_PUBLIC_SENTRY"
 
 ### Automated Local Backups
 
-CloudWaste includes comprehensive automated backup system (runs nightly at 3 AM).
+CutCosts includes comprehensive automated backup system (runs nightly at 3 AM).
 
 **What gets backed up:**
 - ✅ PostgreSQL database

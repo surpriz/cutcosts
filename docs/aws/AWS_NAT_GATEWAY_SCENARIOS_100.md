@@ -1,4 +1,4 @@
-# 📊 CloudWaste - Couverture 100% AWS NAT Gateway
+# 📊 CutCosts - Couverture 100% AWS NAT Gateway
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -2788,11 +2788,11 @@ aws ec2 create-route \
 
 ### Cas Réel : Scale-up SaaS (12 NAT Gateways)
 
-**Avant CloudWaste** :
+**Avant CutCosts** :
 - 12 NAT Gateways : 3 régions × 3 AZ + 3 redondants
 - Coût : 12 × $32.40 = $388.80/mois = $4,665.60/an
 
-**Audit CloudWaste (3 jours)** :
+**Audit CutCosts (3 jours)** :
 
 | Scénario | NAT GW | Action | Économie/an |
 |----------|--------|--------|-------------|
@@ -2894,5 +2894,5 @@ aws ec2 create-flow-logs --resource-type VPC --resource-ids vpc-xxx ...
 
 **Document Version:** 1.0
 **Dernière mise à jour:** 2025-01-31
-**Auteur:** CloudWaste Team
+**Auteur:** CutCosts Team
 **Status:** ✅ **100% Coverage Complete** - 10/10 Scénarios Implémentés

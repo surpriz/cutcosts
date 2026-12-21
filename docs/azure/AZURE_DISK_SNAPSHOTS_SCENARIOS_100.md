@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Disk Snapshots
+# 📊 CutCosts - Couverture 100% Azure Disk Snapshots
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Disk Snapshots !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Disk Snapshots !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -496,7 +496,7 @@ az disk show --ids $(az snapshot show -g $RG -n $SNAPSHOT_NAME --query creationD
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "disk_snapshot_orphaned",
@@ -567,7 +567,7 @@ echo "Total snapshots for disk: $SNAPSHOT_COUNT"
 # 6. Attendre 90+ jours pour test OU modifier timestamps
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "disk_snapshot_redundant",
@@ -632,7 +632,7 @@ az snapshot show \
 # Si snapshot = 512 GB × $0.05/GB × 24 mois = $614.40 déjà gaspillé
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "disk_snapshot_very_old",
@@ -719,7 +719,7 @@ az snapshot list -g $RG --query "[?incremental==\`true\`].{name:name, sizeGB:dis
 # Savings: $185/mois (72%)
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "disk_snapshot_full_instead_incremental",
@@ -798,7 +798,7 @@ echo "Recommended cost: \$${RECOMMENDED_COST}"
 echo "Potential savings: \$${SAVINGS}"
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "disk_snapshot_excessive_retention",
@@ -873,7 +873,7 @@ az snapshot show \
 # MAIS si disk Premium = 8 TB, snapshot = 8 TB × $0.05 = $409.60/mois!
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "disk_snapshot_premium_source",
@@ -1191,7 +1191,7 @@ echo "Total storage: ${TOTAL_SIZE} GB"
 echo "Estimated monthly cost: \$${ESTIMATED_COST}"
 
 echo ""
-echo "⏳ Now run CloudWaste scan to detect these scenarios!"
+echo "⏳ Now run CutCosts scan to detect these scenarios!"
 echo ""
 echo "🧹 Cleanup command:"
 echo "az group delete --name $RG --yes --no-wait"
@@ -1241,11 +1241,11 @@ chmod +x test-all-snapshot-scenarios.sh
 
 #### **2. Rétention Excessive = Accumulation Exponentielle**
 
-> "Un disque avec 120 snapshots (daily pendant 4 mois) coûte **$1,440/mois**. Politique recommandée = 30 snapshots max = **$360/mois** = **économie de $1,080/mois**. CloudWaste identifie automatiquement ces cas."
+> "Un disque avec 120 snapshots (daily pendant 4 mois) coûte **$1,440/mois**. Politique recommandée = 30 snapshots max = **$360/mois** = **économie de $1,080/mois**. CutCosts identifie automatiquement ces cas."
 
 #### **3. Snapshots Orphelins = 100% Waste**
 
-> "Un snapshot orphelin (source disk supprimé) ne peut plus être restauré utilement mais continue à coûter $6.40/mois. 50 snapshots orphelins = **$3,840/an** de waste pur. CloudWaste les détecte dès 90 jours."
+> "Un snapshot orphelin (source disk supprimé) ne peut plus être restauré utilement mais continue à coûter $6.40/mois. 50 snapshots orphelins = **$3,840/an** de waste pur. CutCosts les détecte dès 90 jours."
 
 #### **4. Création Trop Fréquente = Daily Pour Données Statiques**
 
@@ -1257,11 +1257,11 @@ chmod +x test-all-snapshot-scenarios.sh
 
 #### **6. Snapshots Très Anciens = Accumulation Sur 2+ Ans**
 
-> "Un snapshot de 512 GB de 2 ans a déjà coûté **$614** en cumulé. Si jamais restauré, c'est du pure waste. CloudWaste identifie snapshots >1 an pour cleanup."
+> "Un snapshot de 512 GB de 2 ans a déjà coûté **$614** en cumulé. Si jamais restauré, c'est du pure waste. CutCosts identifie snapshots >1 an pour cleanup."
 
 #### **7. Détection Automatisée = ROI de $400,000+/an**
 
-> "CloudWaste analyse automatiquement TOUS les snapshots, identifie Full vs Incremental, rétention excessive, orphans, et création fréquente. Pour organisation moyenne (500 snapshots), économie de **$400,000+/an** dès le premier scan."
+> "CutCosts analyse automatiquement TOUS les snapshots, identifie Full vs Incremental, rétention excessive, orphans, et création fréquente. Pour organisation moyenne (500 snapshots), économie de **$400,000+/an** dès le premier scan."
 
 ---
 

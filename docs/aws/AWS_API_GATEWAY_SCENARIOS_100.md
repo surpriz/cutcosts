@@ -1,6 +1,6 @@
-# 🔌 CloudWaste - Couverture 100% AWS API Gateway
+# 🔌 CutCosts - Couverture 100% AWS API Gateway
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS API Gateway !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS API Gateway !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -452,7 +452,7 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS AP
 2. **Permissions requises** (Read-Only) :
    ```bash
    # 1. Vérifier permissions API Gateway (OBLIGATOIRE pour Phase 1)
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name APIGatewayReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name APIGatewayReadOnly
 
    # Si absent, créer policy managed
    cat > apigateway-policy.json <<EOF
@@ -487,16 +487,16 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS AP
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-APIGateway-ReadOnly --policy-document file://apigateway-policy.json
+   aws iam create-policy --policy-name CutCosts-APIGateway-ReadOnly --policy-document file://apigateway-policy.json
 
    # Attacher policy à user
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-APIGateway-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-APIGateway-ReadOnly
 
    # Vérifier permissions
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
    ```
 
-3. **CloudWaste backend** avec support API Gateway
+3. **CutCosts backend** avec support API Gateway
 4. **Variables d'environnement** :
    ```bash
    export AWS_REGION="us-east-1"
@@ -587,7 +587,7 @@ echo "REST API created with cache enabled (1.6 GB). DO NOT invoke API to simulat
 ```bash
 # Attendre 30 jours OU modifier detection_rules pour min_observation_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -674,7 +674,7 @@ echo "HTTP API created. DO NOT invoke to simulate 0 traffic."
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -753,7 +753,7 @@ echo "WebSocket API created. DO NOT connect to simulate 0 connections."
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -828,7 +828,7 @@ aws apigateway get-vpc-link --vpc-link-id $VPC_LINK_ID --query 'status' --output
 ```bash
 # Attendre 7 jours OU modifier detection_rules pour min_age_days=0
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -917,7 +917,7 @@ echo "API created with resources/methods but no stage deployed"
 aws apigateway get-stages --rest-api-id $API_ID --query 'item' --output json
 # Expected: []
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -965,7 +965,7 @@ aws apigateway get-resources --rest-api-id $API_ID
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1039,7 +1039,7 @@ echo "Completed 500 requests. Cache cost ($23.36/month) >> request cost ($0.0017
 ```bash
 # Attendre 30 jours OU modifier detection_rules pour min_observation_days=0
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1121,7 +1121,7 @@ aws cloudwatch get-metric-statistics \
 
 # Should show 0 or very low cache hits
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1200,7 +1200,7 @@ echo "Created 8 stages with cache enabled. Total cost: 8 × $23.36 = $186.88/mon
 # Lister stages
 aws apigateway get-stages --rest-api-id $API_ID --query 'item[].{StageName:stageName, CacheEnabled:cacheClusterEnabled, CacheSize:cacheClusterSize}' --output table
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1286,7 +1286,7 @@ aws route53 list-hosted-zones --query "HostedZones[?contains(Name, 'example.com'
 ```bash
 # Attendre 90 jours OU modifier detection_rules pour min_observation_days=0
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1350,12 +1350,12 @@ echo "Deleted custom domain and API"
 
 ## 📈 Impact Business - Couverture 100%
 
-### Avant CloudWaste API Gateway Detection
+### Avant CutCosts API Gateway Detection
 - **0 scénarios** détectés par AWS Trusted Advisor (aucun support API Gateway)
 - **0 scénarios** détectés par AWS Cost Explorer (seulement coûts globaux)
 - Gaspillage invisible pour la plupart des entreprises
 
-### Après CloudWaste (100% Couverture)
+### Après CutCosts (100% Couverture)
 - **10 scénarios** détectés
 - ~80-90% du gaspillage total API Gateway
 - Exemple : 100 APIs = 30 with cache unused + 5 VPC Links orphaned = **$2,670/mois waste détecté**
@@ -1438,7 +1438,7 @@ echo "Deleted custom domain and API"
 
 ### Affirmation Produit :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS API Gateway, incluant les optimisations avancées basées sur CloudWatch metrics et analyse de configuration. Nous identifions en moyenne 40-50% d'économies sur les coûts API Gateway avec des recommandations actionnables automatiques et tracking du gaspillage déjà engagé."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS API Gateway, incluant les optimisations avancées basées sur CloudWatch metrics et analyse de configuration. Nous identifions en moyenne 40-50% d'économies sur les coûts API Gateway avec des recommandations actionnables automatiques et tracking du gaspillage déjà engagé."**
 
 ### Pitch Client :
 
@@ -1453,7 +1453,7 @@ echo "Deleted custom domain and API"
 - **Coût caché** : 100 APIs × 30% waste × cache enabled avg = **$2,500/mois gaspillés** = $30,000/an
 - **Already wasted** : Cumul peut atteindre $50,000+ sur 2 ans avant détection
 
-**Solution CloudWaste** :
+**Solution CutCosts** :
 - ✅ Détection automatique de **10 scénarios de gaspillage**
 - ✅ Scan quotidien avec alertes temps réel
 - ✅ Calculs de coût précis + **"Already Wasted" tracking** (impact psychologique)
@@ -1467,7 +1467,7 @@ echo "Deleted custom domain and API"
 **Différenciateurs vs Concurrents** :
 - **AWS Trusted Advisor** : **0 détections API Gateway** (aucun support)
 - **AWS Cost Explorer** : Affiche coûts globaux mais **aucune recommandation** spécifique
-- **CloudWaste** : **10/10 scénarios** + CloudWatch metrics + already wasted tracking + cache optimization + VPC Link detection
+- **CutCosts** : **10/10 scénarios** + CloudWatch metrics + already wasted tracking + cache optimization + VPC Link detection
 
 **USP (Unique Selling Proposition)** :
 - **Seule solution** qui détecte VPC Links orphelins ($22.50/mois waste per link)
@@ -1526,10 +1526,10 @@ docker-compose restart celery_worker
 1. **Permission "apigateway:GET" manquante**
    ```bash
    # Vérifier
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-APIGateway-ReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name CutCosts-APIGateway-ReadOnly
 
    # Fix
-   aws iam put-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-APIGateway-ReadOnly --policy-document '{
+   aws iam put-user-policy --user-name cutcosts-scanner --policy-name CutCosts-APIGateway-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1541,7 +1541,7 @@ docker-compose restart celery_worker
 
 2. **Région AWS incorrecte**
    - API Gateway est régional (pas global)
-   - Vérifier région configurée dans CloudWaste
+   - Vérifier région configurée dans CutCosts
    ```bash
    # Lister APIs dans région
    aws apigateway get-rest-apis --region us-east-1
@@ -1561,7 +1561,7 @@ docker-compose restart celery_worker
 **Causes possibles** :
 1. **Permission "cloudwatch:GetMetricStatistics" manquante**
    ```bash
-   aws iam put-user-policy --user-name cloudwaste-scanner --policy-name CloudWatch-ReadOnly --policy-document '{
+   aws iam put-user-policy --user-name cutcosts-scanner --policy-name CloudWatch-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1729,10 +1729,10 @@ cat > apigateway-policy.json <<EOF
 }
 EOF
 
-aws iam create-policy --policy-name CloudWaste-APIGateway-ReadOnly --policy-document file://apigateway-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-APIGateway-ReadOnly
+aws iam create-policy --policy-name CutCosts-APIGateway-ReadOnly --policy-document file://apigateway-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-APIGateway-ReadOnly
 
-# 4. Vérifier backend CloudWaste
+# 4. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i "apigateway\|cloudwatch"
 ```
 
@@ -1753,7 +1753,7 @@ aws apigateway update-stage --rest-api-id $API_ID --stage-name production --patc
 
 echo "Created REST API with cache enabled (1.6GB = $23.36/month)"
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1818,7 +1818,7 @@ aws apigatewayv2 get-vpc-links --query "Items[].{ID:VpcLinkId, Name:Name, Status
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour AWS API Gateway avec :
+CutCosts atteint **100% de couverture** pour AWS API Gateway avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **~1,330 lignes de code** de détection avancée CloudWatch Metrics
@@ -1830,7 +1830,7 @@ CloudWaste atteint **100% de couverture** pour AWS API Gateway avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS API Gateway, incluant les optimisations avancées basées sur CloudWatch Metrics et analyse de configuration. Nous identifions en moyenne 40-50% d'économies (jusqu'à $2,736/mois per API pour cache unused) avec tracking du gaspillage déjà engagé (jusqu'à $1,603 per API sur 18 mois) et des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS API Gateway, incluant les optimisations avancées basées sur CloudWatch Metrics et analyse de configuration. Nous identifions en moyenne 40-50% d'économies (jusqu'à $2,736/mois per API pour cache unused) avec tracking du gaspillage déjà engagé (jusqu'à $1,603 per API sur 18 mois) et des recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

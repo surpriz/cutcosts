@@ -38,7 +38,7 @@ def export_ml_datasets_weekly() -> dict[str, Any]:
 
         # Run export
         results = loop.run_until_complete(
-            export_all_ml_datasets(output_format="json", output_dir="/tmp/cloudwaste_ml_exports")
+            export_all_ml_datasets(output_format="json", output_dir="/tmp/cutcosts_ml_exports")
         )
 
         return {

@@ -1925,7 +1925,7 @@ Ce document couvre **100% des scénarios de gaspillage** pour GCP Memorystore Re
 - Économies annuelles : $10,000-$50,000
 - ROI : 400-2000% (première année)
 
-Ce document sert de **référence complète** pour l'implémentation dans le backend CloudWaste.
+Ce document sert de **référence complète** pour l'implémentation dans le backend CutCosts.
 
 ---
 

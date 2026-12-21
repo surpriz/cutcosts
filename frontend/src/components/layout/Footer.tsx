@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Shield, ShieldCheck, FileText, Cookie, Scale, Mail, Github, Twitter, Linkedin } from "lucide-react";
+import { Shield, ShieldCheck, FileText, Cookie, Scale, Mail } from "lucide-react";
 
 export function Footer() {
   const t = useTranslations("security");
@@ -27,35 +27,6 @@ export function Footer() {
             <p className="text-sm text-zinc-500">
               Detect orphaned cloud resources and reduce your cloud costs automatically.
             </p>
-            <div className="flex gap-3">
-              <a
-                href="https://github.com/cloudwaste"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-2 hover:bg-zinc-900 rounded-lg transition-colors text-zinc-500 hover:text-zinc-300"
-                aria-label="GitHub"
-              >
-                <Github className="w-5 h-5" />
-              </a>
-              <a
-                href="https://twitter.com/cloudwaste"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-2 hover:bg-zinc-900 rounded-lg transition-colors text-zinc-500 hover:text-zinc-300"
-                aria-label="Twitter"
-              >
-                <Twitter className="w-5 h-5" />
-              </a>
-              <a
-                href="https://linkedin.com/company/cloudwaste"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-2 hover:bg-zinc-900 rounded-lg transition-colors text-zinc-500 hover:text-zinc-300"
-                aria-label="LinkedIn"
-              >
-                <Linkedin className="w-5 h-5" />
-              </a>
-            </div>
           </div>
 
           {/* Product Links */}
@@ -157,7 +128,7 @@ export function Footer() {
             <ul className="space-y-3 text-sm">
               <li>
                 <a
-                  href="mailto:support@cloudwaste.com"
+                  href="mailto:support@cutcosts.tech"
                   className="text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-2"
                 >
                   <Mail className="w-4 h-4" />
@@ -166,7 +137,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="mailto:contact@cloudwaste.com"
+                  href="mailto:contact@cutcosts.tech"
                   className="text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-2"
                 >
                   <Mail className="w-4 h-4" />
@@ -175,7 +146,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="mailto:privacy@cloudwaste.com"
+                  href="mailto:privacy@cutcosts.tech"
                   className="text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-2"
                 >
                   <Mail className="w-4 h-4" />
@@ -184,7 +155,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="mailto:legal@cloudwaste.com"
+                  href="mailto:legal@cutcosts.tech"
                   className="text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-2"
                 >
                   <Mail className="w-4 h-4" />
@@ -204,14 +175,6 @@ export function Footer() {
             <div className="flex flex-wrap justify-center gap-4 text-xs text-zinc-500">
               <span className="flex items-center gap-1">
                 <span className="text-emerald-400">●</span> GDPR Compliant
-              </span>
-              <span className="text-zinc-700">•</span>
-              <span className="flex items-center gap-1">
-                <span className="text-cyan-400">●</span> ISO 27001
-              </span>
-              <span className="text-zinc-700">•</span>
-              <span className="flex items-center gap-1">
-                <span className="text-violet-400">●</span> SOC 2 Type II
               </span>
             </div>
           </div>

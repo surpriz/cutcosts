@@ -63,12 +63,11 @@ class CloudAccount(Base):
         nullable=False,
     )  # AWS Account ID, Azure Subscription ID, etc.
 
-    # Tenant. Nullable only until V0-06 moves every write path to the
-    # organization; a row without organization is invisible to org-scoped queries.
-    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+    # Tenant: every query on the account and its scans/resources filters on it.
+    organization_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("organizations.id", ondelete="CASCADE"),
-        nullable=True,
+        nullable=False,
         index=True,
     )
     client_id: Mapped[uuid.UUID | None] = mapped_column(

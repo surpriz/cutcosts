@@ -251,6 +251,11 @@ class AWSProvider(CloudProviderBase):
             raise ValueError("AWSProvider needs a session or a key pair")
         super().__init__(access_key or "", secret_key or "", regions)
 
+        # (scan method, region) pairs that did not run to the end: API error
+        # swallowed below, or detection disabled by the user. An empty result
+        # from them proves nothing, so findings are never resolved from them.
+        self.incomplete_scans: set[tuple[str, str]] = set()
+
         # Configure boto3 with longer timeouts for VPS environments
         self.config = Config(
             connect_timeout=90,  # 90 seconds to establish connection (increased from 60)
@@ -267,6 +272,9 @@ class AWSProvider(CloudProviderBase):
         self.pricing_service = pricing_service
 
         logger.info(f"AWSProvider initialized with config: connect_timeout=90s, read_timeout=90s, retries=5 (adaptive)")
+
+    def _mark_incomplete(self, scan_method: str, region: str) -> None:
+        self.incomplete_scans.add((scan_method, region))
 
     def _safe_datetime_age(
         self,
@@ -870,6 +878,7 @@ class AWSProvider(CloudProviderBase):
 
         # Check if detection is enabled
         if not detection_rules.get("enabled", True):
+            self._mark_incomplete("scan_unattached_volumes", region)
             return orphans
 
         min_age_days = detection_rules.get("min_age_days", 7)
@@ -1049,6 +1058,7 @@ class AWSProvider(CloudProviderBase):
                     )
 
         except ClientError as e:
+            self._mark_incomplete("scan_unattached_volumes", region)
             # Log error but don't fail entire scan
             print(f"Error scanning unattached volumes in {region}: {e}")
 
@@ -1080,6 +1090,7 @@ class AWSProvider(CloudProviderBase):
 
         # Check if detection is enabled
         if not detection_rules.get("enabled", True):
+            self._mark_incomplete("scan_volumes_on_stopped_instances", region)
             return orphans
 
         min_stopped_days = detection_rules.get("min_stopped_days", 30)
@@ -1227,6 +1238,7 @@ class AWSProvider(CloudProviderBase):
                             )
 
         except ClientError as e:
+            self._mark_incomplete("scan_volumes_on_stopped_instances", region)
             print(f"Error scanning volumes on stopped instances in {region}: {e}")
 
         return orphans
@@ -2051,6 +2063,7 @@ class AWSProvider(CloudProviderBase):
 
         # Check if detection is enabled
         if not detection_rules.get("enabled", True):
+            self._mark_incomplete("scan_unassigned_ips", region)
             return orphans
 
         min_age_days = detection_rules.get("min_age_days", 3)
@@ -2187,6 +2200,7 @@ class AWSProvider(CloudProviderBase):
                     )
 
         except ClientError as e:
+            self._mark_incomplete("scan_unassigned_ips", region)
             print(f"Error scanning Elastic IPs (Scenarios 1-2) in {region}: {e}")
 
         return orphans
@@ -2475,6 +2489,7 @@ class AWSProvider(CloudProviderBase):
             detection_rules = DEFAULT_DETECTION_RULES.get("elastic_ip", {})
 
         if not detection_rules.get("enabled", True):
+            self._mark_incomplete("scan_never_used_eips", region)
             return orphans
 
         min_never_used_days = detection_rules.get("min_never_used_days", 7)
@@ -2557,6 +2572,7 @@ class AWSProvider(CloudProviderBase):
                     )
 
         except ClientError as e:
+            self._mark_incomplete("scan_never_used_eips", region)
             print(f"Error scanning never-used EIPs (Scenario 5) in {region}: {e}")
 
         return orphans
@@ -3272,6 +3288,7 @@ class AWSProvider(CloudProviderBase):
         enabled = rules.get("enabled", True)
 
         if not enabled:
+            self._mark_incomplete("scan_orphaned_snapshots", region)
             return orphans
 
         # Use provided orphaned volume IDs or empty list
@@ -3403,6 +3420,7 @@ class AWSProvider(CloudProviderBase):
                     )
 
         except ClientError as e:
+            self._mark_incomplete("scan_orphaned_snapshots", region)
             print(f"Error scanning orphaned snapshots in {region}: {e}")
 
         return orphans
@@ -3803,6 +3821,7 @@ class AWSProvider(CloudProviderBase):
         enabled = rules.get("enabled", True)
 
         if not enabled or not detect_deleted_instance_snapshots:
+            self._mark_incomplete("scan_snapshots_from_deleted_instances", region)
             return orphans
 
         try:
@@ -3895,6 +3914,7 @@ class AWSProvider(CloudProviderBase):
                             )
 
         except ClientError as e:
+            self._mark_incomplete("scan_snapshots_from_deleted_instances", region)
             print(f"Error scanning snapshots from deleted instances in {region}: {e}")
 
         return orphans
@@ -4340,6 +4360,7 @@ class AWSProvider(CloudProviderBase):
         enabled = rules.get("enabled", True)
 
         if not enabled:
+            self._mark_incomplete("scan_stopped_instances", region)
             return orphans
 
         try:
@@ -4432,6 +4453,7 @@ class AWSProvider(CloudProviderBase):
                             )
 
         except ClientError as e:
+            self._mark_incomplete("scan_stopped_instances", region)
             print(f"Error scanning stopped instances in {region}: {e}")
 
         return orphans
@@ -4473,6 +4495,7 @@ class AWSProvider(CloudProviderBase):
 
         if not enabled or not detect_idle_running:
             print(f"🔍 [DEBUG] Skipping idle running detection (enabled={enabled}, detect_idle_running={detect_idle_running})")
+            self._mark_incomplete("scan_idle_running_instances", region)
             return orphans
 
         try:
@@ -4648,8 +4671,10 @@ class AWSProvider(CloudProviderBase):
                                 )
 
         except ClientError as e:
+            self._mark_incomplete("scan_idle_running_instances", region)
             print(f"❌ [ERROR] Error scanning idle running instances in {region}: {e}")
         except Exception as e:
+            self._mark_incomplete("scan_idle_running_instances", region)
             print(f"❌ [ERROR] Unexpected error in scan_idle_running_instances for {region}: {type(e).__name__}: {e}")
 
         print(f"🔍 [DEBUG] scan_idle_running_instances completed for {region}: Found {len(orphans)} idle instances")
@@ -4747,6 +4772,7 @@ class AWSProvider(CloudProviderBase):
         enabled = rules.get("enabled", True)
 
         if not enabled or not detect_oversized:
+            self._mark_incomplete("scan_oversized_instances", region)
             return orphans
 
         try:
@@ -4828,6 +4854,7 @@ class AWSProvider(CloudProviderBase):
                             )
 
         except ClientError as e:
+            self._mark_incomplete("scan_oversized_instances", region)
             print(f"Error scanning oversized instances in {region}: {e}")
 
         return orphans
@@ -5836,6 +5863,7 @@ class AWSProvider(CloudProviderBase):
                             )
 
         except ClientError as e:
+            self._mark_incomplete("scan_unused_load_balancers", region)
             print(f"Error scanning unused load balancers in {region}: {e}")
 
         return orphans

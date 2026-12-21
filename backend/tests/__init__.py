@@ -1,1 +1,1 @@
-"""Tests package for CloudWaste backend."""
+"""Tests package for CutCosts backend."""

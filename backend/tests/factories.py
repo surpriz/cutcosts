@@ -14,6 +14,7 @@ from app.models.cloud_account import CloudAccount
 from app.models.finding import Control
 from app.models.organization import ManagedClient, Organization
 from app.models.user import User
+from app.schemas.cloud_account import CloudAccountCreate
 from app.services.organizations import ensure_personal_organization, get_default_client
 
 FX = StaticFxRates("EUR", {"USD": Decimal("1.25")})
@@ -132,42 +133,40 @@ def volume_draft(
     )
 
 
-async def create_account(db: AsyncSession, user_id: uuid.UUID, account_in: "CloudAccountCreate") -> CloudAccount:
-    """Like ``crud.create_cloud_account``, but AWS lands as a pre-V0-04 legacy account.
+async def create_account(db: AsyncSession, user: User, data: CloudAccountCreate) -> CloudAccount:
+    """Connect a cloud account the way the API does: in the user's organization.
 
-    New AWS accounts can no longer be created with keys; legacy ones still exist
-    in the database and must keep working, so tests build them directly.
+    AWS lands as a pre-V0-04 ``legacy_keys`` account: new AWS accounts can no
+    longer be created with keys, but legacy ones still exist and must keep working.
     """
     import json
 
     from app.core.security import credential_encryption
     from app.crud import cloud_account as cloud_account_crud
 
-    if account_in.provider != "aws":
-        return await cloud_account_crud.create_cloud_account(db, user_id, account_in)
-    if not account_in.aws_access_key_id or not account_in.aws_secret_access_key:
-        raise ValueError("AWS credentials are required for a legacy account")
-    user = await db.get(User, user_id)
-    assert user is not None
     organization = await ensure_personal_organization(db, user)
+    if data.provider != "aws":
+        return await cloud_account_crud.create_cloud_account(db, organization.id, user.id, data)
+    if not data.aws_access_key_id or not data.aws_secret_access_key:
+        raise ValueError("AWS credentials are required for a legacy account")
     account = CloudAccount(
-        user_id=user_id,
+        user_id=user.id,
         organization_id=organization.id,
         provider="aws",
-        account_name=account_in.account_name,
-        account_identifier=account_in.account_identifier,
+        account_name=data.account_name,
+        account_identifier=data.account_identifier,
         connection_method="legacy_keys",
         credentials_encrypted=credential_encryption.encrypt(
             json.dumps(
                 {
-                    "access_key_id": account_in.aws_access_key_id,
-                    "secret_access_key": account_in.aws_secret_access_key,
+                    "access_key_id": data.aws_access_key_id,
+                    "secret_access_key": data.aws_secret_access_key,
                 }
             )
         ),
-        regions=account_in.regions,
-        description=account_in.description,
-        is_active=account_in.is_active,
+        regions=data.regions,
+        description=data.description,
+        is_active=data.is_active,
     )
     db.add(account)
     await db.commit()

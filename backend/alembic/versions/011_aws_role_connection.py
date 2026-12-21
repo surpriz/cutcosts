@@ -1,7 +1,7 @@
 """AWS role connection: one account per (organization, provider, identifier)
 
-Revision ID: 009_aws_role_connection
-Revises: 008_orgs_and_findings
+Revision ID: 011_aws_role_connection
+Revises: 010_org_scoped_data
 Create Date: 2026-12-20
 
 - unique (organization_id, provider, account_identifier) on cloud_accounts;
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "009_aws_role_connection"
-down_revision: Union[str, None] = "008_orgs_and_findings"
+revision: str = "011_aws_role_connection"
+down_revision: Union[str, None] = "010_org_scoped_data"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

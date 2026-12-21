@@ -28,12 +28,11 @@ export const metadata: Metadata = {
     default: "CutCosts - Detect Orphaned Cloud Resources",
     template: "%s | CutCosts",
   },
-  description: "Identify and track unused cloud resources to reduce costs across AWS, Azure, and GCP. Save up to 40% with automated orphaned resource detection and intelligent cost optimization.",
+  description: "Find unused and oversized AWS resources and see what they cost you. Free scans, pay only when we find waste.",
   keywords: [
     "cloud cost optimization",
     "AWS cost savings",
     "Azure cost reduction",
-    "GCP waste detection",
     "orphaned resources",
     "cloud waste",
     "DevOps",
@@ -61,7 +60,7 @@ export const metadata: Metadata = {
     url: "https://cutcosts.tech",
     siteName: "CutCosts",
     title: "CutCosts - Detect Orphaned Cloud Resources",
-    description: "Identify and track unused cloud resources to reduce costs across AWS, Azure, and GCP. Save up to 40% on your cloud bills.",
+    description: "Find unused and oversized AWS resources and see what they cost you.",
     images: [
       {
         url: "/og-image.png",
@@ -74,7 +73,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "CutCosts - Detect Orphaned Cloud Resources",
-    description: "Identify and track unused cloud resources to reduce costs across AWS, Azure, and GCP. Save up to 40% on your cloud bills.",
+    description: "Find unused and oversized AWS resources and see what they cost you.",
     images: ["/og-image.png"],
     creator: "@cutcosts",
     site: "@cutcosts",

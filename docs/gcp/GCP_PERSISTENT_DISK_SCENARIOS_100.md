@@ -1,4 +1,4 @@
-# CloudWaste - Couverture 100% GCP Persistent Disks
+# CutCosts - Couverture 100% GCP Persistent Disks
 
 **Resource Type:** `Compute : Persistent Disks`
 **Provider:** Google Cloud Platform (GCP)
@@ -2138,7 +2138,7 @@ gcloud compute snapshots delete test-orphan-snapshot --quiet
 - [Cloud Monitoring Disk Metrics](https://cloud.google.com/monitoring/api/metrics_gcp#gcp-compute)
 - [Disk Types Comparison](https://cloud.google.com/compute/docs/disks)
 
-### CloudWaste Documentation
+### CutCosts Documentation
 
 - [GCP.md](./GCP.md) - Listing complet 27 ressources GCP
 - [GCP_COMPUTE_ENGINE_SCENARIOS_100.md](./GCP_COMPUTE_ENGINE_SCENARIOS_100.md) - Compute Instances scenarios
@@ -2159,4 +2159,4 @@ gcloud compute snapshots delete test-orphan-snapshot --quiet
 **Dernière mise à jour :** 2 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

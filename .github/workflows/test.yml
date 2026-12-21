@@ -1,10 +1,9 @@
 name: Tests
 
 on:
-  push:
-    branches: [master, develop]
+  # Pushes to master/develop run the tests through the deploy workflows (workflow_call)
   pull_request:
-    branches: [master]
+    branches: [master, develop]
   workflow_call:  # Permet à d'autres workflows d'appeler celui-ci (ex: deploy-production.yml)
 
 jobs:
@@ -68,9 +67,9 @@ jobs:
         run: |
           cd backend
           pip install mypy
-          FOUNDATIONS="app/domain app/checks app/core/tenancy.py app/services/audit.py app/services/organizations.py app/models/organization.py app/models/finding.py"
-          ruff check $FOUNDATIONS app/providers/aws_session.py app/api/v1/aws_connection.py
-          mypy $FOUNDATIONS app/providers/aws_session.py app/api/v1/aws_connection.py --follow-imports=silent
+          FOUNDATIONS="app/domain app/checks app/core/tenancy.py app/services/audit.py app/services/organizations.py app/models/organization.py app/models/finding.py app/services/findings_sync.py app/providers/aws_session.py app/api/v1/aws_connection.py"
+          ruff check $FOUNDATIONS
+          mypy $FOUNDATIONS --follow-imports=silent
 
       - name: Lint the customer role template (blocking)
         run: |

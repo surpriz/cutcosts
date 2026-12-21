@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% AWS CloudWatch Log Groups
+# 📊 CutCosts - Couverture 100% AWS CloudWatch Log Groups
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS CloudWatch Log Groups !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS CloudWatch Log Groups !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -551,7 +551,7 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Cl
 2. **Permissions requises** (Read-Only) :
    ```bash
    # 1. Vérifier permissions CloudWatch Logs (OBLIGATOIRE pour Phase 1)
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name CloudWatchLogsReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name CloudWatchLogsReadOnly
 
    # Si absent, créer policy managed
    cat > cloudwatch-logs-policy.json <<EOF
@@ -584,10 +584,10 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Cl
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-CloudWatchLogs-ReadOnly --policy-document file://cloudwatch-logs-policy.json
+   aws iam create-policy --policy-name CutCosts-CloudWatchLogs-ReadOnly --policy-document file://cloudwatch-logs-policy.json
 
    # Attacher policy à user
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudWatchLogs-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudWatchLogs-ReadOnly
 
    # 2. Ajouter CloudTrail permissions pour Phase 2 (scénarios 8, 10) - OPTIONNEL
    cat > cloudtrail-policy.json <<EOF
@@ -604,14 +604,14 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Cl
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-CloudTrail-ReadOnly --policy-document file://cloudtrail-policy.json
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudTrail-ReadOnly
+   aws iam create-policy --policy-name CutCosts-CloudTrail-ReadOnly --policy-document file://cloudtrail-policy.json
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudTrail-ReadOnly
 
    # 3. Vérifier les permissions
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
    ```
 
-3. **CloudWaste backend** avec Phase 2 déployé (boto3 CloudWatch Logs + CloudWatch integration)
+3. **CutCosts backend** avec Phase 2 déployé (boto3 CloudWatch Logs + CloudWatch integration)
 4. **Variables d'environnement** :
    ```bash
    export AWS_REGION="us-east-1"
@@ -676,7 +676,7 @@ aws logs describe-log-groups --log-group-name-prefix $LOG_GROUP_NAME \
   --query 'logGroups[0].{Name:logGroupName, Retention:retentionInDays, StoredBytes:storedBytes, CreationTime:creationTime}' \
   --output json
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -778,7 +778,7 @@ aws logs describe-log-groups --log-group-name-prefix $LOG_GROUP_NAME \
 # Vérifier Lambda n'existe pas (devrait retourner erreur)
 aws lambda get-function --function-name $FUNCTION_NAME 2>&1 || echo "Lambda function confirmed deleted (expected error)"
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -852,7 +852,7 @@ aws logs describe-log-groups --log-group-name-prefix $LOG_GROUP_NAME \
   --query 'logGroups[0].{Name:logGroupName, RetentionInDays:retentionInDays, Tags:tags}' \
   --output json
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -923,7 +923,7 @@ aws logs describe-log-groups --log-group-name-prefix $LOG_GROUP_NAME \
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste (wait 90 days or modify detection_rules)
+# Lancer scan CutCosts (wait 90 days or modify detection_rules)
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -994,7 +994,7 @@ aws logs describe-log-groups --log-group-name-prefix $LOG_GROUP_NAME \
 
 aws logs list-tags-log-group --log-group-name $LOG_GROUP_NAME
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1067,7 +1067,7 @@ echo "Wait 90 days OR modify detection_rules min_idle_days=0"
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1166,7 +1166,7 @@ aws logs filter-log-events \
   --query 'events[].message' \
   --output text | grep -c "DEBUG"
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1239,7 +1239,7 @@ echo "No S3 exports found (expected for new log group)"
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1315,7 +1315,7 @@ aws logs filter-log-events --log-group-name $LOG_GROUP_1 --limit 5 --query 'even
 echo "Logs from $LOG_GROUP_2:"
 aws logs filter-log-events --log-group-name $LOG_GROUP_2 --limit 5 --query 'events[].message'
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1393,7 +1393,7 @@ echo "Metric filters created but not used in alarms/dashboards"
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1549,7 +1549,7 @@ CloudWatch Logs accumulent coûts depuis création (storage monthly + ingestion 
 
 ### Affirmation Produit :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS CloudWatch Log Groups, incluant les optimisations avancées basées sur retention policies, ingestion verbosity analysis, et S3 archiving opportunities. Nous identifions en moyenne 30-50% d'économies sur les coûts CloudWatch Logs avec des recommandations actionnables automatiques et tracking du gaspillage déjà engagé."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS CloudWatch Log Groups, incluant les optimisations avancées basées sur retention policies, ingestion verbosity analysis, et S3 archiving opportunities. Nous identifions en moyenne 30-50% d'économies sur les coûts CloudWatch Logs avec des recommandations actionnables automatiques et tracking du gaspillage déjà engagé."**
 
 ### Pitch Client :
 
@@ -1565,7 +1565,7 @@ CloudWatch Logs accumulent coûts depuis création (storage monthly + ingestion 
 - **Coût caché** : 1,000 log groups × 40% waste × 100 GB avg × ($0.03 storage + $0.10 ingestion avg) = **$5,200/mois gaspillés** = $62,400/an
 - **Already wasted** : Cumul peut atteindre $50,000+ sur 2 ans avant détection
 
-**Solution CloudWaste** :
+**Solution CutCosts** :
 - ✅ Détection automatique de **10 scénarios de gaspillage**
 - ✅ Scan quotidien avec alertes temps réel
 - ✅ Calculs de coût précis + **"Already Wasted" tracking** (impact psychologique)
@@ -1579,7 +1579,7 @@ CloudWatch Logs accumulent coûts depuis création (storage monthly + ingestion 
 **Différenciateurs vs Concurrents** :
 - **AWS Trusted Advisor** : Ne détecte PAS log groups waste (aucune recommendation CloudWatch Logs)
 - **AWS Cost Explorer** : Affiche coûts mais aucune recommandation CloudWatch Logs-specific
-- **CloudWaste** : **10/10 scénarios** + retention analysis + verbosity detection + S3 archiving + already wasted tracking
+- **CutCosts** : **10/10 scénarios** + retention analysis + verbosity detection + S3 archiving + already wasted tracking
 
 **USP (Unique Selling Proposition)** :
 - Seule solution qui calcule **"already wasted"** pour chaque log group (impact psychologique client)
@@ -1643,10 +1643,10 @@ docker-compose restart celery_worker
 1. **Permission "logs:DescribeLogGroups" manquante**
    ```bash
    # Vérifier
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-CloudWatchLogs-ReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name CutCosts-CloudWatchLogs-ReadOnly
 
    # Fix
-   aws iam put-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-CloudWatchLogs-ReadOnly --policy-document '{
+   aws iam put-user-policy --user-name cutcosts-scanner --policy-name CutCosts-CloudWatchLogs-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1658,7 +1658,7 @@ docker-compose restart celery_worker
 
 2. **Région AWS incorrecte**
    - CloudWatch Logs sont régionaux (pas globaux)
-   - Vérifier que la région configurée dans CloudWaste contient des log groups
+   - Vérifier que la région configurée dans CutCosts contient des log groups
    ```bash
    # Lister log groups dans région
    aws logs describe-log-groups --region us-east-1 --query "logGroups[].logGroupName" --output table
@@ -1837,10 +1837,10 @@ cat > cloudwatch-logs-policy.json <<EOF
 }
 EOF
 
-aws iam create-policy --policy-name CloudWaste-CloudWatchLogs-ReadOnly --policy-document file://cloudwatch-logs-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudWatchLogs-ReadOnly
+aws iam create-policy --policy-name CutCosts-CloudWatchLogs-ReadOnly --policy-document file://cloudwatch-logs-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudWatchLogs-ReadOnly
 
-# 4. Vérifier backend CloudWaste
+# 4. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i "cloudwatch\|logs"
 ```
 
@@ -1862,7 +1862,7 @@ aws logs put-log-events \
 
 echo "Log group created with infinite retention. Wait OR modify detection_rules min_age_days=0"
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1928,7 +1928,7 @@ aws cloudwatch get-metric-statistics \
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour AWS CloudWatch Log Groups avec :
+CutCosts atteint **100% de couverture** pour AWS CloudWatch Log Groups avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **~1,630 lignes de code** de détection avancée CloudWatch Logs
@@ -1942,7 +1942,7 @@ CloudWaste atteint **100% de couverture** pour AWS CloudWatch Log Groups avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS CloudWatch Log Groups, incluant les optimisations avancées basées sur retention policies analysis, log verbosity detection (DEBUG/TRACE patterns), et S3 archiving opportunities (7.5x cost reduction). Nous identifions en moyenne 30-50% d'économies ($0.03/GB storage + $0.50/GB ingestion) avec tracking du gaspillage déjà engagé (jusqu'à $3,180 pour 12 mois excessive ingestion) et des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS CloudWatch Log Groups, incluant les optimisations avancées basées sur retention policies analysis, log verbosity detection (DEBUG/TRACE patterns), et S3 archiving opportunities (7.5x cost reduction). Nous identifions en moyenne 30-50% d'économies ($0.03/GB storage + $0.50/GB ingestion) avec tracking du gaspillage déjà engagé (jusqu'à $3,180 pour 12 mois excessive ingestion) et des recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

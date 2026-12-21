@@ -51,25 +51,6 @@ async def bulk_create_resources(
     return resources
 
 
-async def get_resource_by_id(
-    db: AsyncSession, resource_id: uuid.UUID
-) -> AllCloudResource | None:
-    """
-    Get cloud resource by ID.
-
-    Args:
-        db: Database session
-        resource_id: Resource UUID
-
-    Returns:
-        AllCloudResource object or None if not found
-    """
-    result = await db.execute(
-        select(AllCloudResource).where(AllCloudResource.id == resource_id)
-    )
-    return result.scalar_one_or_none()
-
-
 async def get_resources_by_scan(
     db: AsyncSession,
     scan_id: uuid.UUID,

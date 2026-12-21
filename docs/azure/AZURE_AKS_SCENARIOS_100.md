@@ -1,4 +1,4 @@
-# 📊 CloudWaste - Couverture 100% Azure Kubernetes Service (AKS)
+# 📊 CutCosts - Couverture 100% Azure Kubernetes Service (AKS)
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -1825,7 +1825,7 @@ Cluster Standard tier: $73/mois (3%)
 Nodes = 71% du coût total
 ```
 
-**CloudWaste Focus**: Optimiser nodes = **impact maximal ROI**.
+**CutCosts Focus**: Optimiser nodes = **impact maximal ROI**.
 
 #### 2. **Autoscaler: 30-50% Économies Instantanées**
 
@@ -1848,7 +1848,7 @@ Avec autoscaler (min=3, max=10):
 Économie: $560.64/mois = $6,727.68/an (40%)
 ```
 
-**CloudWaste ROI**: 20 clusters × **$6,728/an** = **$134,560/an** économisés.
+**CutCosts ROI**: 20 clusters × **$6,728/an** = **$134,560/an** économisés.
 
 #### 3. **VM Size Over-Provisioning: 50-75% Waste**
 
@@ -1869,7 +1869,7 @@ Rightsizing (D4s_v3: 4 vCPU, 16 GB RAM):
 Économie: $1,121.76/mois = $13,461.12/an (50%)
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Détecter low CPU/memory utilization
 - Recommander VM size approprié
 - ROI: **$13,461/an par cluster** optimisé
@@ -1892,7 +1892,7 @@ Avec automation start/stop:
 Économie: $160.42/mois = $1,925.04/an (57%)
 ```
 
-**CloudWaste action**:
+**CutCosts action**:
 - Détecter tags environment=dev/test
 - Vérifier uptime 100%
 - Recommander automation (Azure Automation, Logic Apps)
@@ -1921,7 +1921,7 @@ Avec automation start/stop:
 Total waste orphaned: $2,316/an par cluster
 ```
 
-**CloudWaste detection**:
+**CutCosts detection**:
 - Scan PVs status "Released" ou "Available" >14 jours
 - Scan Services LoadBalancer 0 endpoints
 - Scan Public IPs non associées
@@ -1944,7 +1944,7 @@ Total waste orphaned: $2,316/an par cluster
 | Low memory utilization | 5 (25%) | $4,188 | $20,940 |
 | **TOTAL** | | | **$202,356/an** |
 
-**CloudWaste Pricing**: ~$8,000-12,000/an (20 clusters)
+**CutCosts Pricing**: ~$8,000-12,000/an (20 clusters)
 **ROI Net**: **$190,356-194,356/an (1,586-1,620% ROI)**
 **Payback Period**: **< 3 semaines**
 
@@ -2206,7 +2206,7 @@ Total waste orphaned: $2,316/an par cluster
 
 set -e
 
-echo "🚀 CloudWaste - Test AKS Scenarios"
+echo "🚀 CutCosts - Test AKS Scenarios"
 echo "==================================="
 
 LOCATION="eastus"
@@ -2256,7 +2256,7 @@ echo ""
 echo "✅ All tests completed!"
 echo "   Total wasteful cost detected: ~\$1,825/mois"
 echo "   Potential savings: ~\$910/mois (50%)"
-echo "   Run CloudWaste scanner to detect these issues"
+echo "   Run CutCosts scanner to detect these issues"
 ```
 
 **Usage**:
@@ -2298,5 +2298,5 @@ chmod +x test-all-aks-scenarios.sh
 ---
 
 **Dernière mise à jour**: 2025-01-28
-**Auteur**: CloudWaste Documentation Team
+**Auteur**: CutCosts Documentation Team
 **Version**: 1.0.0

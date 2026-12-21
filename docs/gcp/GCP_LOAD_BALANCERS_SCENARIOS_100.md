@@ -2468,7 +2468,7 @@ annual_savings = monthly_savings * 12  # $1,050/an
 
 ### Tests Unitaires (pytest)
 
-Tests complets disponibles dans le dépôt CloudWaste pour validation de tous les scénarios de détection.
+Tests complets disponibles dans le dépôt CutCosts pour validation de tous les scénarios de détection.
 
 ```python
 # Key test cases
@@ -2545,13 +2545,13 @@ gcloud compute target-http-proxies delete PROXY_NAME --project=PROJECT_ID
 
 ### IAM Permissions Requises
 
-**Role personnalisé pour CloudWaste scanner:**
+**Role personnalisé pour CutCosts scanner:**
 
 ```json
 {
-  "name": "projects/PROJECT_ID/roles/CloudWasteLBScanner",
-  "title": "CloudWaste LB Scanner",
-  "description": "Read-only access for CloudWaste to scan Load Balancers",
+  "name": "projects/PROJECT_ID/roles/CutCostsLBScanner",
+  "title": "CutCosts LB Scanner",
+  "description": "Read-only access for CutCosts to scan Load Balancers",
   "stage": "GA",
   "includedPermissions": [
     "compute.backendServices.get",
@@ -2587,7 +2587,7 @@ gcloud compute target-http-proxies delete PROXY_NAME --project=PROJECT_ID
 
 **Créer le rôle:**
 ```bash
-gcloud iam roles create CloudWasteLBScanner \
+gcloud iam roles create CutCostsLBScanner \
     --project=PROJECT_ID \
     --file=cloudwaste-lb-scanner-role.yaml
 ```
@@ -2595,8 +2595,8 @@ gcloud iam roles create CloudWasteLBScanner \
 **Assigner le rôle à un service account:**
 ```bash
 gcloud projects add-iam-policy-binding PROJECT_ID \
-    --member="serviceAccount:cloudwaste-scanner@PROJECT_ID.iam.gserviceaccount.com" \
-    --role="projects/PROJECT_ID/roles/CloudWasteLBScanner"
+    --member="serviceAccount:cutcosts-scanner@PROJECT_ID.iam.gserviceaccount.com" \
+    --role="projects/PROJECT_ID/roles/CutCostsLBScanner"
 ```
 
 ---

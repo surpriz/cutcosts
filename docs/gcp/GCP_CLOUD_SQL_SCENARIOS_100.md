@@ -1,4 +1,4 @@
-# CloudWaste - Couverture 100% GCP Cloud SQL
+# CutCosts - Couverture 100% GCP Cloud SQL
 
 **Resource Type:** `Database : Cloud SQL`
 **Provider:** Google Cloud Platform (GCP)
@@ -1682,7 +1682,7 @@ gcloud services enable monitoring.googleapis.com
 ```bash
 # Ajouter permissions Cloud SQL
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/cloudsql.viewer"
 
 # Utiliser credentials existants
@@ -2159,7 +2159,7 @@ gcloud sql instances delete test-unnecessary-ha-instance --quiet
 - [Read Replicas](https://cloud.google.com/sql/docs/mysql/replication)
 - [Cloud Monitoring Metrics](https://cloud.google.com/monitoring/api/metrics_gcp#gcp-cloudsql)
 
-### CloudWaste Documentation
+### CutCosts Documentation
 
 - [GCP.md](./GCP.md) - Listing complet 27 ressources GCP
 - [GCP_COMPUTE_ENGINE_SCENARIOS_100.md](./GCP_COMPUTE_ENGINE_SCENARIOS_100.md) - Compute Instances
@@ -2180,4 +2180,4 @@ gcloud sql instances delete test-unnecessary-ha-instance --quiet
 **Dernière mise à jour :** 2 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

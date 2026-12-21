@@ -5,6 +5,7 @@ import uuid
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.checks.engine import persist_drafts
@@ -13,6 +14,7 @@ from app.crud import user as user_crud
 from app.models.cloud_account import CloudAccount
 from app.models.finding import Finding
 from app.models.organization import AuditLog, ManagedClient, Member, Organization
+from app.models.scan import Scan
 from app.models.user import User
 from app.schemas.user import UserCreate
 from app.services import audit
@@ -72,29 +74,35 @@ class TestScopedQueries:
             assert error.value.status_code == 404
             assert error.value.detail == "Not found"
 
-    async def test_row_without_organization_is_invisible(self, db_session: AsyncSession) -> None:
+    async def test_account_cannot_be_stored_without_organization(
+        self, db_session: AsyncSession
+    ) -> None:
         tenant = await make_tenant(db_session, "a@example.com")
-        orphan = CloudAccount(
-            user_id=tenant.user.id,
-            organization_id=None,
-            provider="aws",
-            account_name="legacy",
-            account_identifier="000000000000",
+        db_session.add(
+            CloudAccount(
+                user_id=tenant.user.id,
+                organization_id=None,
+                provider="aws",
+                account_name="legacy",
+                account_identifier="000000000000",
+            )
         )
-        db_session.add(orphan)
+
+        with pytest.raises(IntegrityError):
+            await db_session.flush()
+        await db_session.rollback()
+
+    async def test_account_children_are_scoped_through_their_account(
+        self, db_session: AsyncSession
+    ) -> None:
+        one = await make_tenant(db_session, "a@example.com")
+        two = await make_tenant(db_session, "b@example.com")
+        scan = Scan(cloud_account_id=one.account.id, scan_type="manual", status="completed")
+        db_session.add(scan)
         await db_session.flush()
 
-        rows = (
-            (
-                await db_session.execute(
-                    scoped(select(CloudAccount), CloudAccount, tenant.organization.id)
-                )
-            )
-            .scalars()
-            .all()
-        )
-
-        assert orphan.id not in [row.id for row in rows]
+        assert await get_owned(db_session, Scan, scan.id, one.organization.id) is scan
+        assert await get_owned(db_session, Scan, scan.id, two.organization.id) is None
 
     @pytest.mark.parametrize("bad", [None, "", "not-a-uuid"])
     def test_organization_is_never_optional(self, bad: object) -> None:

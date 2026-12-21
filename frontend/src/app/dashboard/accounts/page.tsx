@@ -768,7 +768,7 @@ function AzureCredentialsHelp() {
           <div className="flex-1">
             <h4 className="font-semibold text-gray-900">Create Service Principal</h4>
             <p className="text-sm text-gray-600 mt-1">
-              Name: <code className="bg-gray-200 px-2 py-0.5 rounded">cloudwaste-scanner</code>
+              Name: <code className="bg-gray-200 px-2 py-0.5 rounded">cutcosts-scanner</code>
               <br />
               Supported account types: Single tenant
               <br />
@@ -812,7 +812,7 @@ function AzureCredentialsHelp() {
             <ul className="text-sm text-gray-600 mt-2 space-y-1 list-disc list-inside">
               <li><strong>Role</strong>: Reader (read-only access)</li>
               <li><strong>Assign access to</strong>: User, group, or service principal</li>
-              <li><strong>Select</strong>: cloudwaste-scanner</li>
+              <li><strong>Select</strong>: cutcosts-scanner</li>
             </ul>
           </div>
         </div>
@@ -1342,7 +1342,7 @@ function AddGCPAccountForm({ onClose }: { onClose: () => void }) {
                 : "border-gray-300 focus:border-red-500 focus:ring-red-500/20"
             }`}
             rows={8}
-            placeholder='{\n  "type": "service_account",\n  "project_id": "my-project-123456",\n  "private_key_id": "...",\n  "private_key": "-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n",\n  "client_email": "cloudwaste@my-project.iam.gserviceaccount.com",\n  ...\n}'
+            placeholder='{\n  "type": "service_account",\n  "project_id": "my-project-123456",\n  "private_key_id": "...",\n  "private_key": "-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n",\n  "client_email": "cutcosts-scanner@my-project.iam.gserviceaccount.com",\n  ...\n}'
           />
           {jsonError && (
             <p className="mt-2 text-sm text-red-600">{jsonError}</p>

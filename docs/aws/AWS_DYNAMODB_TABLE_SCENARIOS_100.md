@@ -172,7 +172,7 @@ Stream reads: 10M × $0.02 / 100K = $2.00/mois = $24/an
 
 **Total Annual Waste:** $67,000 pour 100 tables
 **Average per table:** $670/an
-**CloudWaste SaaS:** $3,588/an
+**CutCosts SaaS:** $3,588/an
 **ROI:** 1,768% (18.7× return)
 
 ---
@@ -3748,7 +3748,7 @@ Les **10 scénarios de gaspillage DynamoDB** documentés ici représentent des o
 **ROI**: Implémentation 4 semaines → Économie **$22,650/an** → ROI **1:100+**
 
 **Next Steps**:
-1. Installer CloudWaste scanner (backend Python)
+1. Installer CutCosts scanner (backend Python)
 2. Lancer premier scan DynamoDB (toutes régions)
 3. Générer rapport initial (baseline costs)
 4. Implémenter Quick Wins (semaine 1-2)
@@ -3758,5 +3758,5 @@ Les **10 scénarios de gaspillage DynamoDB** documentés ici représentent des o
 
 **Document Version**: 1.0
 **Dernière Mise à Jour**: 2024-11-05
-**Auteur**: CloudWaste Team
-**Contact**: support@cloudwaste.com
+**Auteur**: CutCosts Team
+**Contact**: support@cutcosts.tech

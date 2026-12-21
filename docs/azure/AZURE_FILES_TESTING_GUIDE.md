@@ -1,6 +1,6 @@
 # 🧪 Guide de Test - Azure Files Detection
 
-Ce guide explique comment tester manuellement les 7 scénarios de détection Azure Files implémentés dans CloudWaste.
+Ce guide explique comment tester manuellement les 7 scénarios de détection Azure Files implémentés dans CutCosts.
 
 ---
 
@@ -11,10 +11,10 @@ Ce guide explique comment tester manuellement les 7 scénarios de détection Azu
 - Permissions **Contributor** ou **Owner** sur la subscription
 - Budget ~$5-10 pour tests (storage minimal)
 
-### 2. Service Principal CloudWaste
+### 2. Service Principal CutCosts
 ```bash
 # Créer Service Principal (si non existant)
-az ad sp create-for-rbac --name "CloudWaste-Scanner" \
+az ad sp create-for-rbac --name "CutCosts-Scanner" \
   --role "Reader" \
   --scopes "/subscriptions/{subscription-id}"
 
@@ -39,9 +39,9 @@ az role assignment create \
   --scope "/subscriptions/{subscription-id}"
 ```
 
-### 4. CloudWaste Configuré
+### 4. CutCosts Configuré
 - Backend démarré : `http://localhost:8000`
-- Compte Azure ajouté dans CloudWaste
+- Compte Azure ajouté dans CutCosts
 - Token JWT valide
 
 ---
@@ -74,7 +74,7 @@ az storage share show \
 # Output attendu: 0
 ```
 
-### Test CloudWaste
+### Test CutCosts
 ```bash
 # 1. Lancer scan Azure
 curl -X POST http://localhost:8000/api/v1/scans/start \
@@ -146,7 +146,7 @@ az storage file upload \
 # 5. NE PLUS toucher le share (pas d'upload/download/modification)
 ```
 
-### Test CloudWaste
+### Test CutCosts
 Même procédure que Scénario 1, filtrer par `azure_file_share_never_used`
 
 ### Résultat Attendu
@@ -431,7 +431,7 @@ Les scénarios suivants nécessitent implémentation Phase 2:
 **A**: Vérifier:
 1. `usage_bytes` > 0 via `az storage share show`
 2. Fichiers réellement uploadés (pas juste créés localement)
-3. Logs CloudWaste backend pour errors API
+3. Logs CutCosts backend pour errors API
 
 ### Q: Pricing incorrect (différent de docs)
 **A**:
