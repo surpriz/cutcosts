@@ -17,7 +17,7 @@ export default function PrivacyPolicyPage() {
           <h1 className="text-4xl font-bold text-gray-900">Privacy Policy</h1>
         </div>
         <p className="text-gray-600 text-lg">
-          Last updated: <strong>January 2025</strong>
+          Last updated: <strong>December 2026</strong>
         </p>
         <p className="text-gray-600 mt-2">
           This Privacy Policy explains how CutCosts ("we", "us", or "our") collects, uses, and protects your
@@ -151,9 +151,9 @@ export default function PrivacyPolicyPage() {
           The data controller responsible for your personal data is:
         </p>
         <div className="not-prose bg-gray-50 rounded-lg p-4 mt-4">
-          <p className="text-gray-900 font-semibold">CutCosts</p>
-          <p className="text-gray-600 text-sm mt-1">[YOUR COMPANY ADDRESS]</p>
-          <p className="text-gray-600 text-sm">[CITY, POSTAL CODE, COUNTRY]</p>
+          <p className="text-gray-900 font-semibold">JAAP v2 SASU (CutCosts)</p>
+          <p className="text-gray-600 text-sm mt-1">155 B Chemin des Ecureuils</p>
+          <p className="text-gray-600 text-sm">26450 Charols, France</p>
           <p className="text-gray-600 text-sm mt-2">
             Email:{" "}
             <a href="mailto:privacy@cutcosts.tech" className="text-blue-600 hover:underline">
@@ -161,7 +161,7 @@ export default function PrivacyPolicyPage() {
             </a>
           </p>
           <p className="text-gray-600 text-sm">
-            Company Registration: <span className="font-mono">[SIRET/VAT NUMBER]</span>
+            SIRET: <span className="font-mono">945 292 795 00016</span> · VAT: <span className="font-mono">FR74945292795</span>
           </p>
         </div>
         <p className="mt-4 text-sm text-gray-600">
@@ -297,7 +297,7 @@ export default function PrivacyPolicyPage() {
               (f) <strong>Legitimate Interest</strong> (Article 6(1)(f) GDPR)
             </p>
             <p className="text-gray-600 text-sm mt-1">
-              For security (fraud prevention, rate limiting), analytics (service improvement), and technical
+              For security (fraud prevention, rate limiting), error monitoring, and technical
               operations
             </p>
           </div>
@@ -350,10 +350,21 @@ export default function PrivacyPolicyPage() {
             <strong>Hosting:</strong> Amazon Web Services, Stockholm region (eu-north-1), Sweden (for infrastructure)
           </li>
           <li>
-            <strong>Email:</strong> [AWS SES / SendGrid / Mailgun] (for transactional emails)
+            <strong>Email:</strong> Amazon SES (AWS Europe (Stockholm) region, Sweden), for transactional emails
           </li>
           <li>
-            <strong>Analytics:</strong> [Google Analytics / Plausible] (anonymized usage analytics)
+            <strong>Payments:</strong> Stripe, for subscriptions and billing. Card details go directly to Stripe and
+            never reach our servers
+          </li>
+          <li>
+            <strong>Sign-in:</strong> Google, only if you choose &quot;Sign in with Google&quot;
+          </li>
+          <li>
+            <strong>Error monitoring:</strong> Sentry, to detect and fix application errors
+          </li>
+          <li>
+            <strong>AI assistant:</strong> Anthropic, only when you use the in-app assistant: your questions and the
+            scan results needed to answer them are sent to Anthropic&apos;s API
           </li>
         </ul>
         <p className="mt-4 text-sm text-gray-600">
@@ -373,19 +384,16 @@ export default function PrivacyPolicyPage() {
         <p>We retain your data for the following periods:</p>
         <ul className="space-y-2 mt-4">
           <li>
-            <strong>Account data:</strong> Until you delete your account + 30 days (for recovery)
+            <strong>Account data:</strong> Until your account is deleted. To delete it, email privacy@cutcosts.tech
           </li>
           <li>
             <strong>Cloud credentials:</strong> Until you remove the cloud account from CutCosts
           </li>
           <li>
-            <strong>Scan history:</strong> 12 months (configurable in settings)
+            <strong>Scan history and detected resources:</strong> Until you remove the cloud account they belong to, or your account is deleted
           </li>
           <li>
-            <strong>ML data:</strong> 1-3 years (your choice) or until you withdraw consent
-          </li>
-          <li>
-            <strong>Anonymized analytics:</strong> Indefinitely (cannot be linked back to you)
+            <strong>ML data:</strong> Only if you opted in. Kept up to 3 years, then deleted automatically. Withdrawing consent stops new collection; to delete what was already collected, email privacy@cutcosts.tech
           </li>
           <li>
             <strong>Legal/tax records:</strong> As required by law (typically 7 years)
@@ -432,10 +440,10 @@ export default function PrivacyPolicyPage() {
       <section id="international-transfers" className="mb-12">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">8. International Data Transfers</h2>
         <p>
-          Your data is primarily stored in: <strong>[EU / Your server location]</strong>
+          Your data is stored in: <strong>Sweden (AWS Europe (Stockholm) region, eu-north-1)</strong>
         </p>
         <p className="mt-4">
-          If we transfer data outside the EU/EEA, we ensure adequate protection through:
+          Some of the providers listed in section 5 (Stripe, Google, Sentry, Anthropic) may process data outside the EU/EEA. In that case, we ensure adequate protection through:
         </p>
         <ul className="space-y-2 mt-2">
           <li>
@@ -451,7 +459,7 @@ export default function PrivacyPolicyPage() {
       <section id="cookies" className="mb-12">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">9. Cookies and Tracking Technologies</h2>
         <p>
-          We use cookies and similar technologies for authentication, preferences, and analytics. For detailed
+          We use cookies and similar technologies for authentication and preferences. We do not use analytics cookies. For detailed
           information, see our{" "}
           <a href="/legal/cookies" className="text-blue-600 hover:underline font-semibold">
             Cookie Policy
@@ -484,8 +492,8 @@ export default function PrivacyPolicyPage() {
               <div>
                 <p className="font-semibold text-gray-900">Delete Your Data</p>
                 <p className="text-gray-600 text-sm mt-1">
-                  Go to <strong>Settings → Privacy → Delete My ML Data</strong> or contact us to delete your entire
-                  account
+                  Remove a cloud account in <strong>Cloud Accounts</strong> to delete its access keys, scans and detected
+                  resources. For ML data or your whole account, email privacy@cutcosts.tech
                 </p>
               </div>
             </div>
@@ -537,7 +545,7 @@ export default function PrivacyPolicyPage() {
           acceptance.
         </p>
         <p className="mt-4 text-sm text-gray-600">
-          <strong>Last updated:</strong> January 2025
+          <strong>Last updated:</strong> December 2026
         </p>
       </section>
 
@@ -559,7 +567,7 @@ export default function PrivacyPolicyPage() {
             </a>
           </p>
           <p className="text-gray-700">
-            Address: <span className="font-mono">[YOUR COMPANY ADDRESS]</span>
+            Address: <span className="font-mono">155 B Chemin des Ecureuils, 26450 Charols, France</span>
           </p>
           <p className="text-gray-700 mt-4 text-sm">
             <strong>Response time:</strong> We aim to respond within 48 hours (business days)

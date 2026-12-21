@@ -1,4 +1,4 @@
-# 📁 Documentation Microsoft 365 - CloudWaste
+# 📁 Documentation Microsoft 365 - CutCosts
 
 Ce répertoire contient la documentation complète pour l'implémentation de la détection de gaspillage sur **Microsoft 365 (MS365)**.
 
@@ -225,7 +225,7 @@ Ce répertoire contient la documentation complète pour l'implémentation de la 
 # Azure Portal
 1. Aller dans "Azure Active Directory" (ou "Microsoft Entra ID")
 2. "App registrations" → "New registration"
-3. Nom: "CloudWaste-MS365-Scanner"
+3. Nom: "CutCosts-MS365-Scanner"
 4. Supported account types: "Single tenant"
 5. Redirect URI: Laisser vide
 6. Créer
@@ -233,7 +233,7 @@ Ce répertoire contient la documentation complète pour l'implémentation de la 
 # Créer Client Secret
 1. App registration → "Certificates & secrets"
 2. "New client secret"
-3. Description: "CloudWaste production"
+3. Description: "CutCosts production"
 4. Expires: 24 months
 5. Copier la "Value" (visible 1 seule fois!)
 
@@ -383,7 +383,7 @@ print(f"✅ API call successful: {response.status_code}")
 - [App Registration Guide](https://learn.microsoft.com/en-us/azure/active-directory/develop/quickstart-register-app)
 - [Microsoft Graph SDKs](https://learn.microsoft.com/en-us/graph/sdks/sdks-overview)
 
-### CloudWaste Documentation:
+### CutCosts Documentation:
 - [Backend Providers](../../backend/app/providers/) - Code providers existants
 - [Azure Resources](../azure/) - Ressources Azure (infrastructure)
 - [GCP Resources](../gcp/) - Ressources GCP
@@ -393,7 +393,7 @@ print(f"✅ API call successful: {response.status_code}")
 ## 📞 Support
 
 Questions sur l'implémentation Microsoft 365 ?
-- 📧 Email: team@cloudwaste.com
+- 📧 Email: contact@cutcosts.tech
 - 💬 Slack: #ms365-implementation
 - 📝 Issues: GitHub Issues
 

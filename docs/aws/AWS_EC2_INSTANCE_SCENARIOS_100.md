@@ -1,4 +1,4 @@
-# 📊 CloudWaste - Couverture 100% AWS EC2 Instances
+# 📊 CutCosts - Couverture 100% AWS EC2 Instances
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -1847,7 +1847,7 @@ if __name__ == '__main__':
 
 ### Cas Réel : Startup SaaS (200 instances EC2)
 
-**Avant CloudWaste :**
+**Avant CutCosts :**
 ```
 Infrastructure :
 - 200× instances EC2 (mix T2, M4, C4, R4)
@@ -1856,7 +1856,7 @@ Infrastructure :
 - "On scale quand on a besoin, on oublie de descaler"
 ```
 
-**Après Scan CloudWaste (1 semaine d'audit) :**
+**Après Scan CutCosts (1 semaine d'audit) :**
 
 | Scénario | Instances | Économie Mensuelle | Économie Annuelle |
 |----------|-----------|-------------------|-------------------|
@@ -1871,7 +1871,7 @@ Infrastructure :
 
 **Résultats :**
 - Réduction du budget EC2 : **88.7%** (de $25,000 → $2,835/mois)
-- ROI CloudWaste : **Premier mois rentabilisé**
+- ROI CutCosts : **Premier mois rentabilisé**
 - Temps audit : 1 semaine (40h)
 - Performance : Améliorée (migration vers nouvelles générations)
 
@@ -1933,5 +1933,5 @@ Solution :
 
 **Document Version:** 1.0
 **Dernière mise à jour:** 2025-01-30
-**Auteur:** CloudWaste Team
+**Auteur:** CutCosts Team
 **Status:** ✅ Production Ready (Phase 1 complète - Scénarios 1-6 implémentés)

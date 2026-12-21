@@ -18,6 +18,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import Link from "next/link";
+import { awsPolicyActions } from "@/lib/security/facts";
 
 export default function DocsPage() {
   const [activeSection, setActiveSection] = useState<string>("introduction");
@@ -218,13 +219,9 @@ function GettingStartedSection() {
             <div>
               <p className="font-semibold text-gray-900 mb-2">🔵 AWS - Required IAM Permissions:</p>
               <ul className="list-disc list-inside space-y-1 ml-4">
-                <li>ec2:Describe*</li>
-                <li>rds:Describe*</li>
-                <li>s3:List*, s3:Get*</li>
-                <li>elasticloadbalancing:Describe*</li>
-                <li>fsx:Describe*, lambda:List*, dynamodb:Describe*</li>
-                <li>cloudwatch:GetMetricStatistics, cloudwatch:ListMetrics</li>
-                <li>sts:GetCallerIdentity</li>
+                {awsPolicyActions().map((action) => (
+                  <li key={action} className="font-mono text-xs">{action}</li>
+                ))}
               </ul>
               <p className="mt-2 text-blue-600">
                 💡 <strong>Tip:</strong> Use AWS IAM to create a dedicated user with these permissions

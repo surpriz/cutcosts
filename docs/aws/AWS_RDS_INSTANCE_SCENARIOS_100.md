@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% AWS RDS Instances
+# 📊 CutCosts - Couverture 100% AWS RDS Instances
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS RDS Instances !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS RDS Instances !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -1152,7 +1152,7 @@ Instance RDS running avec **BackupRetentionPeriod = 0** (automated backups désa
    → Si running 24/7 depuis 30+ jours → Probablement oublié
    → Dev/test environments devraient être stopped quand pas utilisés
 
-CloudWaste détecte le scénario #2 (gaspillage probable)
+CutCosts détecte le scénario #2 (gaspillage probable)
 ```
 
 **Impact financier (Dev/Test oublié):**
@@ -1603,7 +1603,7 @@ Deux interprétations:
 1. Production DB sans HA → RISQUE (devrait avoir Multi-AZ)
 2. Multi-AZ activé mais inutile → WASTE (downgrade to Single-AZ)
 
-CloudWaste détecte le scénario #2:
+CutCosts détecte le scénario #2:
 - Multi-AZ enabled mais database NON-CRITIQUE
 - Tags: Environment=dev/test/staging avec Multi-AZ (erreur)
 - Low traffic (<100 req/day) avec Multi-AZ (overkill)
@@ -1836,7 +1836,7 @@ async def scan_rds_dev_test_24_7(
 
 ## 📊 CloudWatch Metrics Analysis Complete
 
-CloudWaste utilise les CloudWatch metrics suivantes pour la détection RDS :
+CutCosts utilise les CloudWatch metrics suivantes pour la détection RDS :
 
 ### Core Metrics
 
@@ -2024,7 +2024,7 @@ def test_scan_rds_over_provisioned():
 - Régions: us-east-1, eu-west-1
 - Coût actuel: $6,420/mois = **$77,040/an**
 
-**Détection CloudWaste (Avant Optimisation):**
+**Détection CutCosts (Avant Optimisation):**
 
 | Scénario | Instances | Coût Actuel/Mois | Action | Économie/Mois |
 |----------|-----------|------------------|--------|---------------|
@@ -2045,7 +2045,7 @@ def test_scan_rds_over_provisioned():
 ```
 Économies annuelles: $2,955/mois × 12 = $35,460/an
 % réduction coût RDS: 46% (de $77,040 à $41,580/an)
-ROI CloudWaste: $35,460 économisés - $0 coût outil = Immediate positive ROI
+ROI CutCosts: $35,460 économisés - $0 coût outil = Immediate positive ROI
 Temps implémentation: 2-3 semaines (mix quick wins + migrations)
 ```
 
@@ -2155,7 +2155,7 @@ ORDER BY month DESC;
 
 ## 🔐 IAM Permissions Required
 
-### Minimum Read-Only Policy (CloudWaste Scanner)
+### Minimum Read-Only Policy (CutCosts Scanner)
 
 ```json
 {
@@ -2205,21 +2205,21 @@ ORDER BY month DESC;
 ### IAM User Setup
 
 ```bash
-# Create IAM user for CloudWaste
-aws iam create-user --user-name cloudwaste-scanner
+# Create IAM user for CutCosts
+aws iam create-user --user-name cutcosts-scanner
 
 # Create policy
 aws iam create-policy \
-  --policy-name CloudWaste-RDS-ReadOnly \
+  --policy-name CutCosts-RDS-ReadOnly \
   --policy-document file://cloudwaste-rds-policy.json
 
 # Attach policy to user
 aws iam attach-user-policy \
-  --user-name cloudwaste-scanner \
-  --policy-arn arn:aws:iam::123456789012:policy/CloudWaste-RDS-ReadOnly
+  --user-name cutcosts-scanner \
+  --policy-arn arn:aws:iam::123456789012:policy/CutCosts-RDS-ReadOnly
 
 # Create access keys
-aws iam create-access-key --user-name cloudwaste-scanner
+aws iam create-access-key --user-name cutcosts-scanner
 ```
 
 ### Cross-Account Role Setup (Multi-Account)
@@ -2592,12 +2592,10 @@ docker run --rm \
 - **RDS Security**: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.html
 - **RDS Backup & Restore**: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_CommonTasks.BackupRestore.html
 
-### CloudWaste Resources
+### CutCosts Resources
 
-- **GitHub Repository**: https://github.com/cloudwaste/cloudwaste
-- **Documentation**: https://docs.cloudwaste.com
-- **Slack Community**: https://cloudwaste.slack.com
-- **Issue Tracker**: https://github.com/cloudwaste/cloudwaste/issues
+- **GitHub Repository**: https://github.com/surpriz/cutcosts
+- **Issue Tracker**: https://github.com/surpriz/cutcosts/issues
 
 ### Related Tools
 

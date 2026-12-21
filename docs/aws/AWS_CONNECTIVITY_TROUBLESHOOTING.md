@@ -2,7 +2,7 @@
 
 ## Problem: "Could not connect to the endpoint URL: https://sts.amazonaws.com/"
 
-This error occurs when CloudWaste running on your VPS cannot establish a connection to AWS services.
+This error occurs when CutCosts running on your VPS cannot establish a connection to AWS services.
 
 ---
 
@@ -18,7 +18,7 @@ This error occurs when CloudWaste running on your VPS cannot establish a connect
 
 ## 🔍 Step 1: Run the Diagnostic Script
 
-CloudWaste includes an automated diagnostic script that will test all connectivity aspects.
+CutCosts includes an automated diagnostic script that will test all connectivity aspects.
 
 ### On your VPS (cutcosts.tech):
 
@@ -29,7 +29,7 @@ scp diagnose_aws_connectivity.sh user@cutcosts.tech:/path/to/cloudwaste/
 # 2. SSH into your VPS
 ssh user@cutcosts.tech
 
-# 3. Navigate to CloudWaste directory
+# 3. Navigate to CutCosts directory
 cd /path/to/cloudwaste
 
 # 4. Make script executable
@@ -81,7 +81,7 @@ sudo ufw reload
 
 **After fix:**
 ```bash
-# Restart CloudWaste
+# Restart CutCosts
 docker-compose restart backend celery_worker celery_beat
 ```
 
@@ -110,7 +110,7 @@ sudo chattr +i /etc/resolv.conf
 # 3. Restart Docker
 sudo systemctl restart docker
 
-# 4. Restart CloudWaste
+# 4. Restart CutCosts
 docker-compose restart backend celery_worker celery_beat
 ```
 
@@ -257,7 +257,7 @@ except Exception as e:
 EOF
 ```
 
-### 4. Check CloudWaste logs:
+### 4. Check CutCosts logs:
 ```bash
 # Watch backend logs for AWS connection attempts
 docker logs -f cloudwaste_backend
@@ -279,7 +279,7 @@ Or error messages:
 
 ## 📊 Enhanced Logging
 
-CloudWaste now includes detailed debug logging for AWS connectivity issues.
+CutCosts now includes detailed debug logging for AWS connectivity issues.
 
 When you create a scan, check the logs:
 
@@ -295,7 +295,7 @@ You should see detailed output like:
 📞 Calling sts.get_caller_identity()...
 ✅ AWS credentials validated successfully!
    Account ID: 123456789012
-   ARN: arn:aws:iam::123456789012:user/cloudwaste-scanner
+   ARN: arn:aws:iam::123456789012:user/cutcosts-scanner
 ```
 
 Or detailed error messages if it fails.
@@ -312,7 +312,7 @@ If you've tried all solutions and still have issues:
 # Run full diagnostic
 ./diagnose_aws_connectivity.sh > aws_diagnostic_report.txt 2>&1
 
-# Collect CloudWaste logs
+# Collect CutCosts logs
 docker logs cloudwaste_backend > backend_logs.txt 2>&1
 docker logs cloudwaste_celery_worker > worker_logs.txt 2>&1
 
@@ -353,7 +353,7 @@ sudo iptables -L -n -v | grep -i ovh
 If you still cannot resolve the issue, provide:
 1. Output of `./diagnose_aws_connectivity.sh`
 2. VPS provider name
-3. CloudWaste logs (`docker logs cloudwaste_backend`)
+3. CutCosts logs (`docker logs cloudwaste_backend`)
 4. Whether the problem started after a specific change
 
 ---
@@ -363,9 +363,9 @@ If you still cannot resolve the issue, provide:
 - [ ] Run `./diagnose_aws_connectivity.sh`
 - [ ] Allow outbound HTTPS (port 443) in firewall
 - [ ] Configure public DNS servers (8.8.8.8, 1.1.1.1)
-- [ ] Restart Docker and CloudWaste
+- [ ] Restart Docker and CutCosts
 - [ ] Verify with `curl -I https://sts.amazonaws.com/`
-- [ ] Test AWS scan from CloudWaste UI
+- [ ] Test AWS scan from CutCosts UI
 - [ ] Check logs for success messages
 
 ---

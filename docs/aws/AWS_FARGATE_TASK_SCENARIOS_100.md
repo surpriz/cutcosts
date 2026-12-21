@@ -1,6 +1,6 @@
-# 📦 CloudWaste - Couverture 100% AWS Fargate Tasks
+# 📦 CutCosts - Couverture 100% AWS Fargate Tasks
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS Fargate (Serverless Containers) !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS Fargate (Serverless Containers) !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -4599,14 +4599,14 @@ aws cloudwatch put-metric-alarm \
 - **eksctl** : Gestion clusters EKS Fargate
 - **Terraform AWS ECS Module** : IaC Fargate best practices
 - **Kubecost** : Cost allocation pour EKS Fargate
-- **CloudWaste** : Plateforme détection ressources orphelines (ce projet !)
+- **CutCosts** : Plateforme détection ressources orphelines (ce projet !)
 
 ### Scripts d'Automatisation
 
-Tous les scripts Python/Bash de ce document sont disponibles dans le repo CloudWaste :
+Tous les scripts Python/Bash de ce document sont disponibles dans le repo CutCosts :
 
 ```bash
-git clone https://github.com/cloudwaste/cloudwaste.git
+git clone https://github.com/surpriz/cutcosts.git
 cd cloudwaste/backend/app/providers/aws/fargate/
 
 # Scénarios implémentés :
@@ -4639,7 +4639,7 @@ L'optimisation Fargate peut générer **jusqu'à $136,000/an d'économies** pour
 
 **Document créé le :** 2024-10-31
 **Version :** 1.0
-**Auteur :** CloudWaste Platform
-**Contact :** support@cloudwaste.com
+**Auteur :** CutCosts Platform
+**Contact :** support@cutcosts.tech
 
 

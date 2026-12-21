@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% AWS EBS Snapshots
+# 📊 CutCosts - Couverture 100% AWS EBS Snapshots
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EBS Snapshots !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS EBS Snapshots !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -398,7 +398,7 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EB
 2. **Permissions requises** (Read-Only) :
    ```bash
    # 1. Vérifier permissions EC2 (OBLIGATOIRE pour Phase 1)
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name SnapshotReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name SnapshotReadOnly
 
    # Si absent, créer policy managed
    cat > snapshot-policy.json <<EOF
@@ -419,10 +419,10 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EB
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-Snapshot-ReadOnly --policy-document file://snapshot-policy.json
+   aws iam create-policy --policy-name CutCosts-Snapshot-ReadOnly --policy-document file://snapshot-policy.json
 
    # Attacher policy à user
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-Snapshot-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-Snapshot-ReadOnly
 
    # 2. Ajouter CloudTrail permissions pour Phase 2 (scénarios 7 & 10) - OPTIONNEL
    cat > cloudtrail-policy.json <<EOF
@@ -439,14 +439,14 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EB
    }
    EOF
 
-   aws iam create-policy --policy-name CloudWaste-CloudTrail-ReadOnly --policy-document file://cloudtrail-policy.json
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudTrail-ReadOnly
+   aws iam create-policy --policy-name CutCosts-CloudTrail-ReadOnly --policy-document file://cloudtrail-policy.json
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudTrail-ReadOnly
 
    # 3. Vérifier les 2 permissions
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
    ```
 
-3. **CloudWaste backend** avec Phase 2 déployé (boto3 CloudTrail integration optionnelle)
+3. **CutCosts backend** avec Phase 2 déployé (boto3 CloudTrail integration optionnelle)
 4. **Variables d'environnement** :
    ```bash
    export AWS_REGION="us-east-1"
@@ -508,9 +508,9 @@ aws ec2 describe-volumes --volume-ids $VOLUME_ID 2>&1 || echo "Volume confirmed 
 
 **Test** :
 ```bash
-# Attendre 90 jours OU modifier detection_rules dans CloudWaste pour min_age_days=0 (test immédiat)
+# Attendre 90 jours OU modifier detection_rules dans CutCosts pour min_age_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -604,7 +604,7 @@ for i in {1..7}; do
   sleep 30
 done
 
-echo "Created 7 snapshots. CloudWaste should detect snapshots #4-7 as redundant (keep 3 most recent)."
+echo "Created 7 snapshots. CutCosts should detect snapshots #4-7 as redundant (keep 3 most recent)."
 
 # Lister tous les snapshots pour ce volume
 aws ec2 describe-snapshots --filters "Name=volume-id,Values=$VOLUME_ID" \
@@ -614,7 +614,7 @@ aws ec2 describe-snapshots --filters "Name=volume-id,Values=$VOLUME_ID" \
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1106,7 +1106,7 @@ Contrairement aux EIPs/instances, les snapshots accumulent coûts depuis créati
 
 ### Affirmation Produit :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS EBS Snapshots, incluant les optimisations avancées basées sur CloudTrail et analyse de métadonnées. Nous identifions en moyenne 35-50% d'économies sur les coûts Snapshots avec des recommandations actionnables automatiques et tracking du gaspillage déjà engagé."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS EBS Snapshots, incluant les optimisations avancées basées sur CloudTrail et analyse de métadonnées. Nous identifions en moyenne 35-50% d'économies sur les coûts Snapshots avec des recommandations actionnables automatiques et tracking du gaspillage déjà engagé."**
 
 ### Pitch Client :
 
@@ -1121,7 +1121,7 @@ Contrairement aux EIPs/instances, les snapshots accumulent coûts depuis créati
 - **Coût caché** : 1,000 snapshots × 40% waste × 100 GB avg × $0.05 = **$2,000/mois gaspillés** = $24,000/an
 - **Already wasted** : Cumul peut atteindre $10,000+ sur 2 ans avant détection
 
-**Solution CloudWaste** :
+**Solution CutCosts** :
 - ✅ Détection automatique de **10 scénarios de gaspillage**
 - ✅ Scan quotidien avec alertes temps réel
 - ✅ Calculs de coût précis + **"Already Wasted" tracking** (impact psychologique)
@@ -1135,7 +1135,7 @@ Contrairement aux EIPs/instances, les snapshots accumulent coûts depuis créati
 **Différenciateurs vs Concurrents** :
 - **AWS Trusted Advisor** : Détecte SEULEMENT snapshots >30 jours (1/10 scénarios basique), pas de calcul "already wasted"
 - **AWS Cost Explorer** : Affiche coûts mais aucune recommandation snapshots
-- **CloudWaste** : **10/10 scénarios** + CloudTrail integration + already wasted tracking + redundancy detection + AMI analysis
+- **CutCosts** : **10/10 scénarios** + CloudTrail integration + already wasted tracking + redundancy detection + AMI analysis
 
 **USP (Unique Selling Proposition)** :
 - Seule solution qui calcule **"already wasted"** pour chaque snapshot (impact psychologique client)
@@ -1192,10 +1192,10 @@ docker-compose restart celery_worker
 1. **Permission "ec2:DescribeSnapshots" manquante**
    ```bash
    # Vérifier
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-Snapshot-ReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name CutCosts-Snapshot-ReadOnly
 
    # Fix
-   aws iam put-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-Snapshot-ReadOnly --policy-document '{
+   aws iam put-user-policy --user-name cutcosts-scanner --policy-name CutCosts-Snapshot-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1207,7 +1207,7 @@ docker-compose restart celery_worker
 
 2. **Région AWS incorrecte**
    - EBS Snapshots sont régionaux (pas globaux)
-   - Vérifier que la région configurée dans CloudWaste contient des snapshots
+   - Vérifier que la région configurée dans CutCosts contient des snapshots
    ```bash
    # Lister snapshots dans région
    aws ec2 describe-snapshots --owner-ids self --region us-east-1 --query "Snapshots[].SnapshotId" --output table
@@ -1241,10 +1241,10 @@ docker-compose restart celery_worker
 2. **Permission "cloudtrail:LookupEvents" manquante**
    ```bash
    # Vérifier
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
 
    # Fix
-   aws iam create-policy --policy-name CloudWaste-CloudTrail-ReadOnly --policy-document '{
+   aws iam create-policy --policy-name CutCosts-CloudTrail-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1253,7 +1253,7 @@ docker-compose restart celery_worker
      }]
    }'
 
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudTrail-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudTrail-ReadOnly
    ```
 
 3. **CloudTrail events pas encore disponibles**
@@ -1355,7 +1355,7 @@ docker-compose restart celery_worker
 
 **Explication** :
 - AWS facture SEULEMENT les **blocs modifiés** entre snapshots
-- CloudWaste doit calculer **taille totale stockée**, pas `VolumeSize` × nb_snapshots
+- CutCosts doit calculer **taille totale stockée**, pas `VolumeSize` × nb_snapshots
 
 **Exemple** :
 ```
@@ -1469,8 +1469,8 @@ cat > snapshot-policy.json <<EOF
 }
 EOF
 
-aws iam create-policy --policy-name CloudWaste-Snapshot-ReadOnly --policy-document file://snapshot-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-Snapshot-ReadOnly
+aws iam create-policy --policy-name CutCosts-Snapshot-ReadOnly --policy-document file://snapshot-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-Snapshot-ReadOnly
 
 # CloudTrail permissions (optionnel pour Phase 2 scénarios 7 & 10)
 cat > cloudtrail-policy.json <<EOF
@@ -1484,10 +1484,10 @@ cat > cloudtrail-policy.json <<EOF
 }
 EOF
 
-aws iam create-policy --policy-name CloudWaste-CloudTrail-ReadOnly --policy-document file://cloudtrail-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudTrail-ReadOnly
+aws iam create-policy --policy-name CutCosts-CloudTrail-ReadOnly --policy-document file://cloudtrail-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudTrail-ReadOnly
 
-# 4. Vérifier backend CloudWaste
+# 4. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i "aws\|boto3\|snapshot"
 ```
 
@@ -1505,7 +1505,7 @@ aws ec2 delete-volume --volume-id $VOLUME_ID
 
 echo "Created orphaned snapshot: $SNAPSHOT_ID"
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1563,7 +1563,7 @@ aws cloudtrail lookup-events \
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour AWS EBS Snapshots avec :
+CutCosts atteint **100% de couverture** pour AWS EBS Snapshots avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **~1,310 lignes de code** de détection avancée CloudTrail
@@ -1574,7 +1574,7 @@ CloudWaste atteint **100% de couverture** pour AWS EBS Snapshots avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS EBS Snapshots, incluant les optimisations avancées basées sur CloudTrail et analyse de métadonnées. Nous identifions en moyenne 35-50% d'économies ($0.05/GB/mois par snapshot orphelin/redundant) avec tracking du gaspillage déjà engagé (jusqu'à $240 par snapshot 2 ans) et des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS EBS Snapshots, incluant les optimisations avancées basées sur CloudTrail et analyse de métadonnées. Nous identifions en moyenne 35-50% d'économies ($0.05/GB/mois par snapshot orphelin/redundant) avec tracking du gaspillage déjà engagé (jusqu'à $240 par snapshot 2 ans) et des recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

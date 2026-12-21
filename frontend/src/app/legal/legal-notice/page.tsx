@@ -18,7 +18,7 @@ export default function LegalNoticePage() {
           <span className="text-sm text-gray-500">(Mentions Légales)</span>
         </div>
         <p className="text-gray-600 text-lg">
-          Last updated: <strong>January 2025</strong>
+          Last updated: <strong>December 2026</strong>
         </p>
         <p className="text-gray-600 mt-2">
           This page provides legal information about CutCosts in compliance with French law (Article 6-III and
@@ -51,11 +51,19 @@ export default function LegalNoticePage() {
               <p className="text-sm text-gray-600 mb-1">RCS Registration</p>
               <p className="font-semibold text-gray-900 font-mono">945 292 795 R.C.S. Romans</p>
             </div>
+            <div>
+              <p className="text-sm text-gray-600 mb-1">SIRET</p>
+              <p className="font-semibold text-gray-900 font-mono">945 292 795 00016</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600 mb-1">VAT Number</p>
+              <p className="font-semibold text-gray-900 font-mono">FR74945292795</p>
+            </div>
           </div>
 
           <div className="mt-6 pt-6 border-t border-blue-200">
             <p className="text-sm text-gray-600 mb-1">Registered Address</p>
-            <p className="font-semibold text-gray-900">155 Chemin des Ecureuils</p>
+            <p className="font-semibold text-gray-900">155 B Chemin des Ecureuils</p>
             <p className="font-semibold text-gray-900">26450 Charols</p>
             <p className="font-semibold text-gray-900">France</p>
           </div>
@@ -190,7 +198,7 @@ export default function LegalNoticePage() {
         </p>
         <p className="mt-4">
           In the event of a dispute, and after an amicable resolution has failed, the courts of{" "}
-          <strong>Valence (Drôme, France)</strong> shall have exclusive jurisdiction.
+          <strong>Lyon (France)</strong> shall have exclusive jurisdiction.
         </p>
         <div className="not-prose bg-yellow-50 border border-yellow-200 rounded-lg p-4 mt-4">
           <p className="text-yellow-900 text-sm">
@@ -343,7 +351,7 @@ export default function LegalNoticePage() {
             </a>
           </p>
           <p className="text-gray-700 mt-4">
-            Address: <span className="font-mono">155 Chemin des Ecureuils, 26450 Charols, France</span>
+            Address: <span className="font-mono">155 B Chemin des Ecureuils, 26450 Charols, France</span>
           </p>
         </div>
       </section>

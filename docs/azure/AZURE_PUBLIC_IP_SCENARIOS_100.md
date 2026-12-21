@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Public IP Address
+# 📊 CutCosts - Couverture 100% Azure Public IP Address
 
-CloudWaste vise **100% des scénarios de gaspillage** pour Azure Public IP Addresses !
+CutCosts vise **100% des scénarios de gaspillage** pour Azure Public IP Addresses !
 
 ## 🎯 Scénarios Couverts (10/10 pour objectif 100%)
 
@@ -270,7 +270,7 @@ CloudWaste vise **100% des scénarios de gaspillage** pour Azure Public IP Addre
      --query "[?roleDefinitionName=='Reader' || roleDefinitionName=='Monitoring Reader']" \
      -o table
    ```
-3. **CloudWaste backend** avec Phase 2 déployé (azure-monitor-query==1.3.0 installé)
+3. **CutCosts backend** avec Phase 2 déployé (azure-monitor-query==1.3.0 installé)
 4. **Resource Group de test** : `cloudwaste-tests` (créer avec `az group create -n cloudwaste-tests -l westeurope`)
 5. **Variables d'environnement** :
    ```bash
@@ -313,9 +313,9 @@ az network public-ip show -g $RESOURCE_GROUP -n test-unassociated-ip-standard \
 
 **Test** :
 ```bash
-# Attendre 7 jours OU modifier detection_rules dans CloudWaste pour min_age_days=0 (test immédiat)
+# Attendre 7 jours OU modifier detection_rules dans CutCosts pour min_age_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -400,7 +400,7 @@ az vm show -g $RESOURCE_GROUP -n test-stopped-vm-ip -d \
 
 **Test** :
 ```bash
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -471,7 +471,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
    ```
 
 2. **Filtre resource_groups trop restrictif**
-   - Check dans CloudWaste API : `cloud_account.resource_groups` doit inclure le RG de l'IP
+   - Check dans CutCosts API : `cloud_account.resource_groups` doit inclure le RG de l'IP
    - OU laisser vide pour scanner tous les RGs
 
 3. **Public IPs trop jeunes** (< `min_age_days`)
@@ -587,7 +587,7 @@ ON CONFLICT (user_id, resource_type) DO NOTHING;
 - Basic SKU Public IPs seront retirées le 30 septembre 2025
 - Après cette date, seulement Standard SKU disponible
 
-**Impact sur CloudWaste** :
+**Impact sur CutCosts** :
 - Scénario 4 (`public_ip_unnecessary_standard_sku`) deviendra obsolète
 - Tous les clients devront migrer vers Standard SKU
 - Coût : Pas de changement de prix ($3/mois)
@@ -622,7 +622,7 @@ az group create -n $RESOURCE_GROUP -l $LOCATION
 az role assignment create --assignee $CLIENT_ID --role "Reader" --scope "/subscriptions/$SUBSCRIPTION_ID"
 az role assignment create --assignee $CLIENT_ID --role "Monitoring Reader" --scope "/subscriptions/$SUBSCRIPTION_ID"
 
-# 4. Vérifier backend CloudWaste
+# 4. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i "public.*ip"
 pip list | grep azure-monitor-query  # Doit montrer azure-monitor-query==1.3.0
 ```
@@ -632,7 +632,7 @@ pip list | grep azure-monitor-query  # Doit montrer azure-monitor-query==1.3.0
 # Créer une Public IP unassociated pour test immédiat
 az network public-ip create -g $RESOURCE_GROUP -n test-quick-ip --sku Standard --allocation-method Static -l $LOCATION
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -734,7 +734,7 @@ az monitor metrics list --resource <ip-resource-id> \
 
 ### Affirmation Produit :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour Azure Public IP Addresses, incluant les optimisations avancées basées sur les métriques Azure Monitor en temps réel. Nous identifions en moyenne 40-60% d'économies sur les coûts Public IP avec des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour Azure Public IP Addresses, incluant les optimisations avancées basées sur les métriques Azure Monitor en temps réel. Nous identifions en moyenne 40-60% d'économies sur les coûts Public IP avec des recommandations actionnables automatiques."**
 
 ### Pitch Client :
 
@@ -745,7 +745,7 @@ az monitor metrics list --resource <ip-resource-id> \
 - Avant 2022, Azure ne supprimait PAS automatiquement les IPs lors de suppression de VM
 - Coût caché : 100 Public IPs × 40% waste × $3 = **$120/mois gaspillés** = $1,440/an
 
-**Solution CloudWaste** :
+**Solution CutCosts** :
 - ✅ Détection automatique de **10 scénarios de gaspillage**
 - ✅ Scan quotidien avec alertes temps réel
 - ✅ Calculs de coût précis (zone-redundancy, DDoS Protection)
@@ -756,13 +756,13 @@ az monitor metrics list --resource <ip-resource-id> \
 **Différenciateurs vs Concurrents** :
 - **Azure Cost Management** : Ne détecte QUE les IPs unassociated (1/10 scénarios)
 - **Azure Advisor** : Recommandations génériques, pas de calcul précis
-- **CloudWaste** : **10/10 scénarios** + métriques temps réel + ROI tracking
+- **CutCosts** : **10/10 scénarios** + métriques temps réel + ROI tracking
 
 ---
 
 ## ✅ Validation Finale
 
-CloudWaste vise **100% de couverture** pour Azure Public IP Address avec :
+CutCosts vise **100% de couverture** pour Azure Public IP Address avec :
 
 ✅ **2 scénarios IMPLÉMENTÉS** (20% coverage actuelle)
 🔄 **8 scénarios À IMPLÉMENTER** (pour atteindre 100%)

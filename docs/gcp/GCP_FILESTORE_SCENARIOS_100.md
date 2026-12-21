@@ -4261,7 +4261,7 @@ if __name__ == "__main__":
 
 set -e
 
-PROJECT_ID="cloudwaste-test-project"
+PROJECT_ID="cutcosts-test-project"
 ZONE="us-central1-a"
 REGION="us-central1"
 
@@ -4518,11 +4518,11 @@ gcloud filestore instances update INSTANCE_NAME \
 }
 ```
 
-**Custom role pour CloudWaste:**
+**Custom role pour CutCosts:**
 ```bash
 gcloud iam roles create cloudwaste_filestore_scanner \
     --project=PROJECT_ID \
-    --title="CloudWaste Filestore Scanner" \
+    --title="CutCosts Filestore Scanner" \
     --description="Read-only access for waste detection" \
     --permissions=file.instances.list,file.instances.get,file.backups.list,file.backups.get,monitoring.timeSeries.list \
     --stage=GA

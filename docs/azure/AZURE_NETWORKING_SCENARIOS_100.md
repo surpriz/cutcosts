@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% Azure Networking Resources
+# 📊 CutCosts - Couverture 100% Azure Networking Resources
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour Azure Networking (ExpressRoute, NAT Gateway, VPN Gateway, NICs) !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour Azure Networking (ExpressRoute, NAT Gateway, VPN Gateway, NICs) !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -510,7 +510,7 @@ az network express-route show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "expressroute_circuit_not_provisioned",
@@ -560,7 +560,7 @@ az network vpn-connection list --query "[?virtualNetworkGateway1.id==\`$CIRCUIT_
 # 7. Attendre 30+ jours sans connecter de VNet Gateway
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "expressroute_circuit_no_connection",
@@ -643,7 +643,7 @@ az network vpn-connection list \
 # 7. Attendre 14+ jours pour test
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "expressroute_gateway_orphaned",
@@ -716,7 +716,7 @@ az monitor metrics list \
 # Alors utilization = (50,000,000 / 1,000,000,000) * 100 = 5%
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "expressroute_circuit_underutilized",
@@ -786,7 +786,7 @@ az network nat gateway show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "nat_gateway_no_subnet",
@@ -826,7 +826,7 @@ az network nat gateway show \
   --output json
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "nat_gateway_never_used",
@@ -927,7 +927,7 @@ az network vpn-connection show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "vpn_gateway_disconnected",
@@ -1000,7 +1000,7 @@ az network vnet-gateway show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "vpn_gateway_basic_sku_deprecated",
@@ -1044,7 +1044,7 @@ az network vpn-connection list \
 # Attendre 30+ jours sans créer de connection
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "vpn_gateway_no_connections",
@@ -1125,7 +1125,7 @@ az network nic show \
 }
 ```
 
-**Résultat attendu de CloudWaste:**
+**Résultat attendu de CutCosts:**
 ```json
 {
   "resource_type": "network_interface_orphaned",
@@ -1429,7 +1429,7 @@ az network nic list -g $RG --query "[].{Name:name, VM:virtualMachine}" --output 
 echo ""
 echo "⚠️ WARNING: NAT Gateway costs $32.40/month starting immediately!"
 echo ""
-echo "⏳ Now run CloudWaste scan to detect these scenarios!"
+echo "⏳ Now run CutCosts scan to detect these scenarios!"
 echo ""
 echo "🧹 Cleanup command (URGENT to avoid costs):"
 echo "az group delete --name $RG --yes --no-wait"
@@ -1480,19 +1480,19 @@ az group delete --name cloudwaste-test-networking-all --yes --no-wait
 
 #### **1. ExpressRoute = Coût Massif Si Mal Géré**
 
-> "Un ExpressRoute Circuit 1 Gbps coûte **$950/mois** (~$11,400/an). Si le circuit est 'Not Provisioned' pendant 60 jours, vous avez gaspillé **$1,900** pour un service que vous ne pouvez PAS utiliser. CloudWaste détecte ces circuits immédiatement."
+> "Un ExpressRoute Circuit 1 Gbps coûte **$950/mois** (~$11,400/an). Si le circuit est 'Not Provisioned' pendant 60 jours, vous avez gaspillé **$1,900** pour un service que vous ne pouvez PAS utiliser. CutCosts détecte ces circuits immédiatement."
 
 #### **2. ExpressRoute Gateway Orphelin = $16,000/an de Waste**
 
-> "Un ExpressRoute Virtual Network Gateway UltraPerformance coûte **$1,367/mois**. Si vous supprimez le circuit mais oubliez le gateway, c'est **$16,404/an** de waste pur. CloudWaste identifie automatiquement les gateways orphelins."
+> "Un ExpressRoute Virtual Network Gateway UltraPerformance coûte **$1,367/mois**. Si vous supprimez le circuit mais oubliez le gateway, c'est **$16,404/an** de waste pur. CutCosts identifie automatiquement les gateways orphelins."
 
 #### **3. NAT Gateway = Coût Invisible Sans Subnet**
 
-> "NAT Gateway facture **$32.40/mois** dès sa création, même sans subnet attaché. 5 NAT Gateways oubliés = **$1,944/an** de gaspillage. CloudWaste les détecte dans les 7 jours."
+> "NAT Gateway facture **$32.40/mois** dès sa création, même sans subnet attaché. 5 NAT Gateways oubliés = **$1,944/an** de gaspillage. CutCosts les détecte dans les 7 jours."
 
 #### **4. ExpressRoute Underutilized = 80% d'Économies**
 
-> "Un circuit ExpressRoute 1 Gbps utilisé à seulement 5% peut être downgradé vers 200 Mbps = **économie de $760/mois** (80%). CloudWaste analyse Azure Monitor metrics pour identifier ces opportunités."
+> "Un circuit ExpressRoute 1 Gbps utilisé à seulement 5% peut être downgradé vers 200 Mbps = **économie de $760/mois** (80%). CutCosts analyse Azure Monitor metrics pour identifier ces opportunités."
 
 #### **5. VPN Gateway Disconnected = $4,000/an de Waste**
 
@@ -1500,11 +1500,11 @@ az group delete --name cloudwaste-test-networking-all --yes --no-wait
 
 #### **6. NICs Orphelins = Épuisement IP Address Space**
 
-> "200 NICs orphelins ne coûtent rien financièrement, mais occupent 200 IP addresses dans vos subnets. CloudWaste identifie ces NICs pour récupérer l'espace IP et améliorer la gouvernance."
+> "200 NICs orphelins ne coûtent rien financièrement, mais occupent 200 IP addresses dans vos subnets. CutCosts identifie ces NICs pour récupérer l'espace IP et améliorer la gouvernance."
 
 #### **7. Détection Automatisée = ROI de $39,000/an**
 
-> "CloudWaste scan automatique identifie tous ces scénarios via Azure SDK et Monitor. Pour une organisation moyenne, économie de **$39,000+/an** sur networking seul, dès le premier mois."
+> "CutCosts scan automatique identifie tous ces scénarios via Azure SDK et Monitor. Pour une organisation moyenne, économie de **$39,000+/an** sur networking seul, dès le premier mois."
 
 ---
 

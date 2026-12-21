@@ -97,7 +97,7 @@ export default function Error({ error, reset }: ErrorProps) {
               const body = encodeURIComponent(
                 `Error occurred:\n\nMessage: ${error.message}\n\nDigest: ${error.digest || "N/A"}\n\nTimestamp: ${new Date().toISOString()}`
               );
-              window.location.href = `mailto:support@cloudwaste.com?subject=${subject}&body=${body}`;
+              window.location.href = `mailto:support@cutcosts.tech?subject=${subject}&body=${body}`;
             }}
             className="inline-flex items-center gap-2 text-white/80 hover:text-white transition-colors text-sm"
           >

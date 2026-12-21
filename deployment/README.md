@@ -1,6 +1,6 @@
-# CloudWaste - Production Deployment Guide
+# CutCosts - Production Deployment Guide
 
-Complete guide for deploying CloudWaste to production using Docker + GitHub Actions CI/CD.
+Complete guide for deploying CutCosts to production using Docker + GitHub Actions CI/CD.
 
 ---
 
@@ -47,7 +47,7 @@ Complete guide for deploying CloudWaste to production using Docker + GitHub Acti
 
 1. **Update repository URL** in `setup-server.sh` (line 37):
    ```bash
-   GITHUB_REPO="https://github.com/YOUR_USERNAME/CloudWaste.git"
+   GITHUB_REPO="https://github.com/surpriz/cutcosts.git"
    ```
 
 2. **Generate SSH key** for GitHub Actions:
@@ -84,7 +84,7 @@ Complete guide for deploying CloudWaste to production using Docker + GitHub Acti
 ssh administrator@YOUR_VPS_IP
 
 # 2. Download setup script
-wget https://raw.githubusercontent.com/YOUR_USERNAME/CloudWaste/master/deployment/setup-server.sh
+wget https://raw.githubusercontent.com/YOUR_USERNAME/CutCosts/master/deployment/setup-server.sh
 
 # 3. Run setup (installs Docker, Nginx, SSL, monitoring)
 chmod +x setup-server.sh
@@ -135,7 +135,7 @@ Once initial setup is complete, every `git push` to `master` triggers **automati
 
 ### 🔵🟢 Blue-Green Deployment Strategy
 
-CloudWaste uses an advanced deployment strategy ensuring **zero service interruption**:
+CutCosts uses an advanced deployment strategy ensuring **zero service interruption**:
 
 1. **Build Phase** → New images built while old containers run
 2. **Migration Phase** → Database migrations applied
@@ -248,7 +248,7 @@ Remettre la base staging à zéro : `down -v` puis redéployer. **Ne jamais lanc
 
 ## 📊 Sentry Error Monitoring
 
-CloudWaste includes **full Sentry integration** for backend (FastAPI) and frontend (Next.js).
+CutCosts includes **full Sentry integration** for backend (FastAPI) and frontend (Next.js).
 
 ### What Sentry Captures
 
@@ -307,7 +307,7 @@ docker exec cloudwaste_frontend env | grep "^NEXT_PUBLIC_SENTRY"
 
 ### Automated Local Backups
 
-CloudWaste includes comprehensive automated backup system (runs nightly at 3 AM).
+CutCosts includes comprehensive automated backup system (runs nightly at 3 AM).
 
 **What gets backed up:**
 - ✅ PostgreSQL database

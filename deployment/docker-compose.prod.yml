@@ -140,7 +140,7 @@ services:
       dockerfile: Dockerfile.prod
       args:
         NEXT_PUBLIC_API_URL: https://cutcosts.tech
-        NEXT_PUBLIC_APP_NAME: CloudWaste
+        NEXT_PUBLIC_APP_NAME: CutCosts
         NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN}
         NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${NEXT_PUBLIC_SENTRY_ENVIRONMENT:-production}
     container_name: cloudwaste_frontend

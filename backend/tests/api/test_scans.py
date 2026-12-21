@@ -25,9 +25,13 @@ async def test_cloud_account(db_session: AsyncSession, test_user: User) -> Cloud
     }
     encrypted = credential_encryption.encrypt(json.dumps(credentials))
 
+    from app.services.organizations import ensure_personal_organization
+
+    organization = await ensure_personal_organization(db_session, test_user)
     account = CloudAccount(
         id=uuid.uuid4(),
         user_id=test_user.id,
+        organization_id=organization.id,
         provider="aws",
         account_name="Test AWS Account",
         account_identifier="123456789012",

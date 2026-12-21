@@ -28,16 +28,16 @@ const features: Feature[] = [
   },
   {
     icon: Shield,
-    title: "100% Read-Only",
+    title: "Read-Only Access",
     description:
-      "Complete peace of mind - we only read your infrastructure, never modify or delete any resources.",
+      "We only read your infrastructure. We never modify or delete any resource.",
     accent: "violet",
   },
   {
     icon: Cloud,
-    title: "Multi-Cloud Support",
+    title: "Built for AWS",
     description:
-      "AWS (~50 types), Azure (~200 types), GCP (~150 types) with customizable detection rules.",
+      "Unused and oversized AWS resources, with customizable detection rules.",
     accent: "orange",
   },
 ];

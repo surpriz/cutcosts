@@ -14,7 +14,7 @@ from app.checks.engine.base import (
     ResourceRef,
     account_resource,
 )
-from app.checks.engine.normalizer import persist_drafts, sync_controls
+from app.checks.engine.normalizer import persist_drafts, sync_control_specs, sync_controls
 from app.checks.engine.registry import CheckRegistry, registry
 
 __all__ = [
@@ -28,5 +28,6 @@ __all__ = [
     "account_resource",
     "persist_drafts",
     "registry",
+    "sync_control_specs",
     "sync_controls",
 ]

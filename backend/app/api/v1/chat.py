@@ -8,11 +8,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
-from app.api.deps import get_current_active_user, get_db
+from app.api.deps import get_current_active_user, get_current_org, get_db
 from app.core.config import settings
 from app.core.subscription_dependencies import require_ai_chat_access
 from app.crud import chat as chat_crud
 from app.models.chat import ChatConversation, ChatMessage
+from app.models.organization import Organization
 from app.models.user import User
 from app.schemas.chat import (
     ChatConversationCreate,
@@ -151,6 +152,7 @@ async def send_message(
     message_data: ChatMessageCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_ai_chat_access)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> EventSourceResponse:
     """
     Send a message and stream the AI response using Server-Sent Events.
@@ -179,8 +181,8 @@ async def send_message(
             detail=f"Daily message limit reached ({settings.CHAT_MAX_MESSAGES_PER_USER_PER_DAY} messages/day)",
         )
 
-    # Build user context
-    context = await chat_service.build_user_context(db, current_user.id)
+    # Context from the organization's data only
+    context = await chat_service.build_organization_context(db, organization.id)
 
     # Stream response generator
     async def event_generator() -> AsyncGenerator[dict, None]:

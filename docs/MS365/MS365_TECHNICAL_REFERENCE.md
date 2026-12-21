@@ -1,6 +1,6 @@
 # 🔧 Référence Technique - Microsoft 365 Provider
 
-Documentation technique complète du provider Microsoft 365 de CloudWaste pour les développeurs.
+Documentation technique complète du provider Microsoft 365 de CutCosts pour les développeurs.
 
 ---
 
@@ -23,13 +23,13 @@ Documentation technique complète du provider Microsoft 365 de CloudWaste pour l
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    CloudWaste Frontend                       │
+│                    CutCosts Frontend                       │
 │  (Next.js 14 - TypeScript - React 18 - Tailwind CSS)       │
 └──────────────────────┬──────────────────────────────────────┘
                        │ HTTP/REST
                        ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    CloudWaste Backend API                    │
+│                    CutCosts Backend API                    │
 │          (FastAPI 0.110 - Python 3.11 - Pydantic v2)        │
 │                                                              │
 │  ┌──────────────────────────────────────────────────────┐  │
@@ -130,7 +130,7 @@ Documentation technique complète du provider Microsoft 365 de CloudWaste pour l
 
 ### Authentication
 
-CloudWaste utilise **OAuth 2.0 Client Credentials Flow** (service principal).
+CutCosts utilise **OAuth 2.0 Client Credentials Flow** (service principal).
 
 #### Token Acquisition
 
@@ -160,7 +160,7 @@ async def _get_access_token(self) -> str:
             return result["access_token"]
 
 # Token lifetime: 3599 seconds (59m 59s)
-# CloudWaste caches token and refreshes automatically before expiration
+# CutCosts caches token and refreshes automatically before expiration
 ```
 
 #### Required Permissions
@@ -379,7 +379,7 @@ Microsoft Graph API enforces **rate limits** :
 | Per-app per user | 200 requests / 10 seconds |
 | Retry-After header | Wait time in seconds when throttled (HTTP 429) |
 
-**CloudWaste Handling:**
+**CutCosts Handling:**
 ```python
 # Automatic retry with exponential backoff
 import asyncio
@@ -593,7 +593,7 @@ def _get_confidence_level(self, days: int) -> str:
 
 ### Tarifs Microsoft 365
 
-CloudWaste utilise les **tarifs standard Microsoft 365** pour calculer les coûts estimés :
+CutCosts utilise les **tarifs standard Microsoft 365** pour calculer les coûts estimés :
 
 | Service | Coût Base | Coût par GB/mois | Notes |
 |---------|-----------|------------------|-------|
@@ -1091,4 +1091,4 @@ export type ResourceType =
 
 **Version** : 1.0.0
 **Dernière mise à jour** : 2025-11-02
-**Auteur** : CloudWaste Team
+**Auteur** : CutCosts Team

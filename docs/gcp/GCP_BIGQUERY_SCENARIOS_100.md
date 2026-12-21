@@ -1,4 +1,4 @@
-# CloudWaste - Couverture 100% GCP BigQuery
+# CutCosts - Couverture 100% GCP BigQuery
 
 **Resource Type:** `Analytics : BigQuery`
 **Provider:** Google Cloud Platform (GCP)
@@ -213,7 +213,7 @@ Si on-demand: queries = 3,000 TB × $5 = $15,000/mois
 Économie flat-rate: $15,000 - $10,000 = $5,000/mois (~$60,000/an)
 ```
 
-#### Scénario 4 : Waste Typique (Avant CloudWaste)
+#### Scénario 4 : Waste Typique (Avant CutCosts)
 
 ```
 Storage:
@@ -1729,11 +1729,11 @@ gcloud services enable bigquerystorage.googleapis.com
 ```bash
 # Ajouter permissions BigQuery
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/bigquery.dataViewer"
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:cloudwaste-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:cutcosts-scanner@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/bigquery.jobUser"
 
 export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/cloudwaste-key.json"
@@ -1759,7 +1759,7 @@ bq init
 # Créer dataset
 bq mk --dataset \
   --location=us-central1 \
-  --description="Test dataset for CloudWaste" \
+  --description="Test dataset for CutCosts" \
   ${PROJECT_ID}:test_waste_detection
 
 # Créer table never queried (large)
@@ -2205,7 +2205,7 @@ bq ls
 - [Materialized Views](https://cloud.google.com/bigquery/docs/materialized-views-intro)
 - [Flat-Rate Pricing](https://cloud.google.com/bigquery/docs/reservations-intro)
 
-### CloudWaste Documentation
+### CutCosts Documentation
 
 - [GCP.md](./GCP.md) - Listing 27 ressources GCP
 - [GCP_COMPUTE_ENGINE_SCENARIOS_100.md](./GCP_COMPUTE_ENGINE_SCENARIOS_100.md)
@@ -2238,4 +2238,4 @@ bq ls
 **Dernière mise à jour :** 2 novembre 2025
 **Status :** ✅ Spécification complète - Prêt pour implémentation
 **Version :** 1.0
-**Auteur :** CloudWaste Team
+**Auteur :** CutCosts Team

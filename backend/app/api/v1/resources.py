@@ -6,10 +6,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, get_db
+from app.api.deps import get_current_org, get_db
 from app.core.paywall_dependencies import get_paywall_context, require_paid_for_resource_actions
-from app.crud import cloud_account as cloud_account_crud
+from app.core.tenancy import get_owned_or_404
 from app.crud import orphan_resource as orphan_resource_crud
+from app.models.cloud_account import CloudAccount
+from app.models.organization import Organization
+from app.models.orphan_resource import OrphanResource as OrphanResourceModel
 from app.models.orphan_resource import ResourceStatus
 from app.models.user import User
 from app.schemas.orphan_resource import (
@@ -82,7 +85,7 @@ Standard rate limit: 60 requests/minute
 )
 async def list_orphan_resources(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     paywall_ctx: Annotated[PaywallContext, Depends(get_paywall_context)],
     cloud_account_id: uuid.UUID | None = Query(None),
     status_filter: ResourceStatus | None = Query(None, alias="status"),
@@ -96,74 +99,17 @@ async def list_orphan_resources(
     Can filter by cloud account, status, and resource type.
     """
     if cloud_account_id:
-        # Verify account belongs to user
-        account = await cloud_account_crud.get_cloud_account_by_id(
-            db, cloud_account_id, current_user.id
+        await get_owned_or_404(
+            db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
         )
-
-        if not account:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Cloud account not found",
-            )
-
         resources = await orphan_resource_crud.get_orphan_resources_by_account(
-            db, cloud_account_id, status_filter, resource_type, skip, limit
+            db, cloud_account_id, organization.id, status_filter, resource_type, skip, limit
         )
     else:
-        # Get resources for all user's accounts
-        # Only show resources from the latest scan per account
-        from app.models.cloud_account import CloudAccount
-        from app.models.orphan_resource import OrphanResource as OrphanResourceModel
-        from app.models.scan import Scan
-        from sqlalchemy import select, and_, func
-
-        # Subquery to get the latest ORPHAN scan ID per cloud account
-        # Filter out INVENTORY scans to avoid interference
-        latest_scan_subquery = (
-            select(
-                Scan.cloud_account_id,
-                func.max(Scan.created_at).label("max_created_at")
-            )
-            .where(
-                Scan.status == "completed",
-                Scan.scan_type != "inventory"
-            )
-            .group_by(Scan.cloud_account_id)
-            .subquery()
+        # Latest scan of each of the organization's accounts
+        resources = await orphan_resource_crud.get_orphan_resources_by_organization(
+            db, organization.id, status_filter, resource_type, skip, limit
         )
-
-        latest_scan_ids = (
-            select(Scan.id)
-            .join(
-                latest_scan_subquery,
-                and_(
-                    Scan.cloud_account_id == latest_scan_subquery.c.cloud_account_id,
-                    Scan.created_at == latest_scan_subquery.c.max_created_at
-                )
-            )
-            .subquery()
-        )
-
-        query = (
-            select(OrphanResourceModel)
-            .join(CloudAccount)
-            .where(
-                and_(
-                    CloudAccount.user_id == current_user.id,
-                    OrphanResourceModel.scan_id.in_(select(latest_scan_ids))
-                )
-            )
-        )
-
-        if status_filter:
-            query = query.where(OrphanResourceModel.status == status_filter.value)
-
-        if resource_type:
-            query = query.where(OrphanResourceModel.resource_type == resource_type)
-
-        result = await db.execute(query.offset(skip).limit(limit))
-        resources = list(result.scalars().all())
 
     # Redact resource details for free-tier users (only for post-paywall resources)
     if not paywall_ctx.is_paid:
@@ -223,7 +169,7 @@ Get aggregated statistics about orphaned resources across all or specific cloud 
 )
 async def get_orphan_resource_stats(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     cloud_account_id: uuid.UUID | None = Query(None),
     status_filter: ResourceStatus | None = Query(None, alias="status"),
 ) -> OrphanResourceStats:
@@ -233,19 +179,12 @@ async def get_orphan_resource_stats(
     Optionally filter by cloud account and status.
     """
     if cloud_account_id:
-        # Verify account belongs to user
-        account = await cloud_account_crud.get_cloud_account_by_id(
-            db, cloud_account_id, current_user.id
+        await get_owned_or_404(
+            db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
         )
 
-        if not account:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Cloud account not found",
-            )
-
     stats = await orphan_resource_crud.get_orphan_resource_statistics(
-        db, cloud_account_id, status_filter, user_id=current_user.id
+        db, organization.id, cloud_account_id, status_filter
     )
     return OrphanResourceStats(**stats)
 
@@ -311,7 +250,7 @@ detached EBS volumes ($8/month) sorted by cost.
 )
 async def get_top_cost_resources(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     paywall_ctx: Annotated[PaywallContext, Depends(get_paywall_context)],
     cloud_account_id: uuid.UUID | None = Query(None),
     limit: int = Query(10, ge=1, le=50),
@@ -328,19 +267,12 @@ async def get_top_cost_resources(
         )
 
     if cloud_account_id:
-        # Verify account belongs to user
-        account = await cloud_account_crud.get_cloud_account_by_id(
-            db, cloud_account_id, current_user.id
+        await get_owned_or_404(
+            db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
         )
 
-        if not account:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Cloud account not found",
-            )
-
     resources = await orphan_resource_crud.get_top_cost_resources(
-        db, cloud_account_id, limit, user_id=current_user.id
+        db, organization.id, cloud_account_id, limit
     )
     return resources
 
@@ -398,14 +330,13 @@ Only accessible if the resource belongs to one of the user's cloud accounts.
             }
         },
         401: {"description": "Authentication required", "content": {"application/json": {"example": {"detail": "Could not validate credentials"}}}},
-        403: {"description": "Not authorized to view this resource", "content": {"application/json": {"example": {"detail": "Not authorized to view this resource"}}}},
         404: {"description": "Resource not found", "content": {"application/json": {"example": {"detail": "Orphan resource not found"}}}},
     }
 )
 async def get_orphan_resource(
     resource_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     paywall_ctx: Annotated[PaywallContext, Depends(get_paywall_context)],
 ) -> OrphanResource:
     """
@@ -419,26 +350,9 @@ async def get_orphan_resource(
             detail="Resource details require a Pro or Enterprise subscription.",
         )
 
-    resource = await orphan_resource_crud.get_orphan_resource_by_id(db, resource_id)
-
-    if not resource:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Orphan resource not found",
-        )
-
-    # Verify resource belongs to user's account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, resource.cloud_account_id, current_user.id
+    return await get_owned_or_404(
+        db, OrphanResourceModel, resource_id, organization.id, detail="Orphan resource not found"
     )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to view this resource",
-        )
-
-    return resource
 
 
 @router.patch(
@@ -490,7 +404,6 @@ Update any of these fields:
             }
         },
         401: {"description": "Authentication required", "content": {"application/json": {"example": {"detail": "Could not validate credentials"}}}},
-        403: {"description": "Not authorized to update this resource", "content": {"application/json": {"example": {"detail": "Not authorized to update this resource"}}}},
         404: {"description": "Resource not found", "content": {"application/json": {"example": {"detail": "Orphan resource not found"}}}},
         422: {"description": "Invalid status value", "content": {"application/json": {"example": {"detail": [{"loc": ["body", "status"], "msg": "Invalid status"}]}}}},
     }
@@ -500,38 +413,19 @@ async def update_orphan_resource(
     resource_update: OrphanResourceUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_paid_for_resource_actions)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> OrphanResource:
     """
     Update an orphan resource (e.g., mark as ignored or for deletion).
     """
-    resource = await orphan_resource_crud.get_orphan_resource_by_id(db, resource_id)
-
-    if not resource:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Orphan resource not found",
-        )
-
-    # Verify resource belongs to user's account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, resource.cloud_account_id, current_user.id
+    resource = await get_owned_or_404(
+        db, OrphanResourceModel, resource_id, organization.id, detail="Orphan resource not found"
     )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to update this resource",
-        )
+    account = await db.get(CloudAccount, resource.cloud_account_id)
 
     updated_resource = await orphan_resource_crud.update_orphan_resource(
-        db, resource_id, resource_update
+        db, resource, resource_update
     )
-
-    if not updated_resource:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Orphan resource not found",
-        )
 
     # Track user action for ML if status was updated
     if resource_update.status:
@@ -589,7 +483,6 @@ Returns `204 No Content` on success (no response body).
     responses={
         204: {"description": "Resource record deleted (no content returned)"},
         401: {"description": "Authentication required", "content": {"application/json": {"example": {"detail": "Could not validate credentials"}}}},
-        403: {"description": "Not authorized to delete this resource", "content": {"application/json": {"example": {"detail": "Not authorized to delete this resource"}}}},
         404: {"description": "Resource not found", "content": {"application/json": {"example": {"detail": "Orphan resource not found"}}}},
     }
 )
@@ -597,6 +490,7 @@ async def delete_orphan_resource(
     resource_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_paid_for_resource_actions)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> None:
     """
     Delete an orphan resource record.
@@ -604,23 +498,7 @@ async def delete_orphan_resource(
     Note: This only removes the record from our database, it does not
     delete the actual cloud resource.
     """
-    resource = await orphan_resource_crud.get_orphan_resource_by_id(db, resource_id)
-
-    if not resource:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Orphan resource not found",
-        )
-
-    # Verify resource belongs to user's account
-    account = await cloud_account_crud.get_cloud_account_by_id(
-        db, resource.cloud_account_id, current_user.id
+    resource = await get_owned_or_404(
+        db, OrphanResourceModel, resource_id, organization.id, detail="Orphan resource not found"
     )
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to delete this resource",
-        )
-
-    await orphan_resource_crud.delete_orphan_resource(db, resource_id)
+    await orphan_resource_crud.delete_orphan_resource(db, resource)

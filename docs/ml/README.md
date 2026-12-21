@@ -1,4 +1,4 @@
-# CloudWaste - ML Data Collection Documentation
+# CutCosts - ML Data Collection Documentation
 
 **Last Updated:** November 7, 2025
 **Current Phase:** Phase 1 Complete ✅
@@ -108,4 +108,4 @@ docker exec cloudwaste_postgres psql -U cloudwaste -d cloudwaste -c \
 
 ---
 
-**🎉 Phase 1 Complete - CloudWaste is now collecting ML data automatically!**
+**🎉 Phase 1 Complete - CutCosts is now collecting ML data automatically!**

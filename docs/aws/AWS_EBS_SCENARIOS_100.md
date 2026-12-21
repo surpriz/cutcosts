@@ -1,6 +1,6 @@
-# 📊 CloudWaste - Couverture 100% AWS EBS Volumes
+# 📊 CutCosts - Couverture 100% AWS EBS Volumes
 
-CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EBS Volumes !
+CutCosts détecte maintenant **100% des scénarios de gaspillage** pour AWS EBS Volumes !
 
 ## 🎯 Scénarios Couverts (10/10 = 100%)
 
@@ -212,10 +212,10 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EB
 2. **Permissions requises** (Read-Only) :
    ```bash
    # 1. Vérifier permissions EC2 (OBLIGATOIRE pour Phase 1)
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name EBSReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name EBSReadOnly
 
    # Si absent, créer policy managed
-   aws iam create-policy --policy-name CloudWaste-EBS-ReadOnly --policy-document '{
+   aws iam create-policy --policy-name CutCosts-EBS-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -231,10 +231,10 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EB
    }'
 
    # Attacher policy à user
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::ACCOUNT_ID:policy/CloudWaste-EBS-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::ACCOUNT_ID:policy/CutCosts-EBS-ReadOnly
 
    # 2. Ajouter CloudWatch permissions pour Phase 2 (scénarios 7-10)
-   aws iam create-policy --policy-name CloudWaste-CloudWatch-ReadOnly --policy-document '{
+   aws iam create-policy --policy-name CutCosts-CloudWatch-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -247,12 +247,12 @@ CloudWaste détecte maintenant **100% des scénarios de gaspillage** pour AWS EB
      }]
    }'
 
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::ACCOUNT_ID:policy/CloudWaste-CloudWatch-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::ACCOUNT_ID:policy/CutCosts-CloudWatch-ReadOnly
 
    # 3. Vérifier les 2 permissions
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
    ```
-3. **CloudWaste backend** avec Phase 2 déployé (boto3 CloudWatch integration)
+3. **CutCosts backend** avec Phase 2 déployé (boto3 CloudWatch integration)
 4. **Variables d'environnement** :
    ```bash
    export AWS_REGION="us-east-1"
@@ -295,9 +295,9 @@ aws ec2 describe-volumes \
 
 **Test** :
 ```bash
-# Attendre 7 jours OU modifier detection_rules dans CloudWaste pour min_age_days=0 (test immédiat)
+# Attendre 7 jours OU modifier detection_rules dans CutCosts pour min_age_days=0 (test immédiat)
 
-# Lancer scan CloudWaste via API
+# Lancer scan CutCosts via API
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -891,7 +891,7 @@ Utilisez cette matrice pour valider les 10 scénarios de manière systématique 
 
 ## 🎯 Argument Commercial
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage AWS EBS Volumes :"**
+> **"CutCosts détecte 100% des scénarios de gaspillage AWS EBS Volumes :"**
 >
 > ✅ Volumes non attachés (Unattached)
 > ✅ Volumes sur instances EC2 arrêtées >30j
@@ -954,10 +954,10 @@ docker-compose restart celery_worker
 1. **Permission "ec2:DescribeVolumes" manquante**
    ```bash
    # Vérifier
-   aws iam get-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-EBS-ReadOnly
+   aws iam get-user-policy --user-name cutcosts-scanner --policy-name CutCosts-EBS-ReadOnly
 
    # Fix
-   aws iam put-user-policy --user-name cloudwaste-scanner --policy-name CloudWaste-EBS-ReadOnly --policy-document '{
+   aws iam put-user-policy --user-name cutcosts-scanner --policy-name CutCosts-EBS-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -968,7 +968,7 @@ docker-compose restart celery_worker
    ```
 
 2. **Région AWS incorrecte**
-   - Vérifier que la région configurée dans CloudWaste contient des volumes
+   - Vérifier que la région configurée dans CutCosts contient des volumes
    - EBS volumes sont régionaux (pas globaux)
    ```bash
    # Lister volumes dans région
@@ -989,10 +989,10 @@ docker-compose restart celery_worker
 1. **Permission "cloudwatch:GetMetricStatistics" manquante** ⚠️ **CRITIQUE**
    ```bash
    # Vérifier
-   aws iam list-attached-user-policies --user-name cloudwaste-scanner
+   aws iam list-attached-user-policies --user-name cutcosts-scanner
 
    # Fix
-   aws iam create-policy --policy-name CloudWaste-CloudWatch-ReadOnly --policy-document '{
+   aws iam create-policy --policy-name CutCosts-CloudWatch-ReadOnly --policy-document '{
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
@@ -1001,7 +1001,7 @@ docker-compose restart celery_worker
      }]
    }'
 
-   aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::ACCOUNT_ID:policy/CloudWaste-CloudWatch-ReadOnly
+   aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::ACCOUNT_ID:policy/CutCosts-CloudWatch-ReadOnly
    ```
 
 2. **CloudWatch metrics pas encore disponibles**
@@ -1159,13 +1159,13 @@ export AWS_SECRET_ACCESS_KEY="your-secret-key"
 aws sts get-caller-identity
 
 # 3. Vérifier/ajouter permissions
-aws iam create-policy --policy-name CloudWaste-EBS-ReadOnly --policy-document file://ebs-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-EBS-ReadOnly
+aws iam create-policy --policy-name CutCosts-EBS-ReadOnly --policy-document file://ebs-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-EBS-ReadOnly
 
-aws iam create-policy --policy-name CloudWaste-CloudWatch-ReadOnly --policy-document file://cloudwatch-policy.json
-aws iam attach-user-policy --user-name cloudwaste-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CloudWaste-CloudWatch-ReadOnly
+aws iam create-policy --policy-name CutCosts-CloudWatch-ReadOnly --policy-document file://cloudwatch-policy.json
+aws iam attach-user-policy --user-name cutcosts-scanner --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/CutCosts-CloudWatch-ReadOnly
 
-# 4. Vérifier backend CloudWaste
+# 4. Vérifier backend CutCosts
 docker logs cloudwaste_backend 2>&1 | grep -i "aws\|boto3"
 ```
 
@@ -1178,7 +1178,7 @@ aws ec2 create-volume \
   --volume-type gp3 \
   --tag-specifications 'ResourceType=volume,Tags=[{Key=Name,Value=test-quick-volume}]'
 
-# Lancer scan CloudWaste
+# Lancer scan CutCosts
 curl -X POST http://localhost:8000/api/v1/scans/ \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1237,7 +1237,7 @@ aws cloudwatch get-metric-statistics \
 
 ## ✅ Validation Finale
 
-CloudWaste atteint **100% de couverture** pour AWS EBS Volumes avec :
+CutCosts atteint **100% de couverture** pour AWS EBS Volumes avec :
 
 ✅ **10 scénarios implémentés** (6 Phase 1 + 4 Phase 2)
 ✅ **~770 lignes de code** de détection avancée CloudWatch
@@ -1248,7 +1248,7 @@ CloudWaste atteint **100% de couverture** pour AWS EBS Volumes avec :
 
 ### Affirmation commerciale :
 
-> **"CloudWaste détecte 100% des scénarios de gaspillage pour AWS EBS Volumes, incluant les optimisations avancées basées sur les métriques CloudWatch temps réel. Nous identifions jusqu'à $655/mois d'économies par volume (migration io1 → gp3) avec des recommandations actionnables automatiques."**
+> **"CutCosts détecte 100% des scénarios de gaspillage pour AWS EBS Volumes, incluant les optimisations avancées basées sur les métriques CloudWatch temps réel. Nous identifions jusqu'à $655/mois d'économies par volume (migration io1 → gp3) avec des recommandations actionnables automatiques."**
 
 ### Prochaines étapes recommandées :
 

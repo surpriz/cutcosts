@@ -1,6 +1,6 @@
-# CloudWaste Backend
+# CutCosts Backend
 
-FastAPI backend application for CloudWaste multi-cloud orphan resource detection platform.
+FastAPI backend application for CutCosts multi-cloud orphan resource detection platform.
 
 ---
 
@@ -84,7 +84,7 @@ API will be available at:
 
 ## Database Access
 
-CloudWaste uses **PostgreSQL running in Docker**.
+CutCosts uses **PostgreSQL running in Docker**.
 
 ### Quick Access
 
@@ -420,7 +420,7 @@ pytest -x
 
 ```bash
 # Application
-APP_NAME=CloudWaste
+APP_NAME=CutCosts
 DEBUG=True
 SECRET_KEY=your-secret-key
 

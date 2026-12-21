@@ -183,10 +183,10 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
           >
             Si le problème persiste, contactez{" "}
             <a
-              href="mailto:support@cloudwaste.com"
+              href="mailto:support@cutcosts.tech"
               style={{ color: "white", textDecoration: "underline" }}
             >
-              support@cloudwaste.com
+              support@cutcosts.tech
             </a>
           </p>
         </div>

@@ -15,7 +15,7 @@ celery_app = Celery(
     "cloudwaste",
     broker=str(settings.REDIS_URL),
     backend=str(settings.REDIS_URL),
-    include=["app.workers.tasks"],
+    include=["app.workers.tasks", "app.workers.ml_tasks"],
 )
 
 # Celery configuration
@@ -48,6 +48,10 @@ celery_app.conf.beat_schedule = {
     "update-pricing-cache": {
         "task": "app.workers.tasks.update_pricing_cache",
         "schedule": crontab(hour=2, minute=0),  # Every day at 2:00 AM UTC
+    },
+    "cleanup-old-ml-data": {
+        "task": "app.workers.ml_tasks.cleanup_old_ml_data",
+        "schedule": crontab(hour=4, minute=0),  # Every day at 4:00 AM UTC (3-year retention)
     },
 }
 

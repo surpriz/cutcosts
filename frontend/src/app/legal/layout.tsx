@@ -62,7 +62,7 @@ export default function LegalLayout({
 
               <div className="mt-6 pt-6 border-t border-gray-200">
                 <p className="text-xs text-gray-500 px-2">
-                  Last updated: January 2025
+                  Last updated: December 2026
                 </p>
               </div>
             </nav>
