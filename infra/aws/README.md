@@ -17,7 +17,8 @@ Any permission added here must also appear on the public "Security and data" pag
 The one-click link needs the template on a public S3 URL:
 
 ```bash
-aws s3 cp infra/aws/cutcosts-readonly-role.yaml s3://<bucket>/cutcosts-readonly-role.yaml
+aws s3 cp infra/aws/cutcosts-readonly-role.yaml s3://cutcosts-cfn-templates/cutcosts-readonly-role-v<N>.yaml --content-type text/yaml
+# then add the new key to the bucket policy (PublicTemplateOnly)
 ```
 
 Then set `AWS_ROLE_TEMPLATE_URL` and `CUTCOSTS_AWS_PRINCIPAL_ARN` on the backend and the workers. Version the file name if the template changes: customers who already deployed the old one keep it until they update the stack.
@@ -36,16 +37,17 @@ The principal in `CUTCOSTS_AWS_PRINCIPAL_ARN` needs only:
 
 A customer who renames the role needs that name allowed here too (or use `role/*`: the customer trust policy and the ExternalId still gate access).
 
-In production this principal is the **IAM role of the EC2 instance** (instance profile), so CutCosts holds no long-lived key at all:
+The production server is not on AWS, so this principal is an **IAM user** in the CutCosts AWS account (852815611543):
 
-1. Create a role `cutcosts-prod-instance` (trusted entity: EC2) with the policy above plus `pricing:GetProducts` for the pricing cache.
-2. Attach it to the production instance (EC2 → Actions → Security → Modify IAM role).
-3. Let the Docker containers reach the instance credentials (IMDSv2 needs one extra hop from a bridge network):
-   `aws ec2 modify-instance-metadata-options --instance-id <id> --http-tokens required --http-put-response-hop-limit 2`
-4. Leave `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` empty in `.env.prod`: the SDK then picks the instance role. Set `CUTCOSTS_AWS_PRINCIPAL_ARN` to the role ARN, e.g. `arn:aws:iam::<account>:role/cutcosts-prod-instance`.
-5. Check from inside the backend container: `python -c "import boto3; print(boto3.client('sts').get_caller_identity()['Arn'])"` must print an `assumed-role/cutcosts-prod-instance/...` ARN.
+- user `cutcosts-scanner`, no console access, policy `CutCostsScanner` (the statement above plus `pricing:GetProducts` for the pricing cache);
+- its access key lives only in `.env.prod` and `.env.staging` (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`), never in the database or the repository;
+- `CUTCOSTS_AWS_PRINCIPAL_ARN=arn:aws:iam::852815611543:user/cutcosts-scanner`;
+- rotate the key every 90 days: create the new key, update both `.env` files, redeploy, then delete the old key.
 
-Outside AWS (local, staging elsewhere), use a dedicated IAM user with the same policy and put its keys in `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. Never in the database.
+Check from inside a backend container:
+`python -c "import boto3; print(boto3.client('sts').get_caller_identity()['Arn'])"` must print the `user/cutcosts-scanner` ARN.
+
+The published template is `https://cutcosts-cfn-templates.s3.eu-north-1.amazonaws.com/cutcosts-readonly-role-v1.yaml`. Only that object is public (bucket policy), listing the bucket is refused.
 
 ## Checks
 
