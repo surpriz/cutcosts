@@ -6,8 +6,8 @@ import { useAccountStore } from "@/stores/useAccountStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { UpgradeDialog } from "@/components/subscription";
 import { accountsAPI } from "@/lib/api";
+import { AWS_SCAN_POLICY_JSON } from "@/lib/security/facts";
 import { Plus, Trash2, RefreshCw, CheckCircle, XCircle, HelpCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Edit, Info, AlertCircle } from "lucide-react";
-import { AWS_IAM_POLICY_JSON } from "@/lib/awsPolicy";
 
 export default function AccountsPage() {
   const { accounts, fetchAccounts, deleteAccount, isLoading } = useAccountStore();
@@ -193,7 +193,7 @@ function AccountCard({ account, onEdit, onDelete }: any) {
 function AWSCredentialsHelp() {
   const [copiedPolicy, setCopiedPolicy] = useState(false);
 
-  const iamPolicy = AWS_IAM_POLICY_JSON;
+  const iamPolicy = AWS_SCAN_POLICY_JSON;
 
   const copyPolicy = () => {
     navigator.clipboard.writeText(iamPolicy);

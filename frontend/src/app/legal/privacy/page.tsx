@@ -347,7 +347,7 @@ export default function PrivacyPolicyPage() {
         <h3 className="text-xl font-semibold text-gray-900 mt-6 mb-3">5.1 Service Providers</h3>
         <ul className="space-y-2">
           <li>
-            <strong>Hosting:</strong> Amazon Web Services (AWS Europe (Paris) region, France), for infrastructure
+            <strong>Hosting:</strong> Amazon Web Services, Stockholm region (eu-north-1), Sweden (for infrastructure)
           </li>
           <li>
             <strong>Email:</strong> Amazon SES (AWS Europe (Stockholm) region, Sweden), for transactional emails
@@ -440,7 +440,7 @@ export default function PrivacyPolicyPage() {
       <section id="international-transfers" className="mb-12">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">8. International Data Transfers</h2>
         <p>
-          Your data is stored in: <strong>France (AWS Europe (Paris) region)</strong>
+          Your data is stored in: <strong>Sweden (AWS Europe (Stockholm) region, eu-north-1)</strong>
         </p>
         <p className="mt-4">
           Some of the providers listed in section 5 (Stripe, Google, Sentry, Anthropic) may process data outside the EU/EEA. In that case, we ensure adequate protection through:

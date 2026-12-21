@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Shield, FileText, Cookie, Scale, Mail, Lock } from "lucide-react";
+import { Shield, ShieldCheck, FileText, Cookie, Scale, Mail } from "lucide-react";
 
 export function Footer() {
   const t = useTranslations("security");
@@ -70,8 +70,8 @@ export function Footer() {
                   href="/security"
                   className="text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-2"
                 >
-                  <Lock className="w-4 h-4" />
-                  {t("title")}
+                  <ShieldCheck className="w-4 h-4" />
+                  {t("footerLink")}
                 </Link>
               </li>
               <li>

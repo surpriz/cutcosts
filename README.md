@@ -304,7 +304,7 @@ CutCosts detects **25 types of orphaned AWS resources** + **Azure managed disks*
 
 ### Required AWS IAM Permissions (Read-Only)
 
-The policy lives in `frontend/src/lib/awsPolicy.ts`. The connection screen, the in-app docs and the public `/security` page all read it from there, so edit it in that file only. Metadata only: no `s3:GetObject`, no `lambda:GetFunction`.
+The policy lives in a single file, `frontend/src/lib/security/aws-scan-policy.json`. The account setup screen and the public `/security` page both read it, and the CloudFormation template (V0-04) must be generated from it. Edit the permissions there, nowhere else.
 
 ### Required Azure Permissions (Read-Only)
 

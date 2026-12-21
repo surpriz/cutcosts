@@ -1,25 +1,29 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { LandingNav } from "@/components/landing";
 import { Footer } from "@/components/layout/Footer";
-import { AWS_POLICY_ACTIONS } from "@/lib/awsPolicy";
+import {
+  AWS_SCAN_POLICY_JSON,
+  HOSTING,
+  LEGACY_KEYS_IN_USE,
+  RETENTION_DAYS_AFTER_DELETION,
+  awsActionsByService,
+} from "@/lib/security/facts";
 
-/**
- * Public "Security and data" page (V0-03). Server-rendered so buyers,
- * search engines and agents read it without JavaScript. Permissions come
- * from the same constant as the connection screen.
- */
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("security.meta");
-  return { title: t("title"), description: t("description") };
+  const t = await getTranslations("security");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    alternates: { canonical: "https://cutcosts.tech/security" },
+  };
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 md:p-8">
-      <h2 className="mb-4 text-xl font-semibold text-zinc-50">{title}</h2>
-      <div className="space-y-3 text-zinc-300">{children}</div>
+    <section className="space-y-4">
+      <h2 className="text-xl font-semibold text-zinc-50">{title}</h2>
+      {children}
     </section>
   );
 }
@@ -36,86 +40,109 @@ function List({ items }: { items: string[] }) {
 
 export default async function SecurityPage() {
   const t = await getTranslations("security");
+  const services = awsActionsByService();
+  const locale = await getLocale();
+  const country = new Intl.DisplayNames([locale], { type: "region" }).of(HOSTING.countryCode);
 
   return (
     <main className="flex min-h-screen flex-col bg-landing-deep">
       <LandingNav />
-      <div className="mx-auto w-full max-w-4xl px-4 pb-24 pt-32 sm:px-6 lg:px-8">
-        <h1 className="mb-4 text-4xl font-bold text-zinc-50">{t("title")}</h1>
-        <p className="mb-12 text-lg text-zinc-400">{t("intro")}</p>
+      <article className="mx-auto w-full max-w-3xl space-y-12 px-4 pb-20 pt-32 text-zinc-400 sm:px-6">
+        <header className="space-y-4">
+          <h1 className="text-3xl font-bold text-zinc-50 sm:text-4xl">{t("title")}</h1>
+          <p className="text-lg">{t("intro")}</p>
+          <p className="text-sm text-zinc-500">{t("lastUpdated")}</p>
+        </header>
 
-        <div className="space-y-8">
-          <Section title={t("access.title")}>
-            <p>{t("access.keys")}</p>
-            <p>{t("access.role")}</p>
-            <p>{t("access.revoke")}</p>
-          </Section>
+        <Section title={t("connection.title")}>
+          {LEGACY_KEYS_IN_USE && (
+            <>
+              <p>{t("connection.current")}</p>
+              <p>{t("connection.stored")}</p>
+              <p>{t("connection.frozen")}</p>
+            </>
+          )}
+          <p>{t("connection.revoke")}</p>
+        </Section>
 
-          <Section title={t("permissions.title")}>
-            <p>{t("permissions.intro")}</p>
-            <p className="font-medium text-zinc-50">{t("permissions.noWrite")}</p>
-            <p className="font-medium text-zinc-50">{t("permissions.noContent")}</p>
-            <p>{t("permissions.s3")}</p>
-            <p>{t("permissions.lambda")}</p>
-            <ul
-              data-testid="aws-permissions"
-              className="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 rounded-xl bg-zinc-950/60 p-4 font-mono text-sm text-cyan-300 sm:grid-cols-2"
-            >
-              {AWS_POLICY_ACTIONS.map((action) => (
-                <li key={action}>{action}</li>
-              ))}
-            </ul>
-          </Section>
+        <Section title={t("permissions.title")}>
+          <p>{t("permissions.intro")}</p>
+          <div className="overflow-x-auto rounded-lg border border-zinc-800">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-zinc-900 text-zinc-300">
+                <tr>
+                  <th scope="col" className="px-4 py-2 font-medium">{t("permissions.service")}</th>
+                  <th scope="col" className="px-4 py-2 font-medium">{t("permissions.actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {services.map(([service, actions]) => (
+                  <tr key={service} className="border-t border-zinc-800 align-top">
+                    <td className="px-4 py-2 font-mono text-zinc-200">{service}</td>
+                    <td className="px-4 py-2">
+                      <ul className="space-y-1 font-mono text-xs">
+                        {actions.map((action) => (
+                          <li key={action}>{action}</li>
+                        ))}
+                      </ul>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <details className="rounded-lg border border-zinc-800 bg-zinc-950">
+            <summary className="cursor-pointer px-4 py-2 text-sm text-zinc-300">
+              {t("permissions.rawPolicy")}
+            </summary>
+            <pre className="overflow-x-auto px-4 pb-4 font-mono text-xs text-zinc-300">
+              {AWS_SCAN_POLICY_JSON}
+            </pre>
+          </details>
+          {LEGACY_KEYS_IN_USE && <p>{t("permissions.olderPolicy")}</p>}
+          <p>{t("permissions.otherProviders")}</p>
+        </Section>
 
-          <Section title={t("reads.title")}>
-            <List items={[t("reads.item1"), t("reads.item2"), t("reads.item3")]} />
-          </Section>
+        <Section title={t("hosting.title")}>
+          <p>{t("hosting.body", { ...HOSTING, country: country ?? HOSTING.countryCode })}</p>
+          <h3 className="font-medium text-zinc-200">{t("hosting.thirdPartiesTitle")}</h3>
+          <List
+            items={[t("hosting.anthropic"), t("hosting.stripe"), t("hosting.sentry"), t("hosting.google")]}
+          />
+        </Section>
 
-          <Section title={t("stored.title")}>
-            <List
-              items={[
-                t("stored.item1"),
-                t("stored.item2"),
-                t("stored.item3"),
-                t("stored.item4"),
-                t("stored.item5"),
-              ]}
-            />
-          </Section>
+        <Section title={t("stored.title")}>
+          <List
+            items={[
+              t("stored.account"),
+              t("stored.cloudAccounts"),
+              t("stored.resources"),
+              t("stored.findings"),
+              t("stored.chat"),
+              t("stored.billing"),
+            ]}
+          />
+        </Section>
 
-          <Section title={t("notStored.title")}>
-            <List items={[t("notStored.item1"), t("notStored.item2"), t("notStored.item3")]} />
-          </Section>
+        <Section title={t("notStored.title")}>
+          <List
+            items={[
+              t("notStored.objects"),
+              t("notStored.databases"),
+              t("notStored.code"),
+              t("notStored.logs"),
+              t("notStored.cards"),
+            ]}
+          />
+        </Section>
 
-          <Section title={t("where.title")}>
-            <p>{t("where.hosting")}</p>
-            <p>{t("where.email")}</p>
-            <p>
-              {t("where.processors")}{" "}
-              <Link href="/legal/privacy#data-sharing" className="text-cyan-400 hover:underline">
-                {t("privacyLink")}
-              </Link>
-            </p>
-          </Section>
-
-          <Section title={t("retention.title")}>
-            <List
-              items={[
-                t("retention.keys"),
-                t("retention.scans"),
-                t("retention.chat"),
-                t("retention.ml"),
-                t("retention.unverified"),
-                t("retention.account"),
-              ]}
-            />
-          </Section>
-
-          <Section title={t("contact.title")}>
-            <p>{t("contact.text")}</p>
-          </Section>
-        </div>
-      </div>
+        <Section title={t("retention.title")}>
+          <p>{t("retention.active")}</p>
+          <p>{t("retention.cloudAccount")}</p>
+          <p>{t("retention.account", { days: RETENTION_DAYS_AFTER_DELETION })}</p>
+          <p>{t("retention.anonymized")}</p>
+        </Section>
+      </article>
       <Footer />
     </main>
   );

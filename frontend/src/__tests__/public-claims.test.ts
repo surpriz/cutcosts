@@ -34,6 +34,8 @@ const BANNED: Array<[string, RegExp]> = [
   ["template placeholder", /\[(YOUR|Your|SIRET|CITY|EU \/)[^\]]*\]/],
   ["former US host", /Database Mart|yourserver|League City/],
   ["analytics we do not run", /Google Analytics|\b_ga\b/],
+  // Production runs in AWS eu-north-1 (Stockholm), nowhere else
+  ["wrong hosting region", /\bParis\b|eu-west-3/],
 ];
 
 // Marketing pages only: the legal pages still describe accounts connected

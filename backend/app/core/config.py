@@ -141,6 +141,10 @@ class Settings(BaseSettings):
     # stored secret: existing accounts keep scanning, new ones are refused.
     ENABLED_PROVIDERS: str = "aws"
 
+    # Value of 1 EUR in USD, used to rank findings in euros. Stopgap until a
+    # dated rate source arrives with V0-12. Kept as a string, parsed to Decimal.
+    FX_USD_PER_EUR: str = "1.08"
+
     @property
     def enabled_providers(self) -> frozenset[str]:
         """Providers that accept new connections."""
@@ -183,7 +187,8 @@ class Settings(BaseSettings):
 
         # Get APP_ENV from the validation context
         app_env = info.data.get("APP_ENV", "development")
-        is_production = app_env == "production"
+        # Staging is public too: same HTTPS rule as production.
+        is_production = app_env in ("production", "staging")
 
         validated_origins = []
 

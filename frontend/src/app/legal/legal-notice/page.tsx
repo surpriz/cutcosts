@@ -119,7 +119,7 @@ export default function LegalNoticePage() {
           <p className="text-gray-900 mt-2">
             <strong>Address:</strong>
           </p>
-          <p className="text-gray-700 ml-4">38 Avenue John F. Kennedy</p>
+          <p className="text-gray-700 ml-4">38 avenue John F. Kennedy</p>
           <p className="text-gray-700 ml-4">L-1855 Luxembourg</p>
           <p className="text-gray-700 ml-4">Luxembourg</p>
           <p className="text-gray-900 mt-4">
@@ -132,8 +132,8 @@ export default function LegalNoticePage() {
 
         <div className="not-prose bg-blue-50 border border-blue-200 rounded-lg p-4 mt-4">
           <p className="text-blue-900 text-sm">
-            <strong>Server Location:</strong> The CutCosts application is hosted on servers located in{" "}
-            <strong>France (AWS Europe (Paris) region)</strong>.
+            <strong>Server Location:</strong> The CutCosts application and its database are hosted in the AWS{" "}
+            <strong>Stockholm region (eu-north-1), Sweden</strong>, inside the European Union.
           </p>
         </div>
       </section>

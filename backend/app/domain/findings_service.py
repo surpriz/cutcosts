@@ -29,7 +29,7 @@ from app.domain.enums import (
 from app.domain.fix_guidance import FixGuidance
 from app.domain.money import DEFAULT_DISPLAY_CURRENCY, FxRates, Money, convert
 from app.domain.scoring import priority_score
-from app.models.finding import Finding, SavingsLedger
+from app.models.finding import Finding, Resource, SavingsLedger
 
 
 class FindingRuleError(ValueError):
@@ -181,26 +181,34 @@ async def resolve_missing(
     seen_dedup_keys: Collection[str],
     control_ids: Collection[str],
     scan_complete: bool,
+    regions: Collection[str] | None = None,
     now: datetime | None = None,
 ) -> list[Finding]:
     """Resolve the findings a complete scan did not see again.
 
     Only the controls that actually ran (``control_ids``) are considered, and
     only when the scan finished without error: a partial scan proves nothing.
+    ``regions``, when given, limits resolution to resources in those regions:
+    a finding in a region the scan did not visit stays as it is.
     """
     if not scan_complete or not control_ids:
+        return []
+    if regions is not None and not regions:
         return []
 
     resolved_at = now or utcnow()
     seen = set(seen_dedup_keys)
-    result = await db.execute(
-        select(Finding).where(
-            Finding.organization_id == organization_id,
-            Finding.cloud_account_id == cloud_account_id,
-            Finding.control_id.in_(list(control_ids)),
-            Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
-        )
+    query = select(Finding).where(
+        Finding.organization_id == organization_id,
+        Finding.cloud_account_id == cloud_account_id,
+        Finding.control_id.in_(list(control_ids)),
+        Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
     )
+    if regions is not None:
+        query = query.join(Resource, Resource.id == Finding.resource_id).where(
+            Resource.region.in_(list(regions))
+        )
+    result = await db.execute(query)
     resolved: list[Finding] = []
     for finding in result.scalars().all():
         if finding.dedup_key in seen:
