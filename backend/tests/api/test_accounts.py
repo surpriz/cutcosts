@@ -16,93 +16,39 @@ class TestAccountsAPI:
     """Test cloud accounts API endpoints."""
 
     @pytest.mark.asyncio
-    @patch("app.api.v1.accounts.validate_aws_credentials")
-    async def test_create_aws_account_success(
+    async def test_create_aws_account_with_keys_is_refused(
         self,
-        mock_validate,
         authenticated_async_client: AsyncClient,
-        test_user: User,
         free_subscription_plan,  # Required for subscription limits check
     ):
-        """Test creating an AWS cloud account with valid credentials."""
-        # Mock successful AWS validation
-        mock_validate.return_value = {
-            "account_id": "123456789012",
-            "arn": "arn:aws:iam::123456789012:user/test",
-        }
-
+        """V0-04: AWS keys are no longer accepted for a new account."""
         account_data = {
             "provider": "aws",
             "account_name": "Test AWS Account",
             "account_identifier": "123456789012",
             "aws_access_key_id": "AKIAIOSFODNN7EXAMPLE",
             "aws_secret_access_key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-            "regions": ["us-east-1", "eu-west-1"],
         }
 
-        response = await authenticated_async_client.post(
-            "/api/v1/accounts/", json=account_data
-        )
+        response = await authenticated_async_client.post("/api/v1/accounts/", json=account_data)
 
-        assert response.status_code == 201
-        data = response.json()
-        assert data["provider"] == "aws"
-        assert data["account_name"] == "Test AWS Account"
-        assert data["account_identifier"] == "123456789012"
-        assert data["regions"] == ["us-east-1", "eu-west-1"]
-        # Credentials should not be returned
-        assert "aws_access_key_id" not in data
-        assert "credentials_encrypted" not in data
+        assert response.status_code == 400
+        assert "/accounts/aws/role" in response.json()["detail"]
 
     @pytest.mark.asyncio
-    async def test_create_account_missing_aws_credentials(
-        self,
-        authenticated_async_client: AsyncClient,
-        free_subscription_plan,  # Required for subscription limits check
-    ):
-        """Test creating AWS account without credentials returns 400."""
-        account_data = {
-            "provider": "aws",
-            "account_name": "Test AWS",
-            "account_identifier": "123456789012",
-            # Missing AWS credentials
-        }
-
-        response = await authenticated_async_client.post(
-            "/api/v1/accounts/", json=account_data
+    async def test_validate_aws_keys_endpoint_is_retired(self, async_client: AsyncClient):
+        response = await async_client.post(
+            "/api/v1/accounts/validate-credentials",
+            json={
+                "provider": "aws",
+                "account_name": "x",
+                "account_identifier": "123456789012",
+                "aws_access_key_id": "AKIAIOSFODNN7EXAMPLE",
+                "aws_secret_access_key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+            },
         )
 
         assert response.status_code == 400
-        assert "required" in response.json()["detail"].lower()
-
-    @pytest.mark.asyncio
-    @patch("app.api.v1.accounts.validate_aws_credentials")
-    async def test_create_account_invalid_aws_credentials(
-        self,
-        mock_validate,
-        authenticated_async_client: AsyncClient,
-        free_subscription_plan,  # Required for subscription limits check
-    ):
-        """Test creating AWS account with invalid credentials returns 400."""
-        # Mock AWS validation failure
-        from app.services.aws_validator import AWSValidationError
-
-        mock_validate.side_effect = AWSValidationError("Invalid credentials")
-
-        account_data = {
-            "provider": "aws",
-            "account_name": "Test AWS",
-            "account_identifier": "123456789012",
-            "aws_access_key_id": "AKIAINVALIDKEY123",
-            "aws_secret_access_key": "invalidSecret123456789012345678901234",
-        }
-
-        response = await authenticated_async_client.post(
-            "/api/v1/accounts/", json=account_data
-        )
-
-        assert response.status_code == 400
-        assert "validation failed" in response.json()["detail"].lower()
 
     @pytest.mark.asyncio
     async def test_list_cloud_accounts(

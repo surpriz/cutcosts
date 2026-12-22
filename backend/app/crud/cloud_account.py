@@ -72,13 +72,8 @@ async def create_cloud_account(
     credentials_dict = {}
 
     if account_in.provider == "aws":
-        if not account_in.aws_access_key_id or not account_in.aws_secret_access_key:
-            raise ValueError("AWS credentials (access_key_id and secret_access_key) are required")
-
-        credentials_dict = {
-            "access_key_id": account_in.aws_access_key_id,
-            "secret_access_key": account_in.aws_secret_access_key,
-        }
+        # V0-04: AWS connects by role (api/v1/aws_connection.py), never by stored keys.
+        raise ValueError("New AWS accounts connect by role, not by access keys")
     elif account_in.provider == "azure":
         if (
             not account_in.azure_tenant_id
@@ -238,6 +233,12 @@ async def update_cloud_account(
         update_data.pop("microsoft365_tenant_id", None)
         update_data.pop("microsoft365_client_id", None)
         update_data.pop("microsoft365_client_secret", None)
+
+    if (
+        "credentials_encrypted" in update_data
+        and db_account.connection_method == ConnectionMethod.ROLE.value
+    ):
+        raise ValueError("An account connected by role cannot store credentials")
 
     # Update fields
     for field, value in update_data.items():

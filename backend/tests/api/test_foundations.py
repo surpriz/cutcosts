@@ -3,7 +3,6 @@
 import logging
 import re
 from pathlib import Path
-from unittest.mock import patch
 
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -72,17 +71,27 @@ class TestProviderFreeze:
         accounts = (await db_session.execute(select(CloudAccount))).scalars().all()
         assert accounts == []
 
-    @patch("app.api.v1.accounts.validate_aws_credentials")
-    async def test_aws_is_accepted_attached_to_the_organization_and_audited(
+    async def test_aws_keys_are_refused_and_nothing_is_stored(
         self,
-        mock_validate,
+        authenticated_async_client: AsyncClient,
+        db_session: AsyncSession,
+    ) -> None:
+        response = await authenticated_async_client.post("/api/v1/accounts/", json=AWS_ACCOUNT)
+
+        assert response.status_code == 400
+        assert "role" in response.json()["detail"]
+        assert (await db_session.execute(select(CloudAccount))).scalars().all() == []
+
+    async def test_aws_role_account_is_attached_to_the_organization_and_audited(
+        self,
         authenticated_async_client: AsyncClient,
         db_session: AsyncSession,
         test_user: User,
     ) -> None:
-        mock_validate.return_value = {"account_id": "123456789012", "arn": "arn:aws:iam::1:user/t"}
-
-        response = await authenticated_async_client.post("/api/v1/accounts/", json=AWS_ACCOUNT)
+        response = await authenticated_async_client.post(
+            "/api/v1/accounts/aws/role",
+            json={"aws_account_id": "123456789012", "account_name": "Prod"},
+        )
 
         assert response.status_code == 201
         organization = await get_organization_for_user(db_session, test_user.id)
@@ -90,26 +99,25 @@ class TestProviderFreeze:
         account = (await db_session.execute(select(CloudAccount))).scalar_one()
         assert account.organization_id == organization.id
         assert account.client_id is not None
-        assert account.connection_method == "legacy_keys"
+        assert account.connection_method == "role"
 
         entry = (await db_session.execute(select(AuditLog))).scalar_one()
         assert entry.organization_id == organization.id
-        assert entry.action == "cloud_account.connected"
+        assert entry.action == "cloud_account.role_issued"
         assert entry.target == str(account.id)
         assert entry.actor == str(test_user.id)
-        assert "secret" not in str(entry.details).lower()
-        assert AWS_ACCOUNT["aws_access_key_id"] not in str(entry.details)
+        assert account.external_id not in str(entry.details)
 
-    @patch("app.api.v1.accounts.validate_aws_credentials")
     async def test_deleting_an_account_is_audited(
         self,
-        mock_validate,
         authenticated_async_client: AsyncClient,
         db_session: AsyncSession,
     ) -> None:
-        mock_validate.return_value = {"account_id": "123456789012", "arn": "arn:aws:iam::1:user/t"}
-        created = await authenticated_async_client.post("/api/v1/accounts/", json=AWS_ACCOUNT)
-        account_id = created.json()["id"]
+        created = await authenticated_async_client.post(
+            "/api/v1/accounts/aws/role",
+            json={"aws_account_id": "123456789012", "account_name": "Prod"},
+        )
+        account_id = created.json()["account"]["id"]
 
         response = await authenticated_async_client.delete(f"/api/v1/accounts/{account_id}")
 
@@ -118,7 +126,7 @@ class TestProviderFreeze:
             row.action
             for row in (await db_session.execute(select(AuditLog).order_by(AuditLog.at))).scalars()
         ]
-        assert sorted(actions) == ["cloud_account.connected", "cloud_account.deleted"]
+        assert sorted(actions) == ["cloud_account.deleted", "cloud_account.role_issued"]
 
 
 class TestNoSecretInLogs:

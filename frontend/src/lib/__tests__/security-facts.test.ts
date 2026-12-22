@@ -1,12 +1,10 @@
 import en from "../../../messages/en.json";
 import {
-  AWS_SCAN_POLICY,
-  AWS_SCAN_POLICY_JSON,
+  AWS_ROLE,
   HOSTING,
   LEGACY_KEYS_IN_USE,
   RETENTION_DAYS_AFTER_DELETION,
   awsActionsByService,
-  awsPolicyActions,
 } from "../security/facts";
 
 // Verbs that change something in the customer's account.
@@ -27,36 +25,41 @@ const CONTENT_READS = [
   /^kinesis:GetRecords$/,
 ];
 
-describe("AWS scan policy", () => {
-  const actions = awsPolicyActions();
+describe("AWS role permissions", () => {
+  const actions = [...AWS_ROLE.allow];
+  const denied = [...AWS_ROLE.deny];
 
-  it("only allows, on every resource", () => {
-    for (const statement of AWS_SCAN_POLICY.Statement) {
-      expect(statement.Effect).toBe("Allow");
-    }
-    expect(actions.length).toBeGreaterThan(0);
+  it("uses ViewOnlyAccess and SecurityAudit, never ReadOnlyAccess", () => {
+    expect([...AWS_ROLE.managedPolicies]).toEqual(["ViewOnlyAccess", "SecurityAudit"]);
   });
 
-  it("has no full wildcard and no duplicate", () => {
-    expect(actions).not.toContain("*");
-    expect(actions.filter((a) => a.endsWith(":*"))).toEqual([]);
+  it("adds no wildcard and no duplicate", () => {
+    expect(actions.filter((a) => a.includes("*"))).toEqual([]);
     expect(new Set(actions).size).toBe(actions.length);
   });
 
-  it("contains no write action", () => {
+  it("adds no write action", () => {
     const writes = actions.filter((a) => WRITE_VERBS.test(a.split(":")[1] ?? ""));
     expect(writes).toEqual([]);
   });
 
-  it("never reads the contents of customer data", () => {
+  it("adds no read of customer data contents", () => {
     const contentReads = actions.filter((a) => CONTENT_READS.some((re) => re.test(a)));
     expect(contentReads).toEqual([]);
   });
 
-  it("is listed in full on the security page", () => {
-    const listed = awsActionsByService().flatMap(([, group]) => group);
-    expect(listed).toEqual(actions);
-    expect(JSON.parse(AWS_SCAN_POLICY_JSON)).toEqual(AWS_SCAN_POLICY);
+  it("explicitly denies the main content reads", () => {
+    for (const action of [
+      "s3:GetObject",
+      "lambda:GetFunction",
+      "dynamodb:Scan",
+      "secretsmanager:GetSecretValue",
+      "ssm:GetParameter",
+      "logs:GetLogEvents",
+      "kinesis:GetRecords",
+    ]) {
+      expect(denied).toContain(action);
+    }
   });
 
   it("groups actions by service prefix", () => {

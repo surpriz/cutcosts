@@ -16,6 +16,7 @@ x-backend-env: &backend-env
     - ../.env.staging
   environment:
     - APP_ENV=staging
+    - AUTO_VERIFY_EMAILS=true  # staging sends no email
     - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-cutcosts}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cutcosts_staging}
     - REDIS_URL=redis://redis:6379/0
     - CELERY_BROKER_URL=redis://redis:6379/0

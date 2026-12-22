@@ -12,6 +12,8 @@ from app.core.rate_limit import api_default_limit
 from app.core.subscription_dependencies import check_cloud_account_limit
 from app.core.tenancy import get_owned_or_404
 from app.crud import cloud_account as cloud_account_crud
+from app.domain.enums import ConnectionMethod
+from app.providers.aws_session import AWSRoleError, role_target_for, verify_role
 from app.models.cloud_account import CloudAccount as CloudAccountModel
 from app.models.organization import Organization
 from app.models.user import User
@@ -33,6 +35,11 @@ from app.services.microsoft365_validator import (
 )
 
 router = APIRouter()
+
+AWS_KEYS_RETIRED = (
+    "AWS accounts no longer connect with access keys. "
+    "Use the one-click role connection: POST /api/v1/accounts/aws/role."
+)
 
 
 @router.post(
@@ -173,32 +180,9 @@ async def create_cloud_account(
             ),
         )
 
-    # Validate credentials before storing
+    # Validate credentials before storing. AWS connects by role only (V0-04).
     if account_in.provider == "aws":
-        if not account_in.aws_access_key_id or not account_in.aws_secret_access_key:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="AWS Access Key ID and Secret Access Key are required for AWS accounts",
-            )
-
-        # Validate AWS credentials
-        try:
-            credentials = AWSCredentials(
-                access_key_id=account_in.aws_access_key_id,
-                secret_access_key=account_in.aws_secret_access_key,
-                region=account_in.regions[0] if account_in.regions else "us-east-1",
-            )
-            account_info = await validate_aws_credentials(credentials)
-
-            # Optionally update account_identifier with actual AWS account ID
-            if not account_in.account_identifier:
-                account_in.account_identifier = account_info["account_id"]
-
-        except AWSValidationError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"AWS credentials validation failed: {str(e)}",
-            )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=AWS_KEYS_RETIRED)
 
     elif account_in.provider == "azure":
         if (
@@ -384,31 +368,7 @@ async def validate_credentials_before_creation(
         HTTPException: If validation fails or required fields are missing
     """
     if credentials_data.provider == "aws":
-        if not credentials_data.aws_access_key_id or not credentials_data.aws_secret_access_key:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="AWS Access Key ID and Secret Access Key are required",
-            )
-
-        credentials = AWSCredentials(
-            access_key_id=credentials_data.aws_access_key_id,
-            secret_access_key=credentials_data.aws_secret_access_key,
-            region=credentials_data.regions[0] if credentials_data.regions else "us-east-1",
-        )
-
-        try:
-            account_info = await validate_aws_credentials(credentials)
-            return {
-                "valid": True,
-                "provider": "aws",
-                "account_id": account_info["account_id"],
-                "message": f"✅ AWS credentials are valid! Account ID: {account_info['account_id']}",
-            }
-        except AWSValidationError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"❌ AWS validation failed: {str(e)}",
-            )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=AWS_KEYS_RETIRED)
 
     elif credentials_data.provider == "azure":
         if not all([
@@ -749,7 +709,20 @@ async def update_cloud_account(
         db, CloudAccountModel, account_id, organization.id, detail="Cloud account not found"
     )
 
-    # If updating AWS credentials, validate them
+    # An account connected by role never receives a stored secret (rule 7.2).
+    secret_fields = {
+        name
+        for name in account_in.model_fields_set
+        if name.startswith(("aws_", "azure_", "gcp_", "microsoft365_"))
+        and getattr(account_in, name)
+    }
+    if account.connection_method == ConnectionMethod.ROLE.value and secret_fields:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This account is connected by role and takes no credentials.",
+        )
+
+    # Legacy key accounts may still rotate their keys until they move to a role.
     if account_in.aws_access_key_id and account_in.aws_secret_access_key:
         try:
             credentials = AWSCredentials(
@@ -952,6 +925,16 @@ async def validate_cloud_account(
     account = await get_owned_or_404(
         db, CloudAccountModel, account_id, organization.id, detail="Cloud account not found"
     )
+
+    if account.connection_method == ConnectionMethod.ROLE.value:
+        try:
+            account_info = await verify_role(role_target_for(account))
+        except AWSRoleError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Validation failed: {e}",
+            )
+        return {"status": "valid", "provider": "aws", "account_info": account_info}
 
     # Get decrypted credentials (internal use only)
     account_with_creds = await cloud_account_crud.get_decrypted_credentials(account)

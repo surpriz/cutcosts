@@ -6,7 +6,8 @@ import { useAccountStore } from "@/stores/useAccountStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { UpgradeDialog } from "@/components/subscription";
 import { accountsAPI } from "@/lib/api";
-import { AWS_SCAN_POLICY_JSON } from "@/lib/security/facts";
+import { useTranslations } from "next-intl";
+import { AWSRoleConnect } from "@/components/accounts/AWSRoleConnect";
 import { Plus, Trash2, RefreshCw, CheckCircle, XCircle, HelpCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Edit, Info, AlertCircle } from "lucide-react";
 
 export default function AccountsPage() {
@@ -16,6 +17,7 @@ export default function AccountsPage() {
   const [showUpgradeDialog, setShowUpgradeDialog] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<"aws" | "azure" | "gcp" | "microsoft365" | null>(null);
   const [editingAccount, setEditingAccount] = useState<any>(null);
+  const [resumeAccount, setResumeAccount] = useState<any>(null);
 
   useEffect(() => {
     fetchAccounts();
@@ -72,7 +74,16 @@ export default function AccountsPage() {
       )}
 
       {/* Add AWS Account Form */}
-      {selectedProvider === "aws" && <AddAWSAccountForm onClose={closeAddForm} />}
+      {selectedProvider === "aws" && <AWSRoleConnect onClose={closeAddForm} />}
+      {resumeAccount && (
+        <AWSRoleConnect
+          onClose={() => setResumeAccount(null)}
+          initial={{
+            accountId: resumeAccount.account_identifier,
+            accountName: resumeAccount.account_name,
+          }}
+        />
+      )}
 
       {/* Add Azure Account Form */}
       {selectedProvider === "azure" && <AddAzureAccountForm onClose={closeAddForm} />}
@@ -118,6 +129,7 @@ export default function AccountsPage() {
               account={account}
               onEdit={() => setEditingAccount(account)}
               onDelete={() => deleteAccount(account.id)}
+              onFinishSetup={() => setResumeAccount(account)}
             />
           ))}
         </div>
@@ -126,7 +138,10 @@ export default function AccountsPage() {
   );
 }
 
-function AccountCard({ account, onEdit, onDelete }: any) {
+function AccountCard({ account, onEdit, onDelete, onFinishSetup }: any) {
+  const tRole = useTranslations("awsRole");
+  const roleNotReady =
+    account.connection_method === "role" && account.connection_status !== "connected";
   const providerColors: any = {
     aws: "bg-orange-100 text-orange-700",
     azure: "bg-blue-100 text-blue-700",
@@ -168,6 +183,22 @@ function AccountCard({ account, onEdit, onDelete }: any) {
               Last scan: {new Date(account.last_scan_at).toLocaleDateString()}
             </p>
           )}
+          {roleNotReady && (
+            <div className="mt-3 flex items-center gap-2">
+              <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">
+                {tRole(account.connection_status === "error" ? "error" : "pending")}
+              </span>
+              <button
+                onClick={onFinishSetup}
+                className="text-sm font-medium text-blue-600 hover:underline"
+              >
+                {tRole("finishSetup")}
+              </button>
+            </div>
+          )}
+          {account.provider === "aws" && account.connection_method === "legacy_keys" && (
+            <p className="mt-2 text-xs text-amber-700">{tRole("legacyKeysNote")}</p>
+          )}
         </div>
         <div className="flex gap-2">
           <button
@@ -185,130 +216,6 @@ function AccountCard({ account, onEdit, onDelete }: any) {
             <Trash2 className="h-5 w-5" />
           </button>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function AWSCredentialsHelp() {
-  const [copiedPolicy, setCopiedPolicy] = useState(false);
-
-  const iamPolicy = AWS_SCAN_POLICY_JSON;
-
-  const copyPolicy = () => {
-    navigator.clipboard.writeText(iamPolicy);
-    setCopiedPolicy(true);
-    setTimeout(() => setCopiedPolicy(false), 2000);
-  };
-
-  return (
-    <div className="mb-6 rounded-xl border-2 border-green-200 bg-gradient-to-br from-green-50 to-blue-50 p-6">
-      <div className="flex items-start gap-3 mb-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-600 text-white shadow-md">
-          <HelpCircle className="h-6 w-6" />
-        </div>
-        <div>
-          <h3 className="text-lg font-bold text-gray-900">How to get your AWS credentials</h3>
-          <p className="text-sm text-gray-600 mt-1">Follow these steps to create a read-only IAM user</p>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        {/* Step 1 */}
-        <div className="flex gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-white font-bold text-sm flex-shrink-0">
-            1
-          </div>
-          <div className="flex-1">
-            <h4 className="font-semibold text-gray-900">Go to AWS IAM Console</h4>
-            <p className="text-sm text-gray-600 mt-1">
-              Search for "IAM" in AWS Console → Click "Users" → "Create user"
-            </p>
-            <a
-              href="https://console.aws.amazon.com/iam/home#/users"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-700 font-medium"
-            >
-              <ExternalLink className="h-4 w-4" />
-              Open IAM Console
-            </a>
-          </div>
-        </div>
-
-        {/* Step 2 */}
-        <div className="flex gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-white font-bold text-sm flex-shrink-0">
-            2
-          </div>
-          <div className="flex-1">
-            <h4 className="font-semibold text-gray-900">Create IAM User</h4>
-            <p className="text-sm text-gray-600 mt-1">
-              User name: <code className="bg-gray-200 px-2 py-0.5 rounded">cutcosts-scanner</code>
-              <br />
-              Access type: ✓ Programmatic access (NOT Console access)
-            </p>
-          </div>
-        </div>
-
-        {/* Step 3 */}
-        <div className="flex gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-600 text-white font-bold text-sm flex-shrink-0">
-            3
-          </div>
-          <div className="flex-1">
-            <h4 className="font-semibold text-gray-900">Attach Read-Only Policy</h4>
-            <p className="text-sm text-gray-600 mt-1">
-              Click "Create policy" → Select JSON tab → Paste this policy:
-            </p>
-            <div className="mt-2 relative">
-              <pre className="bg-gray-900 text-green-400 p-4 rounded-lg text-xs overflow-x-auto">
-                {iamPolicy}
-              </pre>
-              <button
-                onClick={copyPolicy}
-                className="absolute top-2 right-2 flex items-center gap-1 rounded bg-gray-700 px-3 py-1 text-xs text-white hover:bg-gray-600 transition-colors"
-              >
-                <Copy className="h-3 w-3" />
-                {copiedPolicy ? "Copied!" : "Copy"}
-              </button>
-            </div>
-            <p className="text-xs text-gray-500 mt-2">
-              Policy name: <code className="bg-gray-200 px-2 py-0.5 rounded">CutCostsReadOnlyPolicy</code>
-            </p>
-          </div>
-        </div>
-
-        {/* Step 4 */}
-        <div className="flex gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-green-600 text-white font-bold text-sm flex-shrink-0">
-            4
-          </div>
-          <div className="flex-1">
-            <h4 className="font-semibold text-gray-900">Get Credentials & Account ID</h4>
-            <p className="text-sm text-gray-600 mt-1">
-              After creating the user, AWS will show:
-            </p>
-            <ul className="text-sm text-gray-600 mt-2 space-y-1 list-disc list-inside">
-              <li><strong>Access Key ID</strong>: AKIAIOSFODNN7EXAMPLE</li>
-              <li><strong>Secret Access Key</strong>: wJalrXUtnFEMI/...</li>
-            </ul>
-            <div className="mt-3 rounded-lg bg-amber-50 border border-amber-200 p-3">
-              <p className="text-xs text-amber-800 font-medium">
-                ⚠️ Save the Secret Key now - you won't see it again!
-              </p>
-            </div>
-            <p className="text-sm text-gray-600 mt-3">
-              <strong>Account ID</strong>: Click your name (top-right) → 12-digit number
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-6 rounded-lg bg-blue-50 border border-blue-200 p-4">
-        <p className="text-sm text-blue-900">
-          <strong>🔒 Security:</strong> CutCosts only uses READ-ONLY permissions. We never modify or delete your AWS resources.
-        </p>
       </div>
     </div>
   );
@@ -399,280 +306,10 @@ function ProviderSelector({ onSelectProvider, onClose }: { onSelectProvider: (pr
   );
 }
 
-function AddAWSAccountForm({ onClose }: { onClose: () => void }) {
-  const { createAccount, isLoading, error } = useAccountStore();
-  const [showHelp, setShowHelp] = useState(false);
-  const [isValidating, setIsValidating] = useState(false);
-  const [validationResult, setValidationResult] = useState<{
-    status: 'idle' | 'success' | 'error';
-    message: string;
-  } | null>(null);
-  const [formData, setFormData] = useState({
-    account_name: "",
-    account_identifier: "",
-    aws_access_key_id: "",
-    aws_secret_access_key: "",
-    regions: "us-east-1,eu-west-1,eu-central-1",
-    description: "",
-  });
-
-  const isFormValid = () => {
-    return !!(
-      formData.account_name &&
-      formData.account_identifier &&
-      formData.aws_access_key_id &&
-      formData.aws_secret_access_key
-    );
-  };
-
-  const handleTestConnection = async () => {
-    setIsValidating(true);
-    setValidationResult(null);
-
-    try {
-      const testData = {
-        provider: "aws" as const,
-        account_name: formData.account_name || "Test",
-        account_identifier: formData.account_identifier,
-        regions: formData.regions.split(",").map((r) => r.trim()).filter(Boolean),
-        aws_access_key_id: formData.aws_access_key_id,
-        aws_secret_access_key: formData.aws_secret_access_key,
-      };
-
-      const result = await accountsAPI.validateCredentials(testData);
-      setValidationResult({
-        status: 'success',
-        message: result.message,
-      });
-    } catch (error: any) {
-      setValidationResult({
-        status: 'error',
-        message: error.message || 'Validation failed',
-      });
-    } finally {
-      setIsValidating(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await createAccount({
-        provider: "aws",
-        account_name: formData.account_name,
-        account_identifier: formData.account_identifier,
-        aws_access_key_id: formData.aws_access_key_id,
-        aws_secret_access_key: formData.aws_secret_access_key,
-        regions: formData.regions.split(",").map((r) => r.trim()),
-        description: formData.description || undefined,
-      });
-      onClose();
-    } catch (err) {
-      // Error handled by store
-    }
-  };
-
-  return (
-    <div className="rounded-2xl border-2 border-blue-200 bg-white p-8 shadow-xl">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-          Add AWS Account
-        </h2>
-        <button
-          type="button"
-          onClick={() => setShowHelp(!showHelp)}
-          className="flex items-center gap-2 rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
-        >
-          <HelpCircle className="h-4 w-4" />
-          {showHelp ? "Hide" : "How to get credentials?"}
-          {showHelp ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-      </div>
-
-      {/* Help Section */}
-      {showHelp && <AWSCredentialsHelp />}
-
-      <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-        {error && (
-          <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 flex items-start gap-2">
-            <XCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Account Name *
-          </label>
-          <input
-            required
-            type="text"
-            value={formData.account_name}
-            onChange={(e) =>
-              setFormData({ ...formData, account_name: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
-            placeholder="Production AWS"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            AWS Account ID *
-            <span className="ml-2 text-xs font-normal text-gray-500">(12 digits)</span>
-          </label>
-          <input
-            required
-            type="text"
-            value={formData.account_identifier}
-            onChange={(e) =>
-              setFormData({ ...formData, account_identifier: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono"
-            placeholder="123456789012"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            AWS Access Key ID *
-          </label>
-          <input
-            required
-            type="text"
-            value={formData.aws_access_key_id}
-            onChange={(e) =>
-              setFormData({ ...formData, aws_access_key_id: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono text-sm"
-            placeholder="AKIAIOSFODNN7EXAMPLE"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            AWS Secret Access Key *
-          </label>
-          <input
-            required
-            type="password"
-            value={formData.aws_secret_access_key}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                aws_secret_access_key: e.target.value,
-              })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono text-sm"
-            placeholder="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Regions (comma-separated, max 3)
-          </label>
-          <input
-            type="text"
-            value={formData.regions}
-            onChange={(e) =>
-              setFormData({ ...formData, regions: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono"
-            placeholder="us-east-1,eu-west-1,eu-central-1"
-          />
-          <p className="mt-2 text-xs text-gray-500">
-            💡 Tip: Limit to 3 regions for faster scans
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Description (optional)
-          </label>
-          <textarea
-            value={formData.description}
-            onChange={(e) =>
-              setFormData({ ...formData, description: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
-            rows={3}
-            placeholder="Production environment AWS account"
-          />
-        </div>
-
-        {/* Validation Result */}
-        {validationResult && (
-          <div className={`p-4 rounded-xl ${
-            validationResult.status === 'success'
-              ? 'bg-green-50 border-2 border-green-200'
-              : 'bg-red-50 border-2 border-red-200'
-          }`}>
-            <p className={`text-sm font-medium ${
-              validationResult.status === 'success' ? 'text-green-700' : 'text-red-700'
-            }`}>
-              {validationResult.message}
-            </p>
-          </div>
-        )}
-
-        {/* Action Buttons */}
-        <div className="flex gap-3 pt-4">
-          {/* Test Connection Button */}
-          <button
-            type="button"
-            onClick={handleTestConnection}
-            disabled={isValidating || !isFormValid()}
-            className="flex-1 rounded-xl border-2 border-blue-600 bg-white px-6 py-3 font-semibold text-blue-600 hover:bg-blue-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {isValidating ? (
-              <>
-                <RefreshCw className="h-5 w-5 animate-spin" />
-                Testing...
-              </>
-            ) : (
-              <>
-                <CheckCircle className="h-5 w-5" />
-                Test Connection
-              </>
-            )}
-          </button>
-
-          {/* Add Account Button */}
-          <button
-            type="submit"
-            disabled={isLoading || validationResult?.status !== 'success'}
-            className="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-3 font-semibold text-white shadow-lg hover:shadow-xl transition-all hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <RefreshCw className="h-5 w-5 animate-spin" />
-                Adding...
-              </>
-            ) : (
-              <>
-                <Plus className="h-5 w-5" />
-                Add Account
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border-2 border-gray-300 bg-white px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50 transition-all"
-          >
-            Cancel
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
 function EditAccountForm({ account, onClose }: { account: any; onClose: () => void }) {
   const { updateAccount, isLoading, error } = useAccountStore();
   const isAzure = account.provider === "azure";
+  const isRole = account.connection_method === "role";
 
   const [formData, setFormData] = useState({
     account_name: account.account_name || "",
@@ -771,6 +408,9 @@ function EditAccountForm({ account, onClose }: { account: any; onClose: () => vo
             />
           </div>
 
+          {/* A role account takes no credentials (V0-04). */}
+          {!isRole && (
+          <>
           <div className="rounded-xl bg-blue-50 border border-blue-200 p-4">
             <p className="text-sm text-blue-900">
               <strong>Update Credentials (optional):</strong> Leave empty to keep existing credentials. {isAzure ? "Fill all 4 fields to update." : "Fill both fields to update."}
@@ -879,6 +519,8 @@ function EditAccountForm({ account, onClose }: { account: any; onClose: () => vo
                 />
               </div>
             </>
+          )}
+          </>
           )}
 
           <div>

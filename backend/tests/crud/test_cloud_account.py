@@ -19,8 +19,10 @@ class TestCloudAccountCRUD:
     """Test CRUD operations for CloudAccount model."""
 
     @pytest.mark.asyncio
-    async def test_create_aws_cloud_account(self, db_session: AsyncSession, test_user: User):
-        """Test creating an AWS cloud account with encrypted credentials."""
+    async def test_legacy_aws_account_keeps_encrypted_keys(
+        self, db_session: AsyncSession, test_user: User
+    ):
+        """Accounts connected before V0-04 still hold their encrypted keys."""
         account_data = CloudAccountCreate(
             provider="aws",
             account_name="Test AWS Account",
@@ -39,6 +41,7 @@ class TestCloudAccountCRUD:
         assert account.account_name == "Test AWS Account"
         assert account.account_identifier == "123456789012"
         assert account.regions == ["us-east-1", "eu-west-1"]
+        assert account.connection_method == "legacy_keys"
         assert account.credentials_encrypted is not None
         assert account.is_active is True
 
@@ -68,19 +71,23 @@ class TestCloudAccountCRUD:
         assert b"tenant-123" not in account.credentials_encrypted
 
     @pytest.mark.asyncio
-    async def test_create_aws_account_missing_credentials(
+    async def test_new_aws_account_with_keys_is_refused(
         self, db_session: AsyncSession, test_user: User
     ):
-        """Test creating AWS account without required credentials raises error."""
+        """V0-04: AWS connects by role; the CRUD never stores AWS keys again."""
+        organization = await ensure_personal_organization(db_session, test_user)
         account_data = CloudAccountCreate(
             provider="aws",
             account_name="Test AWS Account",
             account_identifier="123456789012",
-            # Missing credentials
+            aws_access_key_id="AKIAIOSFODNN7EXAMPLE",
+            aws_secret_access_key="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
 
-        with pytest.raises(ValueError, match="AWS credentials .* are required"):
-            await _create(db_session, test_user, account_data)
+        with pytest.raises(ValueError, match="connect by role"):
+            await cloud_account_crud.create_cloud_account(
+                db_session, organization.id, test_user.id, account_data
+            )
 
     @pytest.mark.asyncio
     async def test_create_azure_account_missing_credentials(

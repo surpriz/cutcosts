@@ -183,6 +183,9 @@ class CloudAccount(CloudAccountBase):
 
     id: uuid.UUID
     user_id: uuid.UUID
+    connection_method: str = "legacy_keys"
+    connection_status: str = "connected"
+    role_arn: str | None = None
     last_scan_at: datetime | None = None
     scheduled_scan_enabled: bool
     scheduled_scan_frequency: str
@@ -204,3 +207,26 @@ class CloudAccountWithCredentials(CloudAccount):
     azure_credentials: AzureCredentials | None = None
     gcp_credentials: GCPCredentials | None = None
     microsoft365_credentials: Microsoft365Credentials | None = None
+
+
+# --- AWS role-based connection (V0-04) ------------------------------------
+
+
+class AWSRoleConnectionStart(BaseModel):
+    """What the customer needs to create the role in their AWS account."""
+
+    account: CloudAccount
+    external_id: str
+    launch_url: str | None = Field(
+        default=None,
+        description="One-click CloudFormation link. None when the template is not published yet.",
+    )
+    template_url: str | None = None
+    cutcosts_principal_arn: str | None = None
+    role_name: str
+
+
+class AWSRoleConnectionVerify(BaseModel):
+    """The role created by the stack (CloudFormation output ``RoleArn``)."""
+
+    role_arn: str = Field(..., min_length=20, max_length=2048)

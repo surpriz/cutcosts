@@ -4,23 +4,21 @@
  * Every value here is a public claim. Change it only when the code or the
  * infrastructure has changed first, never the other way round.
  */
-import awsScanPolicy from "./aws-scan-policy.json";
+import awsRolePermissions from "./aws-role-permissions.json";
 
 /**
- * The IAM policy CutCosts asks for on AWS. Single source of truth: the
- * account setup screen copies it, /security lists it, and the CloudFormation
- * template of V0-04 must be generated from this file.
+ * Permissions of the read-only role CutCosts assumes in a customer AWS account
+ * (V0-04). Mirror of infra/aws/cutcosts-readonly-role.yaml: a backend test
+ * fails if the two drift apart, so change the template first.
  */
-export const AWS_SCAN_POLICY = awsScanPolicy;
+export const AWS_ROLE = {
+  managedPolicies: awsRolePermissions.managedPolicies,
+  allow: awsRolePermissions.allow,
+  deny: awsRolePermissions.deny,
+} as const;
 
-export const AWS_SCAN_POLICY_JSON = JSON.stringify(awsScanPolicy, null, 2);
-
-export function awsPolicyActions(policy: typeof awsScanPolicy = awsScanPolicy): string[] {
-  return policy.Statement.flatMap((statement) => statement.Action);
-}
-
-/** Actions grouped by AWS service prefix (`ec2`, `s3`…), in policy order. */
-export function awsActionsByService(actions: string[] = awsPolicyActions()): [string, string[]][] {
+/** Actions grouped by AWS service prefix (`ec2`, `s3`…), in their original order. */
+export function awsActionsByService(actions: readonly string[]): [string, string[]][] {
   const groups = new Map<string, string[]>();
   for (const action of actions) {
     const service = action.split(":")[0] ?? action;
