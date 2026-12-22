@@ -1,6 +1,13 @@
 import en from "../../../messages/en.json";
 import fr from "../../../messages/fr.json";
-import { KNOWN_PLANS, POPULAR_PLAN, formatPlanPrice, planFeatures, sortPlans } from "../plans";
+import {
+  KNOWN_PLANS,
+  POPULAR_PLAN,
+  cheapestPaidPlan,
+  formatPlanPrice,
+  planFeatures,
+  sortPlans,
+} from "../plans";
 import type { SubscriptionPlan } from "@/types/subscription";
 
 const plain = (value: string) => value.replace(/[\u00a0\u202f]/g, " ");
@@ -97,8 +104,8 @@ describe("planFeatures", () => {
 });
 
 describe("pricing page content", () => {
-  it("highlights the Pro plan", () => {
-    expect(POPULAR_PLAN).toBe("pro");
+  it("highlights the Starter plan", () => {
+    expect(POPULAR_PLAN).toBe("starter");
   });
 
   it("translates every known plan", () => {
@@ -111,5 +118,20 @@ describe("pricing page content", () => {
 
   it("writes no price by hand in the translations", () => {
     expect(JSON.stringify([en, fr])).not.toMatch(/[€$]\s?\d|\d\s?[€$]/);
+  });
+});
+
+describe("cheapestPaidPlan", () => {
+  it("suggests the cheapest plan that has a price", () => {
+    const plans = [
+      plan({ name: "growth", price_monthly: "449.00" }),
+      plan({ name: "free", price_monthly: "0.00" }),
+      plan({ name: "starter", price_monthly: "149.00" }),
+    ];
+    expect(cheapestPaidPlan(plans)?.name).toBe("starter");
+  });
+
+  it("suggests nothing when only the free plan is on sale", () => {
+    expect(cheapestPaidPlan([plan({ name: "free", price_monthly: "0.00" })])).toBeUndefined();
   });
 });

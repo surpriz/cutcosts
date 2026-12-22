@@ -84,6 +84,9 @@
       "free": {
         "description": "Voyez combien votre cloud gaspille, gratuitement"
       },
+      "starter": {
+        "description": "Chaque ressource en détail, pour une facture cloud sous 5 k€ par mois"
+      },
       "pro": {
         "description": "Chaque ressource en détail, pour les équipes qui grandissent"
       },

@@ -142,8 +142,10 @@ class Settings(BaseSettings):
     STRIPE_SECRET_KEY: str = ""
     STRIPE_PUBLISHABLE_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
-    STRIPE_PRICE_ID_PRO: str = ""  # Stripe Price ID for Pro plan
-    STRIPE_PRICE_ID_ENTERPRISE: str = ""  # Stripe Price ID for Enterprise plan
+    # Stripe Price ID of each paid plan, by plan name. Wins over the
+    # subscription_plans.stripe_price_id column, so a price can be set per
+    # environment (test mode on staging, live mode in production).
+    STRIPE_PRICE_ID_STARTER: str = ""
 
     # Cloud providers that accept NEW connections, comma-separated.
     # Azure, GCP and Microsoft 365 are frozen until they connect without a
@@ -260,3 +262,8 @@ class Settings(BaseSettings):
 
 # Create global settings instance
 settings = Settings()  # type: ignore
+
+
+def stripe_price_id_for(plan_name: str) -> str:
+    """Stripe Price ID configured in the environment for a plan, or ""."""
+    return getattr(settings, f"STRIPE_PRICE_ID_{plan_name.upper()}", "") or ""
