@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -24,9 +25,13 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
+import { formatPlanPrice } from "@/lib/plans";
 
 export default function SubscriptionPage() {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("subscriptionPage");
+  const tPricing = useTranslations("pricing.features");
   const {
     currentSubscription,
     isLoadingSubscription,
@@ -38,7 +43,7 @@ export default function SubscriptionPage() {
 
   useEffect(() => {
     fetchCurrentSubscription();
-  }, []);
+  }, [fetchCurrentSubscription]);
 
   const handleManageSubscription = async () => {
     try {
@@ -65,7 +70,7 @@ export default function SubscriptionPage() {
       <div className="flex flex-col items-center justify-center min-h-screen gap-4">
         <AlertCircle className="h-12 w-12 text-red-500" />
         <p className="text-lg text-gray-600">{subscriptionError}</p>
-        <Button onClick={() => fetchCurrentSubscription()}>Try Again</Button>
+        <Button onClick={() => fetchCurrentSubscription()}>{t("retry")}</Button>
       </div>
     );
   }
@@ -74,8 +79,8 @@ export default function SubscriptionPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4">
         <AlertCircle className="h-12 w-12 text-yellow-500" />
-        <p className="text-lg text-gray-600">No active subscription found</p>
-        <Button onClick={() => router.push("/pricing")}>View Plans</Button>
+        <p className="text-lg text-gray-600">{t("noSubscription")}</p>
+        <Button onClick={() => router.push("/pricing")}>{t("viewPlans")}</Button>
       </div>
     );
   }
@@ -89,15 +94,14 @@ export default function SubscriptionPage() {
       : 0;
 
   const isFree = plan.name === "free";
-  const isPro = plan.name === "pro";
   const isEnterprise = plan.name === "enterprise";
 
   return (
     <div className="container mx-auto p-6 max-w-6xl">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Subscription</h1>
+        <h1 className="text-3xl font-bold mb-2">{t("title")}</h1>
         <p className="text-gray-600">
-          Manage your subscription and billing settings
+          {t("subtitle")}
         </p>
       </div>
 
@@ -107,9 +111,9 @@ export default function SubscriptionPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Zap className="h-5 w-5 text-blue-600" />
-              Current Plan
+              {t("currentPlan")}
             </CardTitle>
-            <CardDescription>Your active subscription plan</CardDescription>
+            <CardDescription>{t("currentPlanHint")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-baseline gap-3">
@@ -123,7 +127,7 @@ export default function SubscriptionPage() {
                       : "bg-yellow-100 text-yellow-700"
                 }`}
               >
-                {status}
+                {t(`status.${status}`)}
               </span>
             </div>
 
@@ -131,17 +135,17 @@ export default function SubscriptionPage() {
 
             <div className="space-y-2">
               <div className="flex justify-between">
-                <span className="text-sm text-gray-600">Price</span>
+                <span className="text-sm text-gray-600">{t("price")}</span>
                 <span className="font-semibold">
-                  €{Number(plan.price_monthly).toFixed(0)}/month
+                  {t("pricePerMonth", { price: formatPlanPrice(plan, locale) })}
                 </span>
               </div>
 
               {current_period_end && (
                 <div className="flex justify-between">
-                  <span className="text-sm text-gray-600">Next billing date</span>
+                  <span className="text-sm text-gray-600">{t("nextBilling")}</span>
                   <span className="font-semibold">
-                    {new Date(current_period_end).toLocaleDateString()}
+                    {new Date(current_period_end).toLocaleDateString(locale)}
                   </span>
                 </div>
               )}
@@ -150,8 +154,7 @@ export default function SubscriptionPage() {
                 <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded">
                   <AlertCircle className="h-4 w-4 text-yellow-600 mt-0.5" />
                   <p className="text-sm text-yellow-800">
-                    Your subscription will cancel at the end of the current
-                    period.
+                    {t("cancelNotice")}
                   </p>
                 </div>
               )}
@@ -165,13 +168,13 @@ export default function SubscriptionPage() {
                 variant="outline"
               >
                 <CreditCard className="mr-2 h-4 w-4" />
-                Manage Billing
+                {t("manageBilling")}
               </Button>
             )}
             {!isEnterprise && (
               <Button onClick={handleUpgrade} className="flex-1">
                 <TrendingUp className="mr-2 h-4 w-4" />
-                Upgrade
+                {t("upgrade")}
               </Button>
             )}
           </CardFooter>
@@ -182,17 +185,17 @@ export default function SubscriptionPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-green-600" />
-              Usage Statistics
+              {t("usageTitle")}
             </CardTitle>
-            <CardDescription>Your current month's usage</CardDescription>
+            <CardDescription>{t("usageHint")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Scans Usage */}
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="font-medium">Scans</span>
+                <span className="font-medium">{t("scans")}</span>
                 <span className="text-gray-600">
-                  {scanUsage.used} / {scanUsage.limit ?? "∞"} used
+                  {t("scansUsed", { used: scanUsage.used, limit: scanUsage.limit ?? t("unlimited") })}
                 </span>
               </div>
               {scanUsage.limit !== null ? (
@@ -200,14 +203,14 @@ export default function SubscriptionPage() {
                   <Progress value={scanPercentage} className="h-2" />
                   {scanPercentage >= 80 && (
                     <p className="text-sm text-orange-600">
-                      You're approaching your scan limit. Consider upgrading!
+                      {t("scanLimitWarning")}
                     </p>
                   )}
                 </>
               ) : (
                 <div className="flex items-center gap-2 text-sm text-green-600">
                   <Check className="h-4 w-4" />
-                  Unlimited scans available
+                  {t("unlimitedScans")}
                 </div>
               )}
             </div>
@@ -217,15 +220,15 @@ export default function SubscriptionPage() {
             {/* Cloud Accounts */}
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="font-medium">Cloud Accounts</span>
+                <span className="font-medium">{t("cloudAccounts")}</span>
                 <span className="text-gray-600">
-                  Limit: {plan.max_cloud_accounts ?? "∞"}
+                  {t("accountLimit", { limit: plan.max_cloud_accounts ?? t("unlimited") })}
                 </span>
               </div>
               {plan.max_cloud_accounts === null && (
                 <div className="flex items-center gap-2 text-sm text-green-600">
                   <Check className="h-4 w-4" />
-                  Unlimited accounts available
+                  {t("unlimitedAccounts")}
                 </div>
               )}
             </div>
@@ -235,48 +238,55 @@ export default function SubscriptionPage() {
         {/* Plan Features */}
         <Card className="md:col-span-2">
           <CardHeader>
-            <CardTitle>Plan Features</CardTitle>
+            <CardTitle>{t("featuresTitle")}</CardTitle>
             <CardDescription>
-              What's included in your {plan.display_name} plan
+              {t("featuresHint", { plan: plan.display_name })}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid md:grid-cols-2 gap-4">
               <FeatureItem
                 enabled={true}
-                text={`${plan.max_scans_per_month ?? "Unlimited"} scans per month`}
+                text={
+                  plan.max_scans_per_month === null
+                    ? tPricing("unlimitedScans")
+                    : tPricing("scansPerMonth", { count: plan.max_scans_per_month })
+                }
               />
               <FeatureItem
                 enabled={true}
-                text={`Up to ${plan.max_cloud_accounts ?? "unlimited"} cloud accounts`}
+                text={
+                  plan.max_cloud_accounts === null
+                    ? tPricing("unlimitedAccounts")
+                    : tPricing("cloudAccounts", { count: plan.max_cloud_accounts })
+                }
               />
               <FeatureItem
                 enabled={plan.has_ai_chat}
-                text="AI Chat Assistant"
+                text={tPricing("aiChat")}
               />
               <FeatureItem
                 enabled={plan.has_impact_tracking}
-                text="Environmental Impact Tracking"
+                text={tPricing("impactTracking")}
               />
               <FeatureItem
                 enabled={plan.has_email_notifications}
-                text="Email Notifications"
+                text={tPricing("emailNotifications")}
               />
-              <FeatureItem enabled={plan.has_api_access} text="API Access" />
+              <FeatureItem enabled={plan.has_api_access} text={tPricing("apiAccess")} />
               <FeatureItem
                 enabled={plan.has_priority_support}
-                text="Priority Support"
+                text={tPricing("prioritySupport")}
               />
-              <FeatureItem enabled={true} text="Orphaned Resource Detection" />
-              <FeatureItem enabled={true} text="Cost Optimization Insights" />
-              <FeatureItem enabled={true} text="Multi-Cloud Support" />
+              <FeatureItem enabled={true} text={t("features.wasteDetection")} />
+              <FeatureItem enabled={true} text={t("features.costInsights")} />
             </div>
           </CardContent>
           {!isEnterprise && (
             <CardFooter>
               <Button onClick={handleUpgrade} className="w-full" size="lg">
                 <ArrowUpRight className="mr-2 h-4 w-4" />
-                Upgrade to unlock all features
+                {t("upgradeAll")}
               </Button>
             </CardFooter>
           )}

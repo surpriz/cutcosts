@@ -282,5 +282,44 @@
       "account": "On request, your CutCosts account and all its data are deleted within {days} days.",
       "anonymized": "If you opted in, anonymized statistics with no account identifier are collected to improve detection. They are not linked to your account."
     }
+  },
+  "subscriptionPage": {
+    "title": "Subscription",
+    "subtitle": "Manage your subscription and billing",
+    "retry": "Try again",
+    "noSubscription": "No active subscription found",
+    "viewPlans": "View plans",
+    "currentPlan": "Current plan",
+    "currentPlanHint": "Your active plan",
+    "price": "Price",
+    "pricePerMonth": "{price}/month",
+    "nextBilling": "Next billing date",
+    "cancelNotice": "Your subscription ends at the end of the current period.",
+    "manageBilling": "Manage billing",
+    "upgrade": "Upgrade",
+    "usageTitle": "Usage",
+    "usageHint": "This month's usage",
+    "scans": "Scans",
+    "scansUsed": "{used} / {limit} used",
+    "unlimited": "∞",
+    "scanLimitWarning": "You're close to your scan limit.",
+    "unlimitedScans": "Unlimited scans",
+    "cloudAccounts": "Cloud accounts",
+    "accountLimit": "Limit: {limit}",
+    "unlimitedAccounts": "Unlimited cloud accounts",
+    "featuresTitle": "Plan features",
+    "featuresHint": "What's included in your {plan} plan",
+    "upgradeAll": "Upgrade to unlock every feature",
+    "status": {
+      "active": "active",
+      "canceled": "canceled",
+      "past_due": "past due",
+      "incomplete": "incomplete",
+      "trialing": "trial"
+    },
+    "features": {
+      "wasteDetection": "Orphaned resource detection",
+      "costInsights": "Cost optimization insights"
+    }
   }
 }
