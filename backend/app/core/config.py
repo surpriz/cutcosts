@@ -150,6 +150,14 @@ class Settings(BaseSettings):
     # stored secret: existing accounts keep scanning, new ones are refused.
     ENABLED_PROVIDERS: str = "aws"
 
+    # Staging only: mark new accounts as verified at signup (staging sends no
+    # email). Ignored when APP_ENV is production.
+    AUTO_VERIFY_EMAILS: bool = False
+
+    @property
+    def auto_verify_emails(self) -> bool:
+        return self.AUTO_VERIFY_EMAILS and self.APP_ENV != "production"
+
     # Value of 1 EUR in USD, used to rank findings in euros. Stopgap until a
     # dated rate source arrives with V0-12. Kept as a string, parsed to Decimal.
     FX_USD_PER_EUR: str = "1.08"
