@@ -212,6 +212,14 @@ async def register(
             error=str(e),
         )
 
+    if settings.auto_verify_emails:
+        # Staging: no email goes out, the account is usable right away.
+        user.email_verified = True
+        await db.commit()
+        await db.refresh(user)
+        logger.info("auth.user_registered", user_id=str(user.id), auto_verified=True)
+        return user
+
     # Generate verification token
     verification_token = await user_crud.set_verification_token(db, user)
 
