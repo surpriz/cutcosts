@@ -103,6 +103,15 @@ class Settings(BaseSettings):
     AWS_SECRET_ACCESS_KEY: str = ""
     AWS_DEFAULT_REGION: str = "eu-west-1"
 
+    # AWS role-based connection (V0-04). CutCosts' own identity calls
+    # sts:AssumeRole into each customer role. Its credentials come from the
+    # standard AWS chain (env vars or instance role), never from the database.
+    CUTCOSTS_AWS_PRINCIPAL_ARN: str = ""  # e.g. arn:aws:iam::123456789012:user/cutcosts-scanner
+    AWS_ROLE_TEMPLATE_URL: str = ""  # public S3 URL of infra/aws/cutcosts-readonly-role.yaml
+    AWS_ROLE_DEFAULT_NAME: str = "CutCostsReadOnlyRole"
+    AWS_ROLE_STACK_NAME: str = "CutCostsReadOnly"
+    AWS_ROLE_LAUNCH_REGION: str = "eu-west-3"
+
     # AWS SES (Optional - for cold email monitoring)
     AWS_SES_REGION: str = "eu-north-1"
     AWS_SES_ACCESS_KEY_ID: str = ""  # Optional, uses AWS_ACCESS_KEY_ID if empty

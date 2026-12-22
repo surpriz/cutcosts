@@ -3,7 +3,16 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -15,6 +24,19 @@ class CloudAccount(Base):
     """Cloud account connection model."""
 
     __tablename__ = "cloud_accounts"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "provider",
+            "account_identifier",
+            name="uq_cloud_accounts_org_provider_identifier",
+        ),
+        # Rule 7.2: an account connected by role never holds a stored secret.
+        CheckConstraint(
+            "connection_method <> 'role' OR credentials_encrypted IS NULL",
+            name="ck_cloud_accounts_role_without_secret",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),

@@ -7,7 +7,6 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Sujet | Détail | Livrable |
 | --- | --- | --- |
 | `cloud_accounts.organization_id` obligatoire | Colonne nullable aujourd'hui. À passer en `NOT NULL` quand toutes les routes écrivent par l'organisation | V0-06 |
-| Unicité d'un compte cloud | Contrainte unique (organisation, fournisseur, identifiant) à ajouter avec la connexion par rôle | V0-04 |
 | Bascule des routes sur `get_current_org` | Les routes filtrent encore par `user_id`, avec vérification à la main. Remplacer par `core/tenancy.py`, un test d'isolation par route | V0-06 |
 | CRUD de statistiques avec `user_id` optionnel | `crud/orphan_resource.py`, `crud/scan.py` : sans l'argument, aucune restriction | V0-06 |
 | Source de taux de change | `FX_USD_PER_EUR` (réglage fixe) sert au classement des constats en attendant. Il faut une source datée (BCE) et un cache | V0-12 |
@@ -19,7 +18,6 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Interface sur `findings` | Les constats AWS FinOps sont écrits en double (`orphan_resources` + `findings`). Basculer les écrans puis arrêter l'écriture legacy | V0-12 |
 | Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
-| Permission Lambda manquante | Le scanner appelle `list_provisioned_concurrency_configs` (`lambda:ListProvisionedConcurrencyConfigs`), absent de la policy : ce contrôle échoue sans bruit | V0-11 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
 
@@ -50,6 +48,8 @@ Reste hors du périmètre du test (dépôt public, mais pas lu par un client) : 
 | `app/temp_fargate_method.py` | Fichier égaré dans le paquet applicatif |
 | Écart Alembic legacy | `alembic check` signale des commentaires de colonnes et d'anciennes contraintes d'unicité sur les tables legacy |
 | Endpoints de test montés en production | `test_detection.py`, `test_sentry.py` : inactifs hors `DEBUG`, à retirer du routeur |
+| Nom du rôle AWS fixe | `CutCostsReadOnlyRole` par défaut ; un client qui le renomme doit coller l'ARN, et la policy de l'identité CutCosts doit alors autoriser ce nom |
+| Comptes `legacy_keys` AWS | Encore scannés. À migrer vers un rôle puis à supprimer avec `credentials_encrypted` pour AWS |
 | Tests | Aucun test sur `tasks.py`, les fournisseurs, Stripe. Aucun test de composant côté frontend |
 | Build frontend | Erreurs ESLint et TypeScript ignorées au build ; lint et types non bloquants en CI sur le legacy |
 | Rendu statique | La langue est lue dans un cookie par le layout racine : toutes les pages sont rendues à la demande. À revoir si la page d'accueil doit être mise en cache (V0-15) |

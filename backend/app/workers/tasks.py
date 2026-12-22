@@ -16,7 +16,9 @@ from app.models.cloud_account import CloudAccount
 from app.models.orphan_resource import OrphanResource
 from app.models.scan import Scan, ScanStatus
 from app.models.user import User
+from app.domain.enums import ConnectionStatus
 from app.providers.aws import AWSProvider
+from app.providers.aws_session import build_aws_session
 from app.providers.azure import AzureProvider
 from app.providers.gcp import GCPProvider
 from app.providers.microsoft365 import Microsoft365Provider
@@ -145,30 +147,19 @@ async def _scan_cloud_account_async(
                 await db.commit()
                 return {"error": scan.error_message}
 
-            # Decrypt credentials
-            credentials_json = credential_encryption.decrypt(
-                account.credentials_encrypted
-            )
-            credentials = json.loads(credentials_json)
-
-            # DEBUG: Verify credentials loaded (mask sensitive data)
-            logger.info(
-                "credentials.decrypted",
-                account_identifier=account.account_identifier,
-                credential_keys=list(credentials.keys()),
-            )
-
-            # Log credential presence only. Never log any part of a secret,
-            # not even a prefix or a length (security rule 10).
-            has_access_key = "access_key_id" in credentials
-            has_secret_key = "secret_access_key" in credentials
-
-            if account.provider == "aws" and not (has_access_key and has_secret_key):
-                logger.error(
-                    "credentials.missing",
-                    has_access_key=has_access_key,
-                    has_secret_key=has_secret_key,
+            # AWS reaches the account through its session factory (role or
+            # legacy keys). The other providers still use stored secrets.
+            credentials: dict[str, Any] = {}
+            if account.provider != "aws":
+                credentials = json.loads(
+                    credential_encryption.decrypt(account.credentials_encrypted)
                 )
+            elif account.connection_status != ConnectionStatus.CONNECTED.value:
+                scan.status = ScanStatus.FAILED.value
+                scan.error_message = "AWS account is not connected yet"
+                scan.completed_at = datetime.now()
+                await db.commit()
+                return {"error": scan.error_message}
 
             # Detection rules of the account's organization
             from app.crud import detection_rule as detection_rule_crud
@@ -185,8 +176,7 @@ async def _scan_cloud_account_async(
                 pricing_service = PricingService(db)
 
                 provider = AWSProvider(
-                    access_key=credentials["access_key_id"],
-                    secret_key=credentials["secret_access_key"],
+                    session=await build_aws_session(account),
                     regions=account.regions if account.regions else None,
                     pricing_service=pricing_service,
                 )

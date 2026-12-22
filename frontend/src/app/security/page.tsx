@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { LandingNav } from "@/components/landing";
 import { Footer } from "@/components/layout/Footer";
 import {
-  AWS_SCAN_POLICY_JSON,
+  AWS_ROLE,
   HOSTING,
   LEGACY_KEYS_IN_USE,
   RETENTION_DAYS_AFTER_DELETION,
@@ -38,9 +38,45 @@ function List({ items }: { items: string[] }) {
   );
 }
 
+function ActionTable({
+  rows,
+  service,
+  actions,
+}: {
+  rows: [string, string[]][];
+  service: string;
+  actions: string;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-zinc-800">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-zinc-900 text-zinc-300">
+          <tr>
+            <th scope="col" className="px-4 py-2 font-medium">{service}</th>
+            <th scope="col" className="px-4 py-2 font-medium">{actions}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, list]) => (
+            <tr key={name} className="border-t border-zinc-800 align-top">
+              <td className="px-4 py-2 font-mono text-zinc-200">{name}</td>
+              <td className="px-4 py-2">
+                <ul className="space-y-1 font-mono text-xs">
+                  {list.map((action) => (
+                    <li key={action}>{action}</li>
+                  ))}
+                </ul>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default async function SecurityPage() {
   const t = await getTranslations("security");
-  const services = awsActionsByService();
   const locale = await getLocale();
   const country = new Intl.DisplayNames([locale], { type: "region" }).of(HOSTING.countryCode);
 
@@ -67,38 +103,31 @@ export default async function SecurityPage() {
 
         <Section title={t("permissions.title")}>
           <p>{t("permissions.intro")}</p>
-          <div className="overflow-x-auto rounded-lg border border-zinc-800">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-zinc-900 text-zinc-300">
-                <tr>
-                  <th scope="col" className="px-4 py-2 font-medium">{t("permissions.service")}</th>
-                  <th scope="col" className="px-4 py-2 font-medium">{t("permissions.actions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {services.map(([service, actions]) => (
-                  <tr key={service} className="border-t border-zinc-800 align-top">
-                    <td className="px-4 py-2 font-mono text-zinc-200">{service}</td>
-                    <td className="px-4 py-2">
-                      <ul className="space-y-1 font-mono text-xs">
-                        {actions.map((action) => (
-                          <li key={action}>{action}</li>
-                        ))}
-                      </ul>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <details className="rounded-lg border border-zinc-800 bg-zinc-950">
-            <summary className="cursor-pointer px-4 py-2 text-sm text-zinc-300">
-              {t("permissions.rawPolicy")}
-            </summary>
-            <pre className="overflow-x-auto px-4 pb-4 font-mono text-xs text-zinc-300">
-              {AWS_SCAN_POLICY_JSON}
-            </pre>
-          </details>
+
+          <h3 className="font-medium text-zinc-200">{t("permissions.managedTitle")}</h3>
+          <ul className="list-disc space-y-1 pl-5 font-mono text-sm text-zinc-200">
+            {AWS_ROLE.managedPolicies.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+          <p>{t("permissions.managedBody")}</p>
+
+          <h3 className="font-medium text-zinc-200">{t("permissions.addedTitle")}</h3>
+          <ActionTable
+            rows={awsActionsByService(AWS_ROLE.allow)}
+            service={t("permissions.service")}
+            actions={t("permissions.actions")}
+          />
+
+          <h3 className="font-medium text-zinc-200">{t("permissions.deniedTitle")}</h3>
+          <p>{t("permissions.deniedBody")}</p>
+          <ActionTable
+            rows={awsActionsByService(AWS_ROLE.deny)}
+            service={t("permissions.service")}
+            actions={t("permissions.actions")}
+          />
+
+          <p>{t("permissions.configValues")}</p>
           {LEGACY_KEYS_IN_USE && <p>{t("permissions.olderPolicy")}</p>}
           <p>{t("permissions.otherProviders")}</p>
         </Section>

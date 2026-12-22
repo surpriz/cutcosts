@@ -134,8 +134,41 @@ def volume_draft(
 
 
 async def create_account(db: AsyncSession, user: User, data: CloudAccountCreate) -> CloudAccount:
-    """Connect a cloud account the way the API does: in the user's organization."""
+    """Connect a cloud account the way the API does: in the user's organization.
+
+    AWS lands as a pre-V0-04 ``legacy_keys`` account: new AWS accounts can no
+    longer be created with keys, but legacy ones still exist and must keep working.
+    """
+    import json
+
+    from app.core.security import credential_encryption
     from app.crud import cloud_account as cloud_account_crud
 
     organization = await ensure_personal_organization(db, user)
-    return await cloud_account_crud.create_cloud_account(db, organization.id, user.id, data)
+    if data.provider != "aws":
+        return await cloud_account_crud.create_cloud_account(db, organization.id, user.id, data)
+    if not data.aws_access_key_id or not data.aws_secret_access_key:
+        raise ValueError("AWS credentials are required for a legacy account")
+    account = CloudAccount(
+        user_id=user.id,
+        organization_id=organization.id,
+        provider="aws",
+        account_name=data.account_name,
+        account_identifier=data.account_identifier,
+        connection_method="legacy_keys",
+        credentials_encrypted=credential_encryption.encrypt(
+            json.dumps(
+                {
+                    "access_key_id": data.aws_access_key_id,
+                    "secret_access_key": data.aws_secret_access_key,
+                }
+            )
+        ),
+        regions=data.regions,
+        description=data.description,
+        is_active=data.is_active,
+    )
+    db.add(account)
+    await db.commit()
+    await db.refresh(account)
+    return account
