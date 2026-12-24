@@ -8,17 +8,11 @@ import app.checks.aws  # noqa: F401 - registers the AWS controls
 from app.checks.engine.base import ENGINE_VERSION, CheckContext
 from app.checks.engine.registry import CheckRegistry, registry
 from app.checks.engine.runner import ControlRun, ControlRunStatus, EngineRunResult, run_checks
-from app.domain.money import DEFAULT_DISPLAY_CURRENCY, StaticFxRates
+from app.domain.money import FxRates
 
 
 class EngineNotRunnableError(RuntimeError):
     """The account cannot go through the engine yet (no organization...)."""
-
-
-# No dated exchange-rate source before V0-12. The exposure controls only
-# report zero savings, which convert without a rate; a control that reports a
-# real saving in another currency fails loudly instead of using a made-up rate.
-NO_FX = StaticFxRates(DEFAULT_DISPLAY_CURRENCY, {})
 
 
 def build_context(account: Any, scan: Any, session: Any, regions: list[str]) -> CheckContext:
@@ -45,6 +39,7 @@ async def run_aws_controls(
     scan: Any,
     session: Any,
     regions: list[str],
+    fx: FxRates,
     checks: CheckRegistry = registry,
 ) -> EngineRunResult:
     """Run every AWS control, store findings, note the outcome on the scan.
@@ -62,7 +57,7 @@ async def run_aws_controls(
             ]
         )
     else:
-        result = await run_checks(db, context, checks.for_provider("aws"), NO_FX)
+        result = await run_checks(db, context, checks.for_provider("aws"), fx)
     scan.engine_version = ENGINE_VERSION
     summary = result.error_summary()
     if summary:

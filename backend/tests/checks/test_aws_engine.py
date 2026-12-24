@@ -15,18 +15,21 @@ from app.checks.aws import AWS_CHECKS
 from app.checks.aws.client import AwsCaller
 from app.checks.aws.permissions import is_granted
 from app.checks.aws.pricing import PriceBook
-from app.checks.aws.scan import NO_FX, run_aws_controls
+from app.checks.aws.scan import run_aws_controls
 from app.checks.aws.security_groups import OpenDatabasePort, OpenRemoteAdmin
 from app.checks.engine import CheckRegistry, registry
 from app.checks.engine.base import CheckFailedError
 from app.checks.engine.runner import ControlRunStatus, run_checks
 from app.domain.enums import FindingStatus
-from app.domain.money import Money, convert
+from app.domain.money import DatedFxRates, Money, convert
 from app.models.finding import Control, Finding
 from app.models.scan import Scan
 from tests.checks.aws_fakes import FakeAws, client_error, no_prices, price_list
 from tests.checks.test_aws_exposure import sg, sg_account, tcp
 from tests.factories import make_tenant
+
+# The ECB was never reached: only zero amounts convert.
+NO_FX = DatedFxRates(None, {})
 
 
 async def _no_wait(_seconds: float) -> None:
@@ -201,7 +204,7 @@ class TestEngineRun:
         only_remote.register(OpenRemoteAdmin())
 
         result = await run_aws_controls(
-            db_session, tenant.account, scan, aws, ["eu-west-3"], checks=only_remote
+            db_session, tenant.account, scan, aws, ["eu-west-3"], NO_FX, checks=only_remote
         )
 
         assert not result.complete
@@ -215,7 +218,7 @@ class TestEngineRun:
         tenant = await make_tenant(db_session, "c@example.com")
         tenant.account.organization_id = None
         scan = Scan(cloud_account_id=tenant.account.id)
-        result = await run_aws_controls(db_session, tenant.account, scan, FakeAws(), ["eu-west-3"])
+        result = await run_aws_controls(db_session, tenant.account, scan, FakeAws(), ["eu-west-3"], NO_FX)
         assert not result.complete
         assert len(result.failed) == len(AWS_CHECKS)
         assert scan.error_message and "AWS-01" in scan.error_message

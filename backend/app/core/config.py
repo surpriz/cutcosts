@@ -160,10 +160,6 @@ class Settings(BaseSettings):
     def auto_verify_emails(self) -> bool:
         return self.AUTO_VERIFY_EMAILS and self.APP_ENV != "production"
 
-    # Value of 1 EUR in USD, used to rank findings in euros. Stopgap until a
-    # dated rate source arrives with V0-12. Kept as a string, parsed to Decimal.
-    FX_USD_PER_EUR: str = "1.08"
-
     @property
     def enabled_providers(self) -> frozenset[str]:
         """Providers that accept new connections."""

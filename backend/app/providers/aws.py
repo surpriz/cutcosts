@@ -255,6 +255,9 @@ class AWSProvider(CloudProviderBase):
         # swallowed below, or detection disabled by the user. An empty result
         # from them proves nothing, so findings are never resolved from them.
         self.incomplete_scans: set[tuple[str, str]] = set()
+        # The subset the user turned off: a choice, not a failure. It does not
+        # make the scan incomplete for the health score.
+        self.disabled_scans: set[tuple[str, str]] = set()
 
         # Configure boto3 with longer timeouts for VPS environments
         self.config = Config(
@@ -275,6 +278,10 @@ class AWSProvider(CloudProviderBase):
 
     def _mark_incomplete(self, scan_method: str, region: str) -> None:
         self.incomplete_scans.add((scan_method, region))
+
+    def _mark_disabled(self, scan_method: str, region: str) -> None:
+        self.disabled_scans.add((scan_method, region))
+        self._mark_incomplete(scan_method, region)
 
     def _safe_datetime_age(
         self,
@@ -878,7 +885,7 @@ class AWSProvider(CloudProviderBase):
 
         # Check if detection is enabled
         if not detection_rules.get("enabled", True):
-            self._mark_incomplete("scan_unattached_volumes", region)
+            self._mark_disabled("scan_unattached_volumes", region)
             return orphans
 
         min_age_days = detection_rules.get("min_age_days", 7)
@@ -1090,7 +1097,7 @@ class AWSProvider(CloudProviderBase):
 
         # Check if detection is enabled
         if not detection_rules.get("enabled", True):
-            self._mark_incomplete("scan_volumes_on_stopped_instances", region)
+            self._mark_disabled("scan_volumes_on_stopped_instances", region)
             return orphans
 
         min_stopped_days = detection_rules.get("min_stopped_days", 30)
@@ -2063,7 +2070,7 @@ class AWSProvider(CloudProviderBase):
 
         # Check if detection is enabled
         if not detection_rules.get("enabled", True):
-            self._mark_incomplete("scan_unassigned_ips", region)
+            self._mark_disabled("scan_unassigned_ips", region)
             return orphans
 
         min_age_days = detection_rules.get("min_age_days", 3)
@@ -2489,7 +2496,7 @@ class AWSProvider(CloudProviderBase):
             detection_rules = DEFAULT_DETECTION_RULES.get("elastic_ip", {})
 
         if not detection_rules.get("enabled", True):
-            self._mark_incomplete("scan_never_used_eips", region)
+            self._mark_disabled("scan_never_used_eips", region)
             return orphans
 
         min_never_used_days = detection_rules.get("min_never_used_days", 7)
@@ -3288,7 +3295,7 @@ class AWSProvider(CloudProviderBase):
         enabled = rules.get("enabled", True)
 
         if not enabled:
-            self._mark_incomplete("scan_orphaned_snapshots", region)
+            self._mark_disabled("scan_orphaned_snapshots", region)
             return orphans
 
         # Use provided orphaned volume IDs or empty list
@@ -3821,7 +3828,7 @@ class AWSProvider(CloudProviderBase):
         enabled = rules.get("enabled", True)
 
         if not enabled or not detect_deleted_instance_snapshots:
-            self._mark_incomplete("scan_snapshots_from_deleted_instances", region)
+            self._mark_disabled("scan_snapshots_from_deleted_instances", region)
             return orphans
 
         try:
@@ -4360,7 +4367,7 @@ class AWSProvider(CloudProviderBase):
         enabled = rules.get("enabled", True)
 
         if not enabled:
-            self._mark_incomplete("scan_stopped_instances", region)
+            self._mark_disabled("scan_stopped_instances", region)
             return orphans
 
         try:
@@ -4495,7 +4502,7 @@ class AWSProvider(CloudProviderBase):
 
         if not enabled or not detect_idle_running:
             print(f"🔍 [DEBUG] Skipping idle running detection (enabled={enabled}, detect_idle_running={detect_idle_running})")
-            self._mark_incomplete("scan_idle_running_instances", region)
+            self._mark_disabled("scan_idle_running_instances", region)
             return orphans
 
         try:
@@ -4772,7 +4779,7 @@ class AWSProvider(CloudProviderBase):
         enabled = rules.get("enabled", True)
 
         if not enabled or not detect_oversized:
-            self._mark_incomplete("scan_oversized_instances", region)
+            self._mark_disabled("scan_oversized_instances", region)
             return orphans
 
         try:

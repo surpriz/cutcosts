@@ -17,6 +17,8 @@ from app.models.cost_trend_data import CostTrendData
 from app.models.subscription_plan import SubscriptionPlan
 from app.models.user_subscription import UserSubscription
 from app.models.organization import AuditLog, ManagedClient, Member, Organization
+from app.models.cloud_bill import CloudBill
+from app.models.fx_rate import FxRate
 from app.models.finding import (
     Control,
     Finding,
@@ -56,4 +58,6 @@ __all__ = [
     "HealthScore",
     "Report",
     "SavingsLedger",
+    "CloudBill",
+    "FxRate",
 ]
