@@ -20,6 +20,8 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
 | Régions des contrôles | Les contrôles natifs couvrent toutes les régions du compte, le scan legacy seulement les 3 premières | V0-14 |
+| Frontière gratuit / payant des constats | Provisoire depuis V0-09/V0-10 : en gratuit, `GET /findings` masque identifiant, nom, région, owner, coût unitaire, preuve et `fix_guidance` ; les `PATCH` répondent 403. Reste : limiter l'aperçu à 1 à 3 actions, statuer sur la modification de statut en gratuit, passer sur `Organization.tier` plutôt que l'abonnement de l'utilisateur | V0-13 |
+| Plan payant lu sur l'utilisateur | `get_paywall_context` lit l'abonnement du membre, pas celui de l'organisation : deux membres d'une même organisation peuvent voir des choses différentes | V0-13 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
 
