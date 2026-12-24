@@ -775,6 +775,14 @@ export const adminAPI = {
  * change anything (403).
  */
 export const findingsAPI = {
+  /** Ranked actions, health score and totals (V0-12). Free plans get 3 actions. */
+  async listPriorityActions(
+    limit: number,
+    offset: number
+  ): Promise<import("@/types/actions").ActionPage> {
+    return fetchAPI(`/api/v1/actions?limit=${limit}&offset=${offset}`);
+  },
+
   async listFindings(
     filters: import("@/types/findings").FindingFilters = {}
   ): Promise<import("@/types/findings").FindingPage> {

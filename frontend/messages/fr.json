@@ -347,7 +347,8 @@
       "resources": "Les résultats de scan : type de ressource, identifiant, nom, région, tags, configuration, métriques d'usage et coût estimé.",
       "findings": "Les constats et l'historique des scans, pour suivre ce qui a été corrigé.",
       "chat": "Vos conversations avec l'assistant, si vous l'utilisez.",
-      "billing": "Votre offre et les identifiants Stripe de votre abonnement."
+      "billing": "Votre offre et les identifiants Stripe de votre abonnement.",
+      "cloudBill": "Votre facture cloud du dernier mois clos, un total par compte, et le score de santé calculé à partir d'elle."
     },
     "notStored": {
       "title": "Ce que nous ne lisons ni ne conservons jamais",
@@ -421,9 +422,6 @@
     "viewSubscription": "Voir l'abonnement"
   },
   "findings": {
-    "nav": "Constats",
-    "title": "Constats",
-    "subtitle": "Gaspillage et failles de votre cloud, classés selon ce qu'ils vous coûtent.",
     "views": {
       "active": "À traiter",
       "ignored": "Ignorés",
@@ -435,7 +433,6 @@
     "retry": "Réessayer",
     "previous": "Précédent",
     "next": "Suivant",
-    "redactedNotice": "Vous voyez le type de problème, son coût et sa gravité. Le nom des ressources, la façon de corriger et le changement de statut sont réservés aux offres payantes.",
     "upgrade": "Voir les offres",
     "hiddenResource": "Masqué dans l'offre gratuite",
     "saving": "{amount}/mois",
@@ -494,5 +491,36 @@
     },
     "saveError": "La modification n'a pas été enregistrée : {detail}",
     "saved": "Enregistré."
+  },
+  "priorityActions": {
+    "nav": "Actions prioritaires",
+    "title": "Actions prioritaires",
+    "subtitle": "Quoi faire en premier, et ce que ça rapporte. Coûts et risques dans une seule liste.",
+    "total": "{count, plural, one {# action} other {# actions}}",
+    "empty": "Rien à faire. Lancez un scan pour chercher du gaspillage et des failles.",
+    "closes": "{count, plural, one {+ ferme # faille} other {+ ferme # failles}}",
+    "howTo": "Comment corriger",
+    "irreversible": "Cette action est irréversible.",
+    "before": "Avant de commencer",
+    "hidden": "{count, plural, one {# autre action est incluse} other {# autres actions sont incluses}} dans les offres payantes, avec le nom des ressources et la façon de corriger.",
+    "previewNotice": "Votre aperçu gratuit : les premières actions, sans le nom des ressources.",
+    "score": {
+      "label": "Score de santé",
+      "none": "Pas encore de score. Il apparaît après le premier scan complet.",
+      "outOf": "sur 100",
+      "date": "Scan complet du {date}",
+      "partial": "Partiel : la facture cloud mensuelle est inconnue, le gaspillage n'est pas compté dans ce score.",
+      "breakdown": "Risque : -{risk} · Gaspillage : -{waste}"
+    },
+    "savings": {
+      "label": "Économies possibles",
+      "perMonth": "{amount}/mois",
+      "unknown": "Inconnues : il manque un taux de change",
+      "rate": "Converti au taux BCE du {date}"
+    },
+    "flaws": {
+      "label": "Failles ouvertes",
+      "none": "Aucune"
+    }
   }
 }
