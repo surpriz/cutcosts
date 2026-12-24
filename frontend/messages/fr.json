@@ -85,7 +85,7 @@
         "description": "Voyez combien votre cloud gaspille, gratuitement"
       },
       "starter": {
-        "description": "Chaque ressource en détail, pour une facture cloud sous 5 k€ par mois"
+        "description": "Chaque ressource en détail, pour une facture cloud sous 5 k€ par mois"
       },
       "pro": {
         "description": "Chaque ressource en détail, pour les équipes qui grandissent"
@@ -324,5 +324,21 @@
       "wasteDetection": "Détection des ressources orphelines",
       "costInsights": "Pistes d'optimisation des coûts"
     }
+  },
+  "paymentSuccess": {
+    "loading": "Confirmation de votre abonnement...",
+    "loadingHint": "Quelques secondes.",
+    "activeTitle": "Paiement reçu",
+    "activeBody": "Votre offre {plan} est active.",
+    "pendingTitle": "Paiement reçu",
+    "pendingBody": "Votre offre est en cours d'activation. Rechargez la page Abonnement dans une minute si elle affiche encore Free.",
+    "nextTitle": "Et maintenant",
+    "next": {
+      "details": "Voyez chaque ressource en détail dans votre tableau de bord",
+      "act": "Agissez sur les ressources inutiles et suivez les économies",
+      "billing": "Gérez la facturation depuis la page Abonnement"
+    },
+    "goToDashboard": "Aller au tableau de bord",
+    "viewSubscription": "Voir l'abonnement"
   }
 }

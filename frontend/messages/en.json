@@ -324,5 +324,21 @@
       "wasteDetection": "Orphaned resource detection",
       "costInsights": "Cost optimization insights"
     }
+  },
+  "paymentSuccess": {
+    "loading": "Confirming your subscription...",
+    "loadingHint": "This takes a few seconds.",
+    "activeTitle": "Payment received",
+    "activeBody": "Your {plan} plan is active.",
+    "pendingTitle": "Payment received",
+    "pendingBody": "Your plan is being activated. Refresh the Subscription page in a minute if it still shows Free.",
+    "nextTitle": "What's next",
+    "next": {
+      "details": "See every resource in detail on your dashboard",
+      "act": "Act on wasteful resources and track the savings",
+      "billing": "Manage billing from the Subscription page"
+    },
+    "goToDashboard": "Go to dashboard",
+    "viewSubscription": "View subscription"
   }
 }
