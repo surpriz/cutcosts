@@ -65,6 +65,11 @@ async def make_tenant(db: AsyncSession, email: str, account_name: str = "acme-pr
     user = User(email=email, hashed_password="x", is_active=True, email_verified=True)
     db.add(user)
     await db.flush()
+    return await tenant_for(db, user, account_name)
+
+
+async def tenant_for(db: AsyncSession, user: User, account_name: str = "acme-prod") -> Tenant:
+    """Organization and AWS account for an existing user."""
     organization = await ensure_personal_organization(db, user)
     client = await get_default_client(db, organization.id)
     assert client is not None

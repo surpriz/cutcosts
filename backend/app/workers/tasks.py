@@ -2223,3 +2223,40 @@ async def _update_pricing_cache_async() -> dict[str, Any]:
                 "status": "error",
                 "error": str(e),
             }
+
+@celery_app.task(name="app.workers.tasks.wake_expired_snoozes")
+def wake_expired_snoozes() -> dict[str, Any]:
+    """Reopen the snoozed findings whose end date has passed (V0-10)."""
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
+    return loop.run_until_complete(_wake_expired_snoozes_async())
+
+
+async def _wake_expired_snoozes_async() -> dict[str, Any]:
+    async with AsyncSessionLocal() as db:
+        return await wake_expired_snoozes_and_audit(db)
+
+
+async def wake_expired_snoozes_and_audit(db: AsyncSession) -> dict[str, Any]:
+    """Sweep every tenant, audit each reopened finding, commit."""
+    from app.domain.findings_service import wake_expired_snoozes as wake
+    from app.services import audit
+
+    woken = await wake(db)
+    for finding in woken:
+        await audit.record(
+            db,
+            organization_id=finding.organization_id,
+            actor=audit.SCHEDULER_ACTOR,
+            action=audit.FINDING_SNOOZE_EXPIRED,
+            target=str(finding.id),
+        )
+    await db.commit()
+    return {"woken": len(woken)}
