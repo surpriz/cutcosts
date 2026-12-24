@@ -13,6 +13,8 @@ alembic==1.13.1
 redis==5.0.1
 celery==5.3.6
 celery[redis]==5.3.6
+# Pinned: kombu 5.7 needs redis-py 6.1+, and celery alone lets pip pick it.
+kombu==5.3.7
 
 # Authentication & Security
 python-jose[cryptography]==3.3.0
