@@ -17,7 +17,9 @@ import {
   Sparkles,
   CreditCard,
   DollarSign,
+  ListChecks,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/useAuthStore";
 
 const navigation = [
@@ -43,6 +45,12 @@ export function Sidebar({ isMobileMenuOpen = false, onCloseMobileMenu }: Sidebar
   const pathname = usePathname();
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
+  const tFindings = useTranslations("findings");
+  const items = [
+    ...navigation.slice(0, 3),
+    { name: tFindings("nav"), href: "/dashboard/findings", icon: ListChecks },
+    ...navigation.slice(3),
+  ];
 
   const SidebarContent = () => (
     <>
@@ -63,7 +71,7 @@ export function Sidebar({ isMobileMenuOpen = false, onCloseMobileMenu }: Sidebar
 
       {/* Navigation */}
       <nav className="flex-1 space-y-1 px-3 py-4">
-        {navigation.map((item) => {
+        {items.map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;
 

@@ -124,3 +124,26 @@ class TestHealthScore:
 def test_every_enum_value_has_a_weight() -> None:
     assert set(SEVERITY_EUR_EQ) == set(Severity)
     assert set(ENV_MULTIPLIER) == set(Environment)
+
+
+class TestReweighPriority:
+    def test_matches_a_fresh_computation(self) -> None:
+        from app.domain.scoring import reweigh_priority
+
+        for severity in Severity:
+            for old in Environment:
+                for new in Environment:
+                    before = priority_score(Decimal("42"), severity, old)
+                    assert reweigh_priority(before, severity, old, new) == priority_score(
+                        Decimal("42"), severity, new
+                    )
+
+
+class TestCleanOwner:
+    def test_trims_and_refuses_empty_or_too_long(self) -> None:
+        from app.domain.findings_service import FindingRuleError, clean_owner
+
+        assert clean_owner("  data \n team ") == "data team"
+        for bad in ("", "   ", "x" * 256):
+            with pytest.raises(FindingRuleError):
+                clean_owner(bad)

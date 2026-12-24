@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import (
     ACTIVE_FINDING_STATUSES,
+    UNASSIGNED_OWNER,
     ActionType,
     Environment,
     FindingCategory,
@@ -28,7 +29,7 @@ from app.domain.enums import (
 )
 from app.domain.fix_guidance import FixGuidance
 from app.domain.money import DEFAULT_DISPLAY_CURRENCY, FxRates, Money, convert
-from app.domain.scoring import priority_score
+from app.domain.scoring import priority_score, reweigh_priority
 from app.models.finding import Finding, Resource, SavingsLedger
 
 
@@ -271,3 +272,100 @@ async def change_status(
     finding.status = new_status.value
     await db.flush()
     return finding
+
+
+async def wake_expired_snoozes(
+    db: AsyncSession,
+    *,
+    organization_id: uuid.UUID | None = None,
+    now: datetime | None = None,
+) -> list[Finding]:
+    """Reopen the snoozed findings whose end date has passed. Flushes.
+
+    Without ``organization_id`` it sweeps every tenant (scheduler only).
+    """
+    current = now or utcnow()
+    statement = select(Finding).where(
+        Finding.status == FindingStatus.SNOOZED.value,
+        Finding.snoozed_until.is_not(None),
+        Finding.snoozed_until <= current,
+    )
+    if organization_id is not None:
+        statement = statement.where(Finding.organization_id == organization_id)
+    result = await db.execute(statement)
+    woken = list(result.scalars().all())
+    for finding in woken:
+        finding.status = FindingStatus.OPEN.value
+        finding.snoozed_until = None
+    await db.flush()
+    return woken
+
+
+MAX_OWNER_LENGTH = 255
+
+
+def clean_owner(owner: str) -> str:
+    """Owner typed by a user: trimmed, single line, never empty."""
+    cleaned = " ".join(owner.split())
+    if not cleaned:
+        raise FindingRuleError("An owner cannot be empty: use 'unassigned'")
+    if len(cleaned) > MAX_OWNER_LENGTH:
+        raise FindingRuleError(f"An owner is at most {MAX_OWNER_LENGTH} characters")
+    return cleaned
+
+
+@dataclass(frozen=True)
+class ResourceCorrection:
+    """What changed on a resource, for the audit trail."""
+
+    changes: dict[str, dict[str, str]]
+    findings_updated: int
+
+
+async def correct_resource(
+    db: AsyncSession,
+    resource: Resource,
+    *,
+    environment: Environment | None = None,
+    owner: str | None = None,
+) -> ResourceCorrection:
+    """Apply a user correction of environment and/or owner. Flushes.
+
+    The corrected value is locked so later scans keep it, and it is copied to
+    every finding of the resource, whose priority follows the new environment.
+    """
+    changes: dict[str, dict[str, str]] = {}
+    # Validate before touching anything: a refused correction changes nothing.
+    cleaned_owner = clean_owner(owner) if owner is not None else None
+
+    if environment is not None:
+        if environment.value != resource.environment:
+            changes["environment"] = {"from": resource.environment, "to": environment.value}
+        resource.environment = environment.value
+        resource.environment_locked = True
+    if cleaned_owner is not None:
+        if cleaned_owner != resource.owner:
+            changes["owner"] = {"from": resource.owner, "to": cleaned_owner}
+        resource.owner = cleaned_owner
+        resource.owner_locked = True
+
+    result = await db.execute(
+        select(Finding).where(
+            Finding.organization_id == resource.organization_id,
+            Finding.resource_id == resource.id,
+        )
+    )
+    findings = list(result.scalars().all())
+    new_environment = Environment(resource.environment)
+    for finding in findings:
+        if Environment(finding.environment) is not new_environment:
+            finding.priority_score = reweigh_priority(
+                finding.priority_score,
+                Severity(finding.severity),
+                Environment(finding.environment),
+                new_environment,
+            )
+        finding.environment = new_environment.value
+        finding.owner = resource.owner or UNASSIGNED_OWNER
+    await db.flush()
+    return ResourceCorrection(changes=changes, findings_updated=len(findings))

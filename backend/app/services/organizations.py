@@ -28,6 +28,15 @@ async def get_organization_for_user(db: AsyncSession, user_id: uuid.UUID) -> Org
     return result.scalar_one_or_none()
 
 
+async def get_membership(
+    db: AsyncSession, organization_id: uuid.UUID, user_id: uuid.UUID
+) -> Member | None:
+    result = await db.execute(
+        select(Member).where(Member.organization_id == organization_id, Member.user_id == user_id)
+    )
+    return result.scalar_one_or_none()
+
+
 async def get_default_client(db: AsyncSession, organization_id: uuid.UUID) -> ManagedClient | None:
     result = await db.execute(
         select(ManagedClient)

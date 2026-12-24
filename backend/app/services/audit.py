@@ -15,6 +15,13 @@ ACCOUNT_DELETED = "cloud_account.deleted"
 ACCOUNT_CONNECTION_REFUSED = "cloud_account.connection_refused"
 ACCOUNT_ROLE_ISSUED = "cloud_account.role_issued"  # ExternalId issued, role pending
 ACCOUNT_VERIFICATION_FAILED = "cloud_account.verification_failed"
+FINDINGS_LISTED = "finding.listed"
+FINDING_VIEWED = "finding.viewed"
+FINDING_STATUS_CHANGED = "finding.status_changed"
+FINDING_SNOOZE_EXPIRED = "finding.snooze_expired"
+RESOURCE_CORRECTED = "resource.corrected"
+
+SCHEDULER_ACTOR = "system:scheduler"
 
 
 def _scrub(details: dict[str, Any] | None) -> dict[str, Any] | None:

@@ -10,6 +10,7 @@ from app.api.v1 import (
     auth,
     chat,
     detection_rules,
+    findings,
     gdpr,
     impact,
     inventory,
@@ -29,6 +30,8 @@ api_router.include_router(auth.router, prefix="/auth", tags=["authentication"])
 api_router.include_router(aws_connection.router, prefix="/accounts", tags=["cloud-accounts"])
 api_router.include_router(accounts.router, prefix="/accounts", tags=["cloud-accounts"])
 api_router.include_router(scans.router, prefix="/scans", tags=["scans"])
+api_router.include_router(findings.router, prefix="/findings", tags=["findings"])
+api_router.include_router(findings.assets_router, prefix="/assets", tags=["findings"])
 api_router.include_router(resources.router, prefix="/resources", tags=["resources"])
 api_router.include_router(inventory.router, prefix="/inventory", tags=["cost-intelligence"])
 api_router.include_router(detection_rules.router, prefix="/detection-rules", tags=["detection-rules"])

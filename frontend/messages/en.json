@@ -419,5 +419,80 @@
     },
     "goToDashboard": "Go to dashboard",
     "viewSubscription": "View subscription"
+  },
+  "findings": {
+    "nav": "Findings",
+    "title": "Findings",
+    "subtitle": "Waste and security issues on your cloud, ranked by what they cost you.",
+    "views": {
+      "active": "To handle",
+      "ignored": "Ignored",
+      "resolved": "Resolved"
+    },
+    "total": "{count, plural, one {# finding} other {# findings}}",
+    "empty": "Nothing here. Run a scan to look for issues.",
+    "loadError": "Could not load findings. Try again in a moment.",
+    "retry": "Retry",
+    "previous": "Previous",
+    "next": "Next",
+    "redactedNotice": "You see the kind of issue, its cost and its severity. Resource names, how to fix them and status changes come with a paid plan.",
+    "upgrade": "See plans",
+    "hiddenResource": "Hidden on the free plan",
+    "saving": "{amount}/month",
+    "noSaving": "Pure risk, no saving",
+    "severity": {
+      "critical": "Critical",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "actionType": {
+      "delete": "Delete",
+      "optimize": "Optimize",
+      "secure": "Secure",
+      "defend": "Defend"
+    },
+    "status": {
+      "label": "Status",
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "snoozed": "Snoozed",
+      "resolved": "Resolved",
+      "ignored": "Ignored"
+    },
+    "snoozedUntil": "Snoozed until {date}",
+    "ignoredBecause": "Ignored: {reason}",
+    "resolvedNote": "Closed by the last scan, which no longer saw it.",
+    "actions": {
+      "open": "Reopen",
+      "acknowledged": "Acknowledge",
+      "snoozed": "Snooze",
+      "ignored": "Ignore"
+    },
+    "snoozeFor": "Snooze for",
+    "snoozeDays": "{count, plural, one {# day} other {# days}}",
+    "ignoreReason": "Why ignore it?",
+    "ignoreReasonPlaceholder": "E.g. kept on purpose for the yearly audit",
+    "reasonRequired": "A reason is required to ignore a finding.",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "environment": {
+      "label": "Environment",
+      "prod": "Production",
+      "staging": "Staging",
+      "dev": "Development",
+      "unknown": "Unknown",
+      "locked": "Set by you, kept by scans"
+    },
+    "owner": {
+      "label": "Owner",
+      "unassigned": "Unassigned",
+      "placeholder": "Email or team",
+      "save": "Save",
+      "locked": "Set by you, kept by scans",
+      "required": "An owner cannot be empty."
+    },
+    "saveError": "The change was not saved: {detail}",
+    "saved": "Saved."
   }
 }
