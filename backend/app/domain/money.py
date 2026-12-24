@@ -94,4 +94,7 @@ def convert(money: Money, to_currency: str, fx: FxRates) -> Money:
     target = normalize_currency(to_currency)
     if money.currency == target:
         return money
+    if money.amount == 0:
+        # Zero is zero in every currency: no rate needed, none invented.
+        return Money.zero(target)
     return Money(money.amount * fx.rate(money.currency, target), target)

@@ -8,6 +8,7 @@
  */
 export const READ_CATEGORIES: Record<string, string> = {
   ce: "costs",
+  pricing: "costs",
   cloudwatch: "metrics",
   s3: "storage",
 };

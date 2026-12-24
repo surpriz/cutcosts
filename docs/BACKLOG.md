@@ -18,6 +18,8 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Interface sur `findings` | Les constats AWS FinOps sont écrits en double (`orphan_resources` + `findings`). Basculer les écrans puis arrêter l'écriture legacy | V0-12 |
 | Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
+| Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
+| Régions des contrôles | Les contrôles natifs couvrent toutes les régions du compte, le scan legacy seulement les 3 premières | V0-14 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
 

@@ -191,6 +191,10 @@ async def _scan_cloud_account_async(
                     else await provider.get_available_regions()
                 )
 
+                # Security controls cover every region: a public snapshot in the
+                # fourth region is no less public.
+                control_regions = list(regions_to_scan)
+
                 # Limit to first 3 regions for faster scanning in MVP
                 regions_to_scan = regions_to_scan[:3]
 
@@ -266,6 +270,20 @@ async def _scan_cloud_account_async(
                         resource_metadata=orphan.resource_metadata,
                     )
                     db.add(orphan_resource)
+
+                # Native controls of the checks engine (V0-11), same session.
+                from app.checks.aws.scan import run_aws_controls
+
+                engine_result = await run_aws_controls(
+                    db, account, scan, provider.session, control_regions
+                )
+                logger.info(
+                    "checks.engine_run",
+                    scan_id=str(scan.id),
+                    passed=len(engine_result.runs) - len(engine_result.failed),
+                    failed=[run.control_id for run in engine_result.failed],
+                    resolved=engine_result.resolved,
+                )
 
                 # Calculate total waste
                 total_waste = sum(o.estimated_monthly_cost for o in all_orphans)

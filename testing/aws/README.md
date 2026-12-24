@@ -319,3 +319,46 @@ Pour des questions sur cette infrastructure de test :
 **Version** : 1.0
 **Dernière mise à jour** : 2025-01-18
 **Région** : eu-north-1 (Europe Stockholm)
+
+## Contrôles d'exposition (V0-11 : AWS-01 à AWS-05, AWS-13)
+
+`terraform/exposure.tf` crée, pour chaque contrôle, une ressource qui **doit** remonter et une qui ne doit **pas** remonter. Ces ressources sont volontairement mal sécurisées : compte de test jetable uniquement, jamais un compte qui contient de vraies données. Coût : environ 16 $/mois tant qu'elles existent (surtout l'instance RDS).
+
+```bash
+cd testing/aws/terraform
+
+# 1. Choisir une IP d'une plage EC2 de la région que le compte ne détient pas (cas AWS-13 "vpn.")
+curl -s https://ip-ranges.amazonaws.com/ip-ranges.json \
+  | jq -r '.prefixes[] | select(.service=="EC2" and .region=="eu-north-1") | .ip_prefix' | head -3
+
+# 2. Créer (batch 1 actif pour avoir aussi la base privée, cas négatif d'AWS-05)
+terraform apply -var owner_email=you@example.com \
+  -var enable_exposure_controls=true -var dangling_ip=<IP choisie>
+terraform output exposure_expected
+```
+
+Pré-requis côté compte :
+- « Bloquer l'accès public » S3 **au niveau du compte** désactivé, sinon AWS-01 ne remonte rien (comportement voulu : le blocage du compte neutralise toute policy publique) ;
+- « Block public access for EBS snapshots » désactivé dans la région, sinon la commande qui rend le snapshot public échoue ;
+- le compte CutCosts connecté avec le rôle du template (ViewOnlyAccess + SecurityAudit + lectures facturation, métriques et prix).
+
+Puis lancer un scan du compte depuis CutCosts et comparer avec `exposure_expected` :
+
+```sql
+SELECT f.control_id, f.severity, r.resource_id, f.monthly_cost, f.currency,
+       f.evidence->'cost'->>'status' AS cost_status
+FROM findings f JOIN resources r ON r.id = f.resource_id
+WHERE f.control_id IN ('AWS-01','AWS-02','AWS-03','AWS-04','AWS-05','AWS-13')
+ORDER BY f.control_id;
+
+-- un contrôle qui n'a pas pu tourner est écrit ici, jamais compté comme propre
+SELECT status, engine_version, error_message FROM scans ORDER BY created_at DESC LIMIT 1;
+```
+
+Vérifier aussi la résolution automatique : corriger une ressource (par exemple `aws ec2 revoke-security-group-ingress` sur le groupe SSH), relancer un scan, le constat AWS-03 doit passer en `resolved`.
+
+Détruire dès la fin du test :
+
+```bash
+terraform apply -var owner_email=you@example.com -var enable_exposure_controls=false
+```
