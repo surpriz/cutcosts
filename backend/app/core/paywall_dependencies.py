@@ -28,7 +28,8 @@ async def get_paywall_context(
     service = SubscriptionService(db)
     subscription = await service.get_or_create_user_subscription(current_user.id)
     plan_name = subscription.plan.name
-    is_paid = plan_name in ("pro", "enterprise")
+    # Any plan with a price unlocks the details: no list of names to keep in sync.
+    is_paid = subscription.plan.price_monthly > 0
 
     return PaywallContext(
         is_paid=is_paid,

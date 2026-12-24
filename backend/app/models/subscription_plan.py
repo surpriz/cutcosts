@@ -27,7 +27,7 @@ class SubscriptionPlan(Base):
         String(50),
         unique=True,
         nullable=False,
-    )  # 'free', 'pro', 'enterprise'
+    )  # 'free', 'starter' (sold); 'pro', 'enterprise' (retired)
     display_name: Mapped[str] = mapped_column(
         String(100),
         nullable=False,

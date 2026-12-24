@@ -43,7 +43,8 @@ export interface UserSubscription {
 }
 
 export interface CreateCheckoutSessionRequest {
-  plan_name: 'pro' | 'enterprise';
+  /** Name of an active paid plan, e.g. 'starter'. */
+  plan_name: string;
   success_url: string;
   cancel_url: string;
 }

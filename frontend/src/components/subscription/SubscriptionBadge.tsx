@@ -53,9 +53,10 @@ export function SubscriptionBadge({
           icon: Zap,
           className: "bg-gray-100 text-gray-700 border border-gray-300",
         };
+      case "starter":
       case "pro":
         return {
-          label: "Pro",
+          label: plan.display_name,
           icon: Sparkles,
           className:
             "bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md",

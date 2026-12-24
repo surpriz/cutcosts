@@ -161,6 +161,7 @@ export default function AdminPage() {
 
   const planSelectStyles: Record<string, string> = {
     free: "bg-gray-100 text-gray-700 border-gray-200",
+    starter: "bg-blue-100 text-blue-700 border-blue-200",
     pro: "bg-blue-100 text-blue-700 border-blue-200",
     enterprise: "bg-purple-100 text-purple-700 border-purple-200",
   };
@@ -305,19 +306,19 @@ export default function AdminPage() {
                   <div className="bg-white rounded-lg p-4 border border-blue-200">
                     <div className="flex items-center gap-2 mb-1">
                       <Sparkles className="h-4 w-4 text-blue-600" />
-                      <p className="text-sm text-gray-600">Pro Plan</p>
+                      <p className="text-sm text-gray-600">Starter</p>
                     </div>
                     <p className="text-2xl font-bold text-blue-600">
-                      {users.filter(u => u.subscription?.plan?.name === 'pro').length}
+                      {users.filter(u => u.subscription?.plan?.name === 'starter').length}
                     </p>
                   </div>
                   <div className="bg-white rounded-lg p-4 border border-purple-200">
                     <div className="flex items-center gap-2 mb-1">
                       <Crown className="h-4 w-4 text-purple-600" />
-                      <p className="text-sm text-gray-600">Enterprise</p>
+                      <p className="text-sm text-gray-600">Retired (Pro, Enterprise)</p>
                     </div>
                     <p className="text-2xl font-bold text-purple-600">
-                      {users.filter(u => u.subscription?.plan?.name === 'enterprise').length}
+                      {users.filter(u => ['pro', 'enterprise'].includes(u.subscription?.plan?.name ?? '')).length}
                     </p>
                   </div>
                 </div>
@@ -836,8 +837,12 @@ export default function AdminPage() {
                         className={`text-xs font-medium rounded-full px-2.5 py-1 border cursor-pointer outline-none disabled:opacity-50 disabled:cursor-not-allowed ${planSelectStyles[user.subscription?.plan?.name || "free"] || planSelectStyles.free}`}
                       >
                         <option value="free">Free</option>
-                        <option value="pro">Pro</option>
-                        <option value="enterprise">Enterprise</option>
+                        <option value="starter">Starter</option>
+                        {["pro", "enterprise"].includes(user.subscription?.plan?.name ?? "") && (
+                          <option value={user.subscription?.plan?.name} disabled>
+                            {user.subscription?.plan?.display_name} (retired)
+                          </option>
+                        )}
                       </select>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">

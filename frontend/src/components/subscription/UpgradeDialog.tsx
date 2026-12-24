@@ -28,7 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
-import { formatPlanPrice, isKnownPlan, sortPlans } from "@/lib/plans";
+import { cheapestPaidPlan, formatPlanPrice, isKnownPlan, sortPlans } from "@/lib/plans";
 
 interface UpgradeDialogProps {
   open: boolean;
@@ -41,7 +41,6 @@ interface UpgradeDialogProps {
     | "api_access"
     | "email_notifications"
     | "waste_details";
-  currentPlan?: "free" | "pro" | "enterprise";
 }
 
 const REASON_STYLE: Record<
@@ -61,7 +60,6 @@ export function UpgradeDialog({
   open,
   onOpenChange,
   reason,
-  currentPlan = "free",
 }: UpgradeDialogProps) {
   const router = useRouter();
   const locale = useLocale();
@@ -78,10 +76,9 @@ export function UpgradeDialog({
   const Icon = style.icon;
   const reasonKey = REASON_STYLE[reason] ? reason : "default";
 
-  const recommendedName =
-    reason === "api_access" || currentPlan !== "free" ? "enterprise" : "pro";
-  const recommendedPlan = plans.find((plan) => plan.name === recommendedName);
-  const recommendedLabel = recommendedPlan?.display_name ?? recommendedName;
+  // The API only lists plans on sale: suggest the cheapest paid one.
+  const recommendedPlan = cheapestPaidPlan(plans);
+  const recommendedLabel = recommendedPlan?.display_name ?? "";
 
   const features: string[] =
     reason === "cloud_account_limit" && plans.length > 0
