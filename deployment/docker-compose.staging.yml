@@ -141,6 +141,7 @@ services:
         NEXT_PUBLIC_APP_NAME: CutCosts
         NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
         NEXT_PUBLIC_SENTRY_ENVIRONMENT: staging
+    image: cutcosts_staging-staging-frontend
     container_name: cutcosts_staging_frontend
     restart: unless-stopped
     env_file:
