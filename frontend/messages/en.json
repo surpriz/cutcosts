@@ -34,6 +34,12 @@
       "later": "I'll Do This Later",
       "securityNote": "CutCosts connects to AWS through a read-only role. No access key is asked for or stored.",
       "moreProvidersSoon": "Azure and Google Cloud are coming back with a connection that stores no secret."
+    },
+    "welcome": {
+      "readOnly": {
+        "title": "Read-only",
+        "description": "On AWS, CutCosts connects through a role that cannot create, change or delete anything"
+      }
     }
   },
   "awsRole": {
@@ -70,6 +76,74 @@
     "error": "Role unreachable",
     "finishSetup": "Finish setup",
     "legacyKeysNote": "Connected with access keys (old method). Move it to a read-only role soon."
+  },
+  "awsTransparency": {
+    "title": "Before you connect: what CutCosts reads, and what it never touches",
+    "intro": "This list comes straight from the CloudFormation template you are about to deploy.",
+    "readsTitle": "What CutCosts reads",
+    "neverTitle": "What CutCosts never touches",
+    "showActions": "{count, plural, one {Show the AWS permission} other {Show the # AWS permissions}}",
+    "policy": "AWS policy: {name}",
+    "details": "See the full list and what we store",
+    "continue": "I've read this, continue",
+    "managed": {
+      "ViewOnlyAccess": {
+        "title": "Your resource inventory",
+        "body": "Which instances, volumes, buckets, databases and load balancers exist, and how they are set up. Not what is stored inside."
+      },
+      "SecurityAudit": {
+        "title": "Your security settings",
+        "body": "Access rights, MFA, encryption, logging and network rules."
+      }
+    },
+    "reads": {
+      "costs": {
+        "title": "Your AWS costs",
+        "body": "Spending and forecast from Cost Explorer."
+      },
+      "metrics": {
+        "title": "Usage metrics",
+        "body": "CloudWatch figures such as CPU or network traffic, to tell an idle resource from a busy one."
+      },
+      "storage": {
+        "title": "Hidden S3 storage",
+        "body": "Names, sizes and dates of incomplete uploads and old file versions. Never the files themselves."
+      },
+      "other": {
+        "title": "Other reads",
+        "body": "Permissions listed below."
+      }
+    },
+    "never": {
+      "write": {
+        "title": "Your resources",
+        "body": "The role has no permission to create, change or delete anything."
+      },
+      "files": {
+        "title": "Your files",
+        "body": "The contents of S3 objects."
+      },
+      "databases": {
+        "title": "Your database contents",
+        "body": "DynamoDB items and Athena query results."
+      },
+      "secrets": {
+        "title": "Your stored secrets",
+        "body": "Values in Secrets Manager and Parameter Store, KMS decryption, Glue connection passwords, CloudFormation templates and outputs."
+      },
+      "logs": {
+        "title": "Your logs and messages",
+        "body": "CloudWatch and RDS log contents, Kinesis and SQS messages."
+      },
+      "code": {
+        "title": "Your code",
+        "body": "Lambda code, CodeCommit files, CodeBuild projects and ECR images."
+      },
+      "other": {
+        "title": "Other content",
+        "body": "Bedrock documents, Lex conversations and Data Pipeline objects."
+      }
+    }
   },
   "pricing": {
     "metaTitle": "Pricing",
