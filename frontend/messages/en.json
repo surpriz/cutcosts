@@ -230,7 +230,7 @@
     "metaDescription": "What CutCosts reads in your cloud, what it stores, where it is hosted and for how long.",
     "title": "Security & data",
     "intro": "What CutCosts reads in your cloud, what it stores, where, and for how long. This page describes the product as it works today, not as it will.",
-    "lastUpdated": "Last updated: 20 December 2026",
+    "lastUpdated": "Last updated: 24 December 2026",
     "connection": {
       "title": "How CutCosts connects to your cloud",
       "current": "You connect an AWS account by creating, in one click, a read-only IAM role that CutCosts assumes with an External ID unique to your account. No access key is asked for. Azure, Microsoft 365 and Google Cloud accounts connect with an application secret or a service account key.",
@@ -258,13 +258,14 @@
       "thirdPartiesTitle": "Third-party services that receive data",
       "anthropic": "Anthropic (United States), only if you use the in-app assistant: your question, your total waste and, for your 10 most expensive findings, the resource type, name, shortened ID, region, monthly cost and metadata collected by the scan.",
       "stripe": "Stripe, for payments. CutCosts never sees or stores your card number.",
+      "ses": "Amazon SES, to send account emails: your email address and the content of the message.",
       "sentry": "Sentry, for error reports from the application.",
       "google": "Google, only if you sign in with Google."
     },
     "stored": {
       "title": "What we store",
       "account": "Your account: email address, name, and a password hash (or your Google sign-in identifier).",
-      "cloudAccounts": "Your cloud accounts: provider, account ID, and the encrypted keys described above.",
+      "cloudAccounts": "Your cloud accounts: provider, account ID, and either the role ARN and its External ID, or the encrypted keys described above.",
       "resources": "Scan results: resource type, ID, name, region, tags, configuration, usage metrics and estimated cost.",
       "findings": "Findings and scan history, so you can follow what was fixed.",
       "chat": "Your conversations with the assistant, if you use it.",

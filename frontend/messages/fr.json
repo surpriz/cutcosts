@@ -230,7 +230,7 @@
     "metaDescription": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où il est hébergé et pendant combien de temps.",
     "title": "Sécurité et données",
     "intro": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où et pendant combien de temps. Cette page décrit le produit tel qu'il fonctionne aujourd'hui, pas tel qu'il fonctionnera.",
-    "lastUpdated": "Dernière mise à jour : 20 décembre 2026",
+    "lastUpdated": "Dernière mise à jour : 24 décembre 2026",
     "connection": {
       "title": "Comment CutCosts se connecte à votre cloud",
       "current": "Vous connectez un compte AWS en créant, en un clic, un rôle IAM en lecture seule que CutCosts endosse avec un External ID propre à votre compte. Aucune clé d'accès n'est demandée. Les comptes Azure, Microsoft 365 et Google Cloud se connectent avec un secret d'application ou une clé de compte de service.",
@@ -258,13 +258,14 @@
       "thirdPartiesTitle": "Services tiers qui reçoivent des données",
       "anthropic": "Anthropic (États-Unis), uniquement si vous utilisez l'assistant intégré : votre question, votre gaspillage total et, pour vos 10 constats les plus coûteux, le type de ressource, son nom, son identifiant raccourci, sa région, son coût mensuel et les métadonnées collectées par le scan.",
       "stripe": "Stripe, pour les paiements. CutCosts ne voit ni ne stocke jamais votre numéro de carte.",
+      "ses": "Amazon SES, pour envoyer les e-mails liés à votre compte : votre adresse e-mail et le contenu du message.",
       "sentry": "Sentry, pour les rapports d'erreurs de l'application.",
       "google": "Google, uniquement si vous vous connectez avec Google."
     },
     "stored": {
       "title": "Ce que nous conservons",
       "account": "Votre compte : adresse e-mail, nom et empreinte du mot de passe (ou votre identifiant de connexion Google).",
-      "cloudAccounts": "Vos comptes cloud : fournisseur, identifiant du compte et les clés chiffrées décrites plus haut.",
+      "cloudAccounts": "Vos comptes cloud : fournisseur, identifiant du compte et, selon la connexion, l'ARN du rôle et son External ID ou les clés chiffrées décrites plus haut.",
       "resources": "Les résultats de scan : type de ressource, identifiant, nom, région, tags, configuration, métriques d'usage et coût estimé.",
       "findings": "Les constats et l'historique des scans, pour suivre ce qui a été corrigé.",
       "chat": "Vos conversations avec l'assistant, si vous l'utilisez.",
