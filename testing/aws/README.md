@@ -365,13 +365,20 @@ terraform apply -var owner_email=you@example.com -var enable_exposure_controls=f
 
 ## Contrôles de sécurité V0-11 (AWS-06 à AWS-12)
 
-Pièges désactivés par défaut, ~0,10 $/mois. Activer avec `TF_VAR_enable_security_traps=true` dans `.env`, puis `./scripts/create.sh`.
+Pièges désactivés par défaut, ~0,10 $/mois. Ne pas passer par `create.sh` : il exige un batch, et le batch 1 coûte ~20 $/mois.
+
+```bash
+cd testing/aws/terraform && terraform init
+terraform apply -var owner_email=you@example.com -var enable_batch_1=false -var enable_security_traps=true
+```
+
+Lire le plan avant de confirmer : si le batch 1 tourne déjà dans ce state, `enable_batch_1=false` le détruit. Dans ce cas, retirer cette option. Pour supprimer les pièges : même commande avec `enable_security_traps=false`.
 
 | Contrôle | Ressource créée | Résultat attendu |
 | --- | --- | --- |
 | AWS-07 | Utilisateur IAM `<projet>-console-no-mfa`, mot de passe console, aucune MFA, politique deny-all | 1 constat sur cet utilisateur |
 | AWS-11 | Volume EBS 1 Go `encrypted = false` | 1 constat, sauf si le chiffrement EBS par défaut est actif dans la région (AWS chiffre alors quand même) |
-| AWS-12 | Lambda `<projet>-secret-trap` avec fausse clé AWS, faux mot de passe, fausse URL de base | 1 constat listant `AWS_ACCESS_KEY_ID`, `DATABASE_URL`, `DB_PASSWORD` ; jamais `DB_SECRET_ARN`, `TOKEN_TTL`, `LOG_LEVEL` |
+| AWS-12 | Lambda `<projet>-secret-trap` avec fausse clé AWS, faux mot de passe, fausse URL de base | 1 constat listant `DATABASE_URL`, `DB_PASSWORD`, `PARTNER_AWS_KEY` ; jamais `DB_SECRET_ARN`, `TOKEN_TTL`, `LOG_LEVEL` |
 
 Rien à créer pour les contrôles de niveau compte : AWS-06 (racine), AWS-09 (CloudTrail), AWS-10 (GuardDuty) lisent l'état réel du compte. AWS-08 ne se simule pas : il faut une clé de plus de 90 jours.
 

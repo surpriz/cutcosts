@@ -107,9 +107,10 @@ resource "aws_lambda_function" "secret_trap" {
   environment {
     variables = {
       # Must be detected (AWS-12):
-      AWS_ACCESS_KEY_ID = "AKIAIOSFODNN7EXAMPLE" # AWS documentation example
-      DB_PASSWORD       = "fake-trap-password-not-real"
-      DATABASE_URL      = "postgres://app:fake-trap-pass@db.invalid:5432/app"
+      # (AWS_ACCESS_KEY_ID itself is reserved by Lambda and cannot be set.)
+      PARTNER_AWS_KEY = "AKIAIOSFODNN7EXAMPLE" # AWS documentation example
+      DB_PASSWORD     = "fake-trap-password-not-real"
+      DATABASE_URL    = "postgres://app:fake-trap-pass@db.invalid:5432/app"
       # Must NOT be detected:
       DB_SECRET_ARN = "arn:aws:secretsmanager:eu-north-1:000000000000:secret:fake"
       TOKEN_TTL     = "3600"
