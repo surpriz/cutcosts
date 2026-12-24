@@ -46,7 +46,11 @@ export default async function PricingPage() {
 
           {plans && plans.length > 0 ? (
             <>
-              <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-3">
+              <div
+                className={`mx-auto grid gap-8 ${
+                  plans.length <= 2 ? "max-w-4xl md:grid-cols-2" : "max-w-6xl md:grid-cols-3"
+                }`}
+              >
                 {sortPlans(plans).map((plan) => {
                   const highlighted = plan.name === POPULAR_PLAN;
                   const isFree = Number(plan.price_monthly) === 0;

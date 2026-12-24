@@ -6,10 +6,13 @@ import type { SubscriptionPlan } from "@/types/subscription";
 import { formatMoney } from "./money";
 
 /** The plan we highlight on the pricing page. */
-export const POPULAR_PLAN = "pro";
+export const POPULAR_PLAN = "starter";
 
-/** Plans whose name and description have a translation in messages/. */
-export const KNOWN_PLANS = ["free", "pro", "enterprise"] as const;
+/**
+ * Plans whose description has a translation in messages/. Pro and Enterprise
+ * are no longer sold but some accounts may still be on them.
+ */
+export const KNOWN_PLANS = ["free", "starter", "pro", "enterprise"] as const;
 export type KnownPlan = (typeof KNOWN_PLANS)[number];
 
 export function isKnownPlan(name: string): name is KnownPlan {
@@ -68,4 +71,11 @@ export function planFeatures(plan: SubscriptionPlan): PlanFeature[] {
   if (plan.has_priority_support) features.push({ key: "prioritySupport" });
 
   return features;
+}
+
+/** Cheapest plan with a price: the one to suggest to a free account. */
+export function cheapestPaidPlan<T extends Pick<SubscriptionPlan, "price_monthly">>(
+  plans: T[]
+): T | undefined {
+  return sortPlans(plans).find((plan) => Number(plan.price_monthly) > 0);
 }

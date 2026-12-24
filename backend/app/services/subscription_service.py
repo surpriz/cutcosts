@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.config import settings
+from app.core.config import settings, stripe_price_id_for
 from app.models.subscription_plan import SubscriptionPlan
 from app.models.user import User
 from app.models.user_subscription import UserSubscription
@@ -36,7 +36,7 @@ class SubscriptionService:
         """Get subscription plan by name.
 
         Args:
-            plan_name: Plan name ('free', 'pro', 'enterprise')
+            plan_name: Plan name ('free', 'starter', ...)
 
         Returns:
             SubscriptionPlan if found, None otherwise
@@ -151,7 +151,7 @@ class SubscriptionService:
 
         Args:
             user: User object
-            plan_name: Plan name ('pro' or 'enterprise')
+            plan_name: Name of an active paid plan ('starter', ...)
             success_url: URL to redirect after successful payment
             cancel_url: URL to redirect if user cancels
 
@@ -165,10 +165,11 @@ class SubscriptionService:
         if not plan:
             raise ValueError(f"Plan '{plan_name}' not found")
 
-        if plan.name == "free":
+        if plan.price_monthly <= 0:
             raise ValueError("Cannot create checkout session for free plan")
 
-        if not plan.stripe_price_id:
+        price_id = stripe_price_id_for(plan.name) or plan.stripe_price_id
+        if not price_id:
             raise ValueError(f"Stripe Price ID not configured for plan '{plan_name}'")
 
         # Create or retrieve Stripe customer
@@ -190,7 +191,7 @@ class SubscriptionService:
             payment_method_types=["card"],
             line_items=[
                 {
-                    "price": plan.stripe_price_id,
+                    "price": price_id,
                     "quantity": 1,
                 }
             ],

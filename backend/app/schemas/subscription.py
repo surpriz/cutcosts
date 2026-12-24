@@ -86,8 +86,8 @@ class CreateCheckoutSessionRequest(BaseModel):
 
     plan_name: str = Field(
         ...,
-        description="Plan to subscribe to (pro, enterprise)",
-        pattern="^(pro|enterprise)$",
+        description="Name of an active paid plan (starter)",
+        pattern="^[a-z][a-z0-9_]{1,31}$",
     )
     success_url: str = Field(..., description="URL to redirect after successful payment")
     cancel_url: str = Field(..., description="URL to redirect if user cancels")

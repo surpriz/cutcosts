@@ -10,7 +10,7 @@ class PaywallContext:
 
     Attributes:
         is_paid: True if user is on Pro or Enterprise plan.
-        plan_name: The plan name ('free', 'pro', 'enterprise').
+        plan_name: The plan name ('free', 'starter', ...).
         paywall_cutoff_date: Scans created before this date are visible
             regardless of plan (grandfathering).
     """

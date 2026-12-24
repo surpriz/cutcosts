@@ -84,6 +84,9 @@
       "free": {
         "description": "See how much your cloud wastes, for free"
       },
+      "starter": {
+        "description": "Every resource in detail, for cloud bills under 5k€ a month"
+      },
       "pro": {
         "description": "Every resource in detail, for growing teams"
       },

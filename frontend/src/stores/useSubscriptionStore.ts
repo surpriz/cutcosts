@@ -69,7 +69,7 @@ interface SubscriptionState {
   fetchPlans: () => Promise<void>;
   fetchCurrentSubscription: () => Promise<void>;
   createCheckoutSession: (
-    planName: "pro" | "enterprise",
+    planName: string,
     successUrl: string,
     cancelUrl: string
   ) => Promise<void>;

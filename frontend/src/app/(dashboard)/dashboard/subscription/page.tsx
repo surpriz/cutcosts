@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   AlertCircle,
   ArrowUpRight,
-  Calendar,
   Check,
   CreditCard,
   Loader2,
@@ -94,7 +93,6 @@ export default function SubscriptionPage() {
       : 0;
 
   const isFree = plan.name === "free";
-  const isEnterprise = plan.name === "enterprise";
 
   return (
     <div className="container mx-auto p-6 max-w-6xl">
@@ -171,7 +169,7 @@ export default function SubscriptionPage() {
                 {t("manageBilling")}
               </Button>
             )}
-            {!isEnterprise && (
+            {isFree && (
               <Button onClick={handleUpgrade} className="flex-1">
                 <TrendingUp className="mr-2 h-4 w-4" />
                 {t("upgrade")}
@@ -282,7 +280,7 @@ export default function SubscriptionPage() {
               <FeatureItem enabled={true} text={t("features.costInsights")} />
             </div>
           </CardContent>
-          {!isEnterprise && (
+          {isFree && (
             <CardFooter>
               <Button onClick={handleUpgrade} className="w-full" size="lg">
                 <ArrowUpRight className="mr-2 h-4 w-4" />

@@ -38,7 +38,7 @@ export function PlanAction({ planName, isFree, highlighted }: PlanActionProps) {
     setIsPending(true);
     try {
       await createCheckoutSession(
-        planName as "pro" | "enterprise",
+        planName,
         `${window.location.origin}/payment/success`,
         `${window.location.origin}/pricing`
       );
