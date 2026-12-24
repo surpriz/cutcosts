@@ -13,7 +13,7 @@ from enum import Enum
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.checks.engine.base import Check, CheckContext, CheckFailedError
+from app.checks.engine.base import Check, CheckContext, CheckFailedError, FindingDraft
 from app.checks.engine.normalizer import persist_drafts, sync_controls
 from app.domain.findings_service import resolve_missing, utcnow
 from app.domain.money import FxRates
@@ -79,8 +79,15 @@ async def run_checks(
     passed_ids: list[str] = []
     for check in checks:
         control_id = check.spec.id
+        failure: CheckFailedError | None = None
         try:
-            drafts = await check.run(context)
+            try:
+                drafts: Sequence[FindingDraft] = await check.run(context)
+            except CheckFailedError as exc:
+                if not exc.partial:
+                    raise
+                # Proven problems are kept; the control still counts as failed.
+                failure, drafts = exc, exc.partial
             # A savepoint per control: if storing fails half-way, nothing of
             # this control is kept and the run counts as failed.
             async with db.begin_nested():
@@ -94,6 +101,21 @@ async def run_checks(
                 error=code,
             )
             result.runs.append(ControlRun(control_id, ControlRunStatus.FAILED, error=code))
+            continue
+
+        if failure is not None:
+            logger.warning(
+                "checks.control_incomplete",
+                control_id=control_id,
+                cloud_account_id=str(context.cloud_account_id),
+                error=failure.code,
+                findings=len(stored),
+            )
+            result.runs.append(
+                ControlRun(
+                    control_id, ControlRunStatus.FAILED, findings=len(stored), error=failure.code
+                )
+            )
             continue
 
         seen_keys.update(finding.dedup_key for finding in stored)

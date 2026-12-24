@@ -141,6 +141,7 @@ class LambdaPlaintextSecretCheck(AwsCheck):
         aws = self.caller()
         session = self.session(context)
         drafts: list[FindingDraft] = []
+        unreadable: list[str] = []
         for region in require_regions(self.spec.id, context.regions):
             async with session.client("lambda", region_name=region, config=AWS_CONFIG) as api:
                 # Only the ARNs are kept from the listing; the variables are
@@ -157,24 +158,36 @@ class LambdaPlaintextSecretCheck(AwsCheck):
                     )
                     if config is None:
                         continue
-                    self._require_readable(config)
+                    error = self._unreadable(config)
+                    if error:
+                        unreadable.append(error)
+                        continue
                     matches = self._scan(config)
                     if matches:
                         drafts.append(self._draft(context, region, config, matches))
+        if unreadable:
+            # One function we cannot read must not hide the secrets of the others.
+            raise CheckFailedError(
+                self.spec.id,
+                unreadable[0],
+                f"{len(unreadable)} function(s) with unreadable variables",
+                partial=drafts,
+            )
         return drafts
 
-    def _require_readable(self, config: dict[str, Any]) -> None:
-        """Variables AWS could not return must not look like "no secret".
+    @staticmethod
+    def _unreadable(config: dict[str, Any]) -> str | None:
+        """Why AWS could not return the variables (e.g. a customer KMS key).
 
-        Only the AWS error code is kept, never the message.
+        Must not look like "no secret". Only the AWS error code is kept,
+        never the message.
         """
         environment = config.get("Environment") or {}
         error = environment.get("Error")
         if error and not environment.get("Variables"):
             code = re.sub(r"[^A-Za-z0-9]", "", str(error.get("ErrorCode") or ""))[:64]
-            raise CheckFailedError(
-                self.spec.id, code or "EnvironmentError", "get_function_configuration"
-            )
+            return code or "EnvironmentError"
+        return None
 
     @staticmethod
     def _scan(config: dict[str, Any]) -> list[dict[str, str]]:

@@ -248,6 +248,8 @@ class PriceBook:
         return await self._price(
             "AmazonEC2",
             {"regionCode": region, "productFamily": "Storage", "volumeApiName": volume_type},
+            pick=_EBS_VOLUME_USAGE,
+            pick_key="ebs-volume-usage",
         )
 
 
@@ -308,6 +310,8 @@ def _usagetype_matches(pattern: str) -> Callable[[dict[str, Any]], bool]:
     return pick
 
 
+# Excludes the ``VolumeUsage.MULTI_AZ_1.gp3`` prices listed next to the usual ones.
+_EBS_VOLUME_USAGE = _usagetype_matches(r"(^|-)EBS:VolumeUsage(\.[a-z0-9]+)?$")
 _EBS_SNAPSHOT_USAGE = _usagetype_matches(r"(^|-)EBS:SnapshotUsage$")
 _RDS_BACKUP_USAGE = _usagetype_matches(r"(^|-)RDS:ChargedBackupUsage$")
 _INSTANCE_USAGE = _usagetype_matches(r"(^|-)(InstanceUsage|Multi-AZUsage):")
