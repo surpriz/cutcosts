@@ -34,6 +34,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from app.checks.aws.client import AWS_CONFIG, GLOBAL_REGION, AwsCaller, error_code
 from app.checks.aws.common import AwsCheck
+from app.checks.aws.helpers import q
 from app.checks.aws.pricing import CostEstimate
 from app.checks.engine.base import (
     CheckContext,
@@ -323,8 +324,8 @@ def _draft(zone: dict[str, Any], record: dict[str, Any], dangling: Dangling) -> 
                 "hameçonnage, vol de cookies, logiciels malveillants à votre nom."
             ),
             cli=(
-                f"aws route53 change-resource-record-sets --hosted-zone-id {zone_id} "
-                f"--change-batch '{change_batch}'"
+                f"aws route53 change-resource-record-sets --hosted-zone-id {q(zone_id)} "
+                f"--change-batch {q(change_batch)}"
             ),
             downtime_risk=DowntimeRisk.NONE,
             reversible=False,

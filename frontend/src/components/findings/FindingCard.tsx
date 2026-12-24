@@ -6,6 +6,8 @@ import { Lock } from "lucide-react";
 import { findingsAPI } from "@/lib/api";
 import { availableStatusActions, snoozeUntil } from "@/lib/findings";
 import { formatMoney } from "@/lib/money";
+import { readFixGuidance } from "@/lib/actions";
+import type { PriorityAction } from "@/types/actions";
 import type {
   CorrectedResource,
   Environment,
@@ -33,6 +35,8 @@ const STATUS_STYLE: Record<Finding["status"], string> = {
 
 interface FindingCardProps {
   finding: Finding;
+  /** Set in the action list: amount in the organization's currency, flaws closed. */
+  action?: PriorityAction;
   /** Status changed: the list reloads, the finding may leave the current view. */
   onStatusChanged: (finding: Finding) => void;
   /** Environment or owner corrected: every finding of the resource follows. */
@@ -41,8 +45,14 @@ interface FindingCardProps {
 
 type Pending = { kind: "snooze" } | { kind: "ignore" } | null;
 
-export function FindingCard({ finding, onStatusChanged, onResourceCorrected }: FindingCardProps) {
+export function FindingCard({
+  finding,
+  action,
+  onStatusChanged,
+  onResourceCorrected,
+}: FindingCardProps) {
   const t = useTranslations("findings");
+  const tAction = useTranslations("priorityActions");
   const locale = useLocale();
   const [pending, setPending] = useState<Pending>(null);
   const [snoozeDays, setSnoozeDays] = useState<number>(SNOOZE_DAYS[0]);
@@ -53,7 +63,10 @@ export function FindingCard({ finding, onStatusChanged, onResourceCorrected }: F
 
   const editable = !finding.redacted;
   const title = locale === "fr" ? finding.title_fr : finding.title_en;
-  const saving = Number(finding.monthly_saving);
+  // Same amount, but converted when the card is an action.
+  const money = action ?? finding;
+  const saving = Number(money.monthly_saving);
+  const guidance = action ? readFixGuidance(finding.fix_guidance, locale) : null;
 
   async function run<T>(action: () => Promise<T>, done: (value: T) => void) {
     setBusy(true);
@@ -86,24 +99,27 @@ export function FindingCard({ finding, onStatusChanged, onResourceCorrected }: F
         setPending(null);
         setReason("");
         onStatusChanged(updated);
-      }
+      },
     );
   }
 
   function changeEnvironment(environment: Environment) {
-    void run(() => findingsAPI.correctResource(finding.resource_pk, { environment }), onResourceCorrected);
+    void run(
+      () => findingsAPI.correctResource(finding.resource_pk, { environment }),
+      onResourceCorrected,
+    );
   }
 
   function saveOwner() {
     if (!owner.trim()) return setMessage({ tone: "error", text: t("owner.required") });
     void run(
       () => findingsAPI.correctResource(finding.resource_pk, { owner: owner.trim() }),
-      onResourceCorrected
+      onResourceCorrected,
     );
   }
 
   const ownerLabel =
-    finding.owner === "unassigned" ? t("owner.unassigned") : finding.owner ?? t("hiddenResource");
+    finding.owner === "unassigned" ? t("owner.unassigned") : (finding.owner ?? t("hiddenResource"));
 
   return (
     <article className="rounded-lg border bg-white p-4 md:p-5 shadow-sm space-y-4">
@@ -118,11 +134,16 @@ export function FindingCard({ finding, onStatusChanged, onResourceCorrected }: F
             <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
               {t(`actionType.${finding.action_type}`)} · {finding.control_id}
             </span>
-            <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[finding.status]}`}>
+            <span
+              className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[finding.status]}`}
+            >
               {t(`status.${finding.status}`)}
             </span>
           </div>
-          <h3 className="text-base font-semibold text-gray-900">{title}</h3>
+          <h3 className="text-base font-semibold text-gray-900 break-words">
+            {guidance?.summary ?? title}
+          </h3>
+          {guidance && <p className="text-sm text-gray-700">{title}</p>}
           <p className="text-sm text-gray-600 break-all">
             {finding.resource_type} ·{" "}
             {finding.redacted
@@ -135,11 +156,52 @@ export function FindingCard({ finding, onStatusChanged, onResourceCorrected }: F
         <div className="text-left sm:text-right">
           <p className="text-lg font-bold text-gray-900">
             {saving > 0
-              ? t("saving", { amount: formatMoney(finding.monthly_saving, finding.currency, locale) })
+              ? t("saving", { amount: formatMoney(money.monthly_saving, money.currency, locale) })
               : t("noSaving")}
           </p>
+          {action && action.closes.length > 0 && (
+            <p className="text-sm font-medium text-green-700">
+              {tAction("closes", { count: action.closes.length })}
+            </p>
+          )}
         </div>
       </header>
+
+      {action && action.closes.length > 0 && (
+        <ul className="space-y-1 text-sm text-gray-700">
+          {action.closes.map((flaw) => (
+            <li key={flaw.control_id}>
+              {locale === "fr" ? flaw.title_fr : flaw.title_en} (
+              {t(`severity.${flaw.severity}`).toLowerCase()})
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {guidance && (
+        <details className="rounded-lg bg-gray-50 p-3 text-sm text-gray-800">
+          <summary className="cursor-pointer font-medium">{tAction("howTo")}</summary>
+          <div className="mt-3 space-y-3">
+            <p>{guidance.why}</p>
+            {!guidance.reversible && (
+              <p className="font-medium text-orange-800">{tAction("irreversible")}</p>
+            )}
+            {guidance.prerequisites.length > 0 && (
+              <div>
+                <p className="font-medium">{tAction("before")}</p>
+                <ul className="list-disc pl-5">
+                  {guidance.prerequisites.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <pre className="overflow-x-auto rounded bg-gray-900 p-3 text-xs text-gray-100">
+              {guidance.cli}
+            </pre>
+          </div>
+        </details>
+      )}
 
       {finding.status === "snoozed" && finding.snoozed_until && (
         <p className="text-sm text-purple-700">
@@ -149,9 +211,13 @@ export function FindingCard({ finding, onStatusChanged, onResourceCorrected }: F
         </p>
       )}
       {finding.status === "ignored" && finding.ignore_reason && (
-        <p className="text-sm text-gray-600">{t("ignoredBecause", { reason: finding.ignore_reason })}</p>
+        <p className="text-sm text-gray-600">
+          {t("ignoredBecause", { reason: finding.ignore_reason })}
+        </p>
       )}
-      {finding.status === "resolved" && <p className="text-sm text-green-700">{t("resolvedNote")}</p>}
+      {finding.status === "resolved" && (
+        <p className="text-sm text-green-700">{t("resolvedNote")}</p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm">

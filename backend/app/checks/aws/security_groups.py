@@ -19,6 +19,7 @@ from typing import Any
 
 from app.checks.aws.client import AWS_CONFIG, AwsCaller, require_regions
 from app.checks.aws.common import AwsCheck, tags_dict
+from app.checks.aws.helpers import q
 from app.checks.aws.pricing import CostEstimate
 from app.checks.engine.base import CheckContext, ControlSpec, FindingDraft, ResourceRef
 from app.domain.enums import ActionType, DowntimeRisk, FindingCategory, Severity
@@ -188,8 +189,8 @@ class _OpenSecurityGroupCheck(AwsCheck):
             why_en=self.why_en,
             why_fr=self.why_fr,
             cli=(
-                f"aws ec2 revoke-security-group-ingress --group-id {group_id} --region {region} "
-                f"--ip-permissions '{permissions}'"
+                f"aws ec2 revoke-security-group-ingress --group-id {q(group_id)} "
+                f"--region {q(region)} --ip-permissions {q(permissions)}"
             ),
             downtime_risk=self.downtime_risk,
             reversible=True,

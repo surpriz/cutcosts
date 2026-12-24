@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -23,7 +23,12 @@ from app.providers.azure import AzureProvider
 from app.providers.gcp import GCPProvider
 from app.providers.microsoft365 import Microsoft365Provider
 from app.services.email_service import send_scan_summary_email
-from app.services.findings_sync import configured_fx_rates, sync_aws_legacy_findings_safely
+from app.services.findings_sync import (
+    legacy_sources_complete,
+    sync_aws_legacy_findings_safely,
+)
+from app.services.fx_rates import current_fx_rates
+from app.services.health_score import refresh_health_score_safely
 from app.services.ml_data_collector import (
     aggregate_monthly_cost_trends,
     collect_ml_training_data,
@@ -184,6 +189,11 @@ async def _scan_cloud_account_async(
                 # Validate credentials
                 await provider.validate_credentials()
 
+                # Dated ECB rates, the same ones for the whole scan. Committed
+                # now: a long scan must not hold a lock on shared rows.
+                fx = await current_fx_rates(db)
+                await db.commit()
+
                 # Get regions to scan
                 regions_to_scan = (
                     account.regions
@@ -275,7 +285,7 @@ async def _scan_cloud_account_async(
                 from app.checks.aws.scan import run_aws_controls
 
                 engine_result = await run_aws_controls(
-                    db, account, scan, provider.session, control_regions
+                    db, account, scan, provider.session, control_regions, fx
                 )
                 logger.info(
                     "checks.engine_run",
@@ -302,16 +312,35 @@ async def _scan_cloud_account_async(
 
                 # Dual write into the unified findings table (V0-07). Never
                 # fails the scan: errors are logged and rolled back.
-                await sync_aws_legacy_findings_safely(
+                sync_result = await sync_aws_legacy_findings_safely(
                     db,
                     account=account,
                     scan_id=scan.id,
                     orphans=all_orphans,
                     regions_scanned=regions_to_scan,
                     incomplete_scans=provider.incomplete_scans,
-                    fx=configured_fx_rates(),
+                    fx=fx,
                     is_demo=scan.is_demo,
                 )
+
+                # Health score of the client (V0-12), only when everything it
+                # rests on ran to the end. Never fails the scan either.
+                if not scan.is_demo:
+                    await refresh_health_score_safely(
+                        db,
+                        account=account,
+                        session=provider.session,
+                        fx=fx,
+                        scan_complete=(
+                            engine_result.complete
+                            and sync_result is not None
+                            and legacy_sources_complete(
+                                regions_to_scan,
+                                provider.incomplete_scans,
+                                provider.disabled_scans,
+                            )
+                        ),
+                    )
 
                 # Collect ML training data if user has consented
                 result = await db.execute(select(User).where(User.id == account.user_id))
@@ -2223,6 +2252,29 @@ async def _update_pricing_cache_async() -> dict[str, Any]:
                 "status": "error",
                 "error": str(e),
             }
+
+
+@celery_app.task(name="app.workers.tasks.refresh_fx_rates")
+def refresh_fx_rates() -> dict[str, Any]:
+    """Store the ECB reference rates of the day (V0-12)."""
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
+    return loop.run_until_complete(_refresh_fx_rates_async())
+
+
+async def _refresh_fx_rates_async() -> dict[str, Any]:
+    async with AsyncSessionLocal() as db:
+        fx = await current_fx_rates(db, max_age=timedelta(0))
+        await db.commit()
+        return {"as_of": fx.as_of.isoformat() if fx.as_of else None}
+
 
 @celery_app.task(name="app.workers.tasks.wake_expired_snoozes")
 def wake_expired_snoozes() -> dict[str, Any]:

@@ -1,6 +1,8 @@
 """AWS-01 to AWS-05 and AWS-13: one positive and one negative case each,
 plus the edge cases that decide severity, cost and failure."""
 
+import json
+import shlex
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -503,6 +505,19 @@ class TestDanglingDnsRecord:
         assert draft.fix_guidance.prerequisites
         assert "--hosted-zone-id Z123" in draft.fix_guidance.cli
         assert '"Action":"DELETE"' in draft.fix_guidance.cli
+
+    async def test_quote_in_a_record_cannot_add_a_command(self) -> None:
+        record = cname("old.acme.com.", "old.acme.com.s3-website.eu-west-3.amazonaws.com")
+        record |= {"SetIdentifier": "blue'; touch /tmp/pwned; echo '", "Weight": 1}
+
+        [draft] = await dns_check().run(context(dns_account([record])))
+
+        # The shell sees one command, whose last argument is the untouched JSON.
+        words = shlex.split(draft.fix_guidance.cli)
+        assert words[:3] == ["aws", "route53", "change-resource-record-sets"]
+        assert len(words) == 7
+        change = json.loads(words[-1])["Changes"][0]["ResourceRecordSet"]
+        assert change["SetIdentifier"] == record["SetIdentifier"]
 
     async def test_healthy_records_are_clean(self) -> None:
         records = [

@@ -7,17 +7,20 @@ import fr from "../../../../messages/fr.json";
 import FindingsPage from "@/app/dashboard/findings/page";
 import { FindingCard } from "../FindingCard";
 import { findingsAPI } from "@/lib/api";
+import type { ActionPage, PriorityAction } from "@/types/actions";
 import type { Finding } from "@/types/findings";
 
 jest.mock("@/lib/api", () => ({
   findingsAPI: {
     listFindings: jest.fn(),
+    listPriorityActions: jest.fn(),
     changeFindingStatus: jest.fn(),
     correctResource: jest.fn(),
   },
 }));
 
 const list = findingsAPI.listFindings as jest.Mock;
+const actions = findingsAPI.listPriorityActions as jest.Mock;
 const changeStatus = findingsAPI.changeFindingStatus as jest.Mock;
 const correct = findingsAPI.correctResource as jest.Mock;
 
@@ -70,7 +73,7 @@ function show(ui: ReactElement, locale: "en" | "fr" = "en") {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "fr" ? fr : en}>
       {ui}
-    </NextIntlClientProvider>
+    </NextIntlClientProvider>,
   );
 }
 
@@ -83,7 +86,7 @@ function card(finding: Finding, locale: "en" | "fr" = "en") {
       onStatusChanged={onStatusChanged}
       onResourceCorrected={onResourceCorrected}
     />,
-    locale
+    locale,
   );
   return { onStatusChanged, onResourceCorrected };
 }
@@ -92,6 +95,7 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 
 beforeEach(() => {
   list.mockReset();
+  actions.mockReset();
   changeStatus.mockReset().mockResolvedValue(paid);
   correct.mockReset().mockResolvedValue({});
 });
@@ -179,28 +183,118 @@ describe("FindingCard", () => {
   });
 });
 
-describe("FindingsPage", () => {
-  const page = (items: Finding[], total: number, offset = 0) => ({
-    items,
-    total,
-    limit: 25,
-    offset,
-    redacted: items.some((item) => item.redacted),
+const action = (finding: Finding, extra: Partial<PriorityAction> = {}): PriorityAction => ({
+  finding,
+  closes: [],
+  monthly_saving: "20.00",
+  currency: "EUR",
+  priority_score: "30",
+  ...extra,
+});
+
+const actionPage = (items: PriorityAction[], extra: Partial<ActionPage> = {}): ActionPage => ({
+  items,
+  total: items.length,
+  limit: 25,
+  offset: 0,
+  redacted: items.some((item) => item.finding.redacted),
+  hidden: 0,
+  health_score: {
+    score: 72,
+    risk_penalty: "10.00",
+    waste_penalty: "18.00",
+    partial: false,
+    date: "2027-01-11",
+  },
+  currency: "EUR",
+  total_monthly_saving: "412.00",
+  flaws_by_severity: { critical: 1, high: 0, medium: 2, low: 0 },
+  fx_date: "2027-01-08",
+  ...extra,
+});
+
+const guidance = {
+  summary_en: "Delete the volume vol-0abc.",
+  summary_fr: "Supprimer le volume vol-0abc.",
+  why_en: "Nobody uses it.",
+  why_fr: "Personne ne s'en sert.",
+  cli: "aws ec2 delete-volume --volume-id vol-0abc",
+  reversible: false,
+  prerequisites: ["Create a snapshot first"],
+};
+
+describe("Priority actions page", () => {
+  it("says what to do, what it brings and which flaw it closes, in French too", async () => {
+    const both = action(
+      { ...paid, fix_guidance: guidance },
+      {
+        closes: [
+          {
+            control_id: "AWS-11",
+            title_en: "Unencrypted EBS volume or RDS database",
+            title_fr: "Volume EBS ou base RDS non chiffré",
+            severity: "medium",
+          },
+        ],
+      },
+    );
+    actions.mockResolvedValue(actionPage([both]));
+    show(<FindingsPage />, "fr");
+
+    expect(
+      await screen.findByRole("heading", { name: "Supprimer le volume vol-0abc." }),
+    ).toBeInTheDocument();
+    // The organization's currency, not the 25 USD of the cloud bill.
+    expect(screen.getByText(/^20,00\s€\/mois$/)).toBeInTheDocument();
+    expect(screen.getByText("+ ferme 1 faille")).toBeInTheDocument();
+    expect(screen.getByText(/Volume EBS ou base RDS non chiffré/)).toBeInTheDocument();
+    expect(screen.getByText("Cette action est irréversible.")).toBeInTheDocument();
+    expect(screen.getByText("Create a snapshot first")).toBeInTheDocument();
   });
 
-  it("tells a free user what is withheld", async () => {
-    list.mockResolvedValue(page([free], 1));
+  it("shows the score, the savings and the date of the exchange rate", async () => {
+    actions.mockResolvedValue(actionPage([action(paid)]));
     show(<FindingsPage />);
 
-    expect(await screen.findByText(en.findings.redactedNotice)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
+    expect(await screen.findByText("72")).toBeInTheDocument();
+    expect(screen.getByText("€412/month")).toBeInTheDocument();
+    expect(screen.getByText("Converted at the ECB rate of 1/8/2027")).toBeInTheDocument();
+    expect(screen.queryByText(en.priorityActions.score.partial)).not.toBeInTheDocument();
   });
 
-  it("steps back when the last finding of a page is handled", async () => {
+  it("says when the score is partial, and when there is none", async () => {
+    const page = actionPage([]);
+    actions.mockResolvedValue({
+      ...page,
+      health_score: { ...page.health_score, partial: true },
+      total_monthly_saving: null,
+    });
+    const { unmount } = show(<FindingsPage />);
+    expect(await screen.findByText(en.priorityActions.score.partial)).toBeInTheDocument();
+    expect(screen.getByText(en.priorityActions.savings.unknown)).toBeInTheDocument();
+    unmount();
+
+    actions.mockResolvedValue(actionPage([], { health_score: null }));
+    show(<FindingsPage />);
+    expect(await screen.findByText(en.priorityActions.score.none)).toBeInTheDocument();
+  });
+
+  it("tells a free user how many actions are withheld", async () => {
+    actions.mockResolvedValue(actionPage([action(free)], { total: 30, hidden: 27 }));
+    show(<FindingsPage />);
+
+    expect(await screen.findByText(/^27 more actions are included/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+  });
+
+  it("steps back when the last action of a page is handled", async () => {
     let handled = false;
-    list.mockImplementation(async ({ offset }: { offset: number }) => {
-      if (offset === 0) return page([paid], handled ? 25 : 26);
-      return handled ? page([], 25, offset) : page([{ ...paid, id: "last" }], 26, offset);
+    actions.mockImplementation(async (_limit: number, offset: number) => {
+      if (offset === 0) return actionPage([action(paid)], { total: handled ? 25 : 26 });
+      const last = action({ ...paid, id: "last" });
+      return handled ? actionPage([], { total: 25 }) : actionPage([last], { total: 26 });
     });
     changeStatus.mockImplementation(async () => {
       handled = true;
@@ -208,29 +302,26 @@ describe("FindingsPage", () => {
     });
     show(<FindingsPage />);
 
-    await screen.findByText("26 findings");
+    await screen.findByText("26 actions");
     click("Next");
     await waitFor(() => expect(screen.getByRole("button", { name: "Next" })).toBeDisabled());
     await waitFor(() => expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled());
     click("Acknowledge");
 
-    expect(await screen.findByText("25 findings")).toBeInTheDocument();
-    expect(screen.queryByText(en.findings.empty)).not.toBeInTheDocument();
-    expect(list.mock.calls.at(-1)[0].offset).toBe(0);
+    expect(await screen.findByText("25 actions")).toBeInTheDocument();
+    expect(screen.queryByText(en.priorityActions.empty)).not.toBeInTheDocument();
+    expect(actions.mock.calls.at(-1)[1]).toBe(0);
   });
 
   it("drops the late answer of the previous tab", async () => {
     let answerActive: (value: unknown) => void = () => undefined;
-    list.mockImplementation(({ status }: { status: string[] }) =>
-      status.includes("open")
-        ? new Promise((resolve) => (answerActive = resolve))
-        : Promise.resolve(page([], 0))
-    );
+    actions.mockImplementation(() => new Promise((resolve) => (answerActive = resolve)));
+    list.mockResolvedValue({ items: [], total: 0, limit: 25, offset: 0, redacted: false });
     show(<FindingsPage />);
 
     fireEvent.click(screen.getByRole("tab", { name: "Ignored" }));
     await screen.findByText(en.findings.empty);
-    answerActive(page([paid], 1));
+    answerActive(actionPage([action(paid)]));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(screen.queryByText("Unattached EBS volume")).not.toBeInTheDocument();

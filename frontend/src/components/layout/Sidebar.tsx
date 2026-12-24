@@ -45,11 +45,11 @@ export function Sidebar({ isMobileMenuOpen = false, onCloseMobileMenu }: Sidebar
   const pathname = usePathname();
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
-  const tFindings = useTranslations("findings");
+  const tActions = useTranslations("priorityActions");
   const items = [
-    ...navigation.slice(0, 3),
-    { name: tFindings("nav"), href: "/dashboard/findings", icon: ListChecks },
-    ...navigation.slice(3),
+    ...navigation.slice(0, 1),
+    { name: tActions("nav"), href: "/dashboard/findings", icon: ListChecks },
+    ...navigation.slice(1),
   ];
 
   const SidebarContent = () => (

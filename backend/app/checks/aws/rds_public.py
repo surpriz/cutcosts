@@ -12,6 +12,7 @@ from typing import Any
 
 from app.checks.aws.client import AWS_CONFIG, AwsCaller, require_regions
 from app.checks.aws.common import AwsCheck, tags_dict
+from app.checks.aws.helpers import q
 from app.checks.aws.pricing import CostEstimate, rds_monthly_cost
 from app.checks.aws.security_groups import open_rules
 from app.checks.engine.base import CheckContext, ControlSpec, FindingDraft, ResourceRef
@@ -135,8 +136,8 @@ def _guidance(identifier: str, region: str) -> FixGuidance:
             "d'Internet. Une base de données ne doit être joignable que depuis le VPC."
         ),
         cli=(
-            f"aws rds modify-db-instance --db-instance-identifier {identifier} "
-            f"--no-publicly-accessible --apply-immediately --region {region}"
+            f"aws rds modify-db-instance --db-instance-identifier {q(identifier)} "
+            f"--no-publicly-accessible --apply-immediately --region {q(region)}"
         ),
         iac=IacSnippets(
             terraform="publicly_accessible = false  # in the aws_db_instance resource",

@@ -4,7 +4,8 @@ V0-09 and V0-10. Every query is scoped to the caller's organization and every
 call leaves an audit entry.
 
 Free / paid (provisional, finalized by V0-13, see ``app/schemas/finding.py``):
-- ``GET /findings`` and ``GET /findings/{id}``: free accounts get redacted rows;
+- ``GET /findings`` and ``GET /findings/{id}``: free accounts get redacted rows,
+  and the list stops at the 3 previewed actions;
 - ``PATCH /findings/{id}/status`` and ``PATCH /assets/{id}``: paid only (403),
   since a free account cannot see which resource it would act on.
 Viewers can read but not change anything.
@@ -41,6 +42,7 @@ from app.schemas.finding import (
 from app.schemas.paywall import PaywallContext
 from app.services import audit
 from app.services.organizations import get_membership
+from app.services.priority_actions import FREE_PREVIEW_ACTIONS, free_preview_finding_ids
 
 router = APIRouter()
 assets_router = APIRouter()
@@ -69,7 +71,9 @@ async def _require_editor(
         )
 
 
-def _to_out(finding: Finding, resource: Resource, control: Control, paid: bool) -> FindingOut:
+def to_finding_out(
+    finding: Finding, resource: Resource, control: Control, paid: bool
+) -> FindingOut:
     out = FindingOut(
         id=finding.id,
         cloud_account_id=finding.cloud_account_id,
@@ -106,7 +110,7 @@ def _to_out(finding: Finding, resource: Resource, control: Control, paid: bool) 
     return out
 
 
-def _with_relations(organization_id: uuid.UUID) -> Select[tuple[Finding, Resource, Control]]:
+def finding_rows(organization_id: uuid.UUID) -> Select[tuple[Finding, Resource, Control]]:
     statement = (
         select(Finding, Resource, Control)
         .join(
@@ -122,12 +126,27 @@ def _with_relations(organization_id: uuid.UUID) -> Select[tuple[Finding, Resourc
 async def _load_one(
     db: AsyncSession, finding_id: uuid.UUID, organization_id: uuid.UUID
 ) -> tuple[Finding, Resource, Control]:
-    result = await db.execute(_with_relations(organization_id).where(Finding.id == finding_id))
+    result = await db.execute(finding_rows(organization_id).where(Finding.id == finding_id))
     row = result.one_or_none()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     finding, resource, control = row
     return finding, resource, control
+
+
+async def wake_snoozes(db: AsyncSession, organization_id: uuid.UUID) -> None:
+    """Reopen the snoozes that ran out before anyone looks at a list.
+
+    A late scheduler must never hide a finding.
+    """
+    for finding in await wake_expired_snoozes(db, organization_id=organization_id):
+        await audit.record(
+            db,
+            organization_id=organization_id,
+            actor=audit.SCHEDULER_ACTOR,
+            action=audit.FINDING_SNOOZE_EXPIRED,
+            target=str(finding.id),
+        )
 
 
 @router.get("", response_model=FindingPage)
@@ -145,19 +164,9 @@ async def list_findings(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> FindingPage:
     """Findings of the organization, highest priority first."""
-    # Snoozes that ran out are reopened before anyone looks at the list, so a
-    # late scheduler never hides a finding.
-    woken = await wake_expired_snoozes(db, organization_id=organization.id)
-    for finding in woken:
-        await audit.record(
-            db,
-            organization_id=organization.id,
-            actor=audit.SCHEDULER_ACTOR,
-            action=audit.FINDING_SNOOZE_EXPIRED,
-            target=str(finding.id),
-        )
+    await wake_snoozes(db, organization.id)
 
-    statement = _with_relations(organization.id)
+    statement = finding_rows(organization.id)
     if status_filter:
         statement = statement.where(Finding.status.in_([s.value for s in status_filter]))
     if action_type is not None:
@@ -167,7 +176,15 @@ async def list_findings(
     if cloud_account_id is not None:
         statement = statement.where(Finding.cloud_account_id == cloud_account_id)
 
+    if not paywall.is_paid:
+        # Same preview as the priority actions, whatever the filters: the rest
+        # never leaves the API. ``total`` still counts everything.
+        limit, offset = FREE_PREVIEW_ACTIONS, 0
+
     total = (await db.execute(select(func.count()).select_from(statement.subquery()))).scalar_one()
+    if not paywall.is_paid:
+        preview = await free_preview_finding_ids(db, organization.id)
+        statement = statement.where(Finding.id.in_(preview))
     rows = (
         await db.execute(
             statement.order_by(Finding.priority_score.desc(), Finding.id)
@@ -195,7 +212,7 @@ async def list_findings(
     await db.commit()
 
     return FindingPage(
-        items=[_to_out(f, r, c, paywall.is_paid) for f, r, c in rows],
+        items=[to_finding_out(f, r, c, paywall.is_paid) for f, r, c in rows],
         total=total,
         limit=limit,
         offset=offset,
@@ -221,7 +238,7 @@ async def get_finding(
         details={"redacted": not paywall.is_paid},
     )
     await db.commit()
-    return _to_out(finding, resource, control, paywall.is_paid)
+    return to_finding_out(finding, resource, control, paywall.is_paid)
 
 
 @router.patch("/{finding_id}/status", response_model=FindingOut)
@@ -267,7 +284,7 @@ async def update_finding_status(
         },
     )
     await db.commit()
-    return _to_out(finding, resource, control, paywall.is_paid)
+    return to_finding_out(finding, resource, control, paywall.is_paid)
 
 
 @assets_router.patch("/{resource_pk}", response_model=ResourceOut)

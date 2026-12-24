@@ -15,6 +15,7 @@ from typing import Any
 
 from app.checks.aws.client import AWS_CONFIG, AwsCaller, require_regions
 from app.checks.aws.common import AwsCheck, name_from_tags, tags_dict
+from app.checks.aws.helpers import q
 from app.checks.aws.pricing import Component, CostEstimate, combine
 from app.checks.engine.base import CheckContext, ControlSpec, FindingDraft, ResourceRef
 from app.domain.enums import ActionType, DowntimeRisk, FindingCategory, Severity
@@ -119,9 +120,9 @@ class PublicSnapshot(AwsCheck):
                         why_en=_WHY_EN,
                         why_fr=_WHY_FR,
                         cli=(
-                            f"aws ec2 modify-snapshot-attribute --snapshot-id {snapshot_id} "
+                            f"aws ec2 modify-snapshot-attribute --snapshot-id {q(snapshot_id)} "
                             "--attribute createVolumePermission --operation-type remove "
-                            f"--group-names all --region {region}"
+                            f"--group-names all --region {q(region)}"
                         ),
                         downtime_risk=DowntimeRisk.NONE,
                         reversible=True,
@@ -129,7 +130,7 @@ class PublicSnapshot(AwsCheck):
                             *_PREREQUISITES,
                             "To prevent it in the whole region: aws ec2 "
                             "enable-snapshot-block-public-access --state block-all-sharing "
-                            f"--region {region}",
+                            f"--region {q(region)}",
                         ],
                         docs_url="https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
                     ),
@@ -268,14 +269,14 @@ def _rds_guidance(identifier: str, region: str, cluster: bool) -> FixGuidance:
     if cluster:
         cli = (
             "aws rds modify-db-cluster-snapshot-attribute "
-            f"--db-cluster-snapshot-identifier {identifier} --attribute-name restore "
-            f"--values-to-remove all --region {region}"
+            f"--db-cluster-snapshot-identifier {q(identifier)} --attribute-name restore "
+            f"--values-to-remove all --region {q(region)}"
         )
         label_en, label_fr = "Aurora cluster snapshot", "snapshot de cluster Aurora"
     else:
         cli = (
-            f"aws rds modify-db-snapshot-attribute --db-snapshot-identifier {identifier} "
-            f"--attribute-name restore --values-to-remove all --region {region}"
+            f"aws rds modify-db-snapshot-attribute --db-snapshot-identifier {q(identifier)} "
+            f"--attribute-name restore --values-to-remove all --region {q(region)}"
         )
         label_en, label_fr = "RDS snapshot", "snapshot RDS"
     return FixGuidance(

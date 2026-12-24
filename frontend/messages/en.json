@@ -347,7 +347,8 @@
       "resources": "Scan results: resource type, ID, name, region, tags, configuration, usage metrics and estimated cost.",
       "findings": "Findings and scan history, so you can follow what was fixed.",
       "chat": "Your conversations with the assistant, if you use it.",
-      "billing": "Your plan and the Stripe identifiers of your subscription."
+      "billing": "Your plan and the Stripe identifiers of your subscription.",
+      "cloudBill": "Your cloud bill of the last closed month, one total per account, and the health score computed from it."
     },
     "notStored": {
       "title": "What we never read or store",
@@ -421,9 +422,6 @@
     "viewSubscription": "View subscription"
   },
   "findings": {
-    "nav": "Findings",
-    "title": "Findings",
-    "subtitle": "Waste and security issues on your cloud, ranked by what they cost you.",
     "views": {
       "active": "To handle",
       "ignored": "Ignored",
@@ -435,7 +433,6 @@
     "retry": "Retry",
     "previous": "Previous",
     "next": "Next",
-    "redactedNotice": "You see the kind of issue, its cost and its severity. Resource names, how to fix them and status changes come with a paid plan.",
     "upgrade": "See plans",
     "hiddenResource": "Hidden on the free plan",
     "saving": "{amount}/month",
@@ -494,5 +491,36 @@
     },
     "saveError": "The change was not saved: {detail}",
     "saved": "Saved."
+  },
+  "priorityActions": {
+    "nav": "Priority actions",
+    "title": "Priority actions",
+    "subtitle": "What to do first, and what it brings. Costs and risks in one list.",
+    "total": "{count, plural, one {# action} other {# actions}}",
+    "empty": "Nothing to do. Run a scan to look for waste and flaws.",
+    "closes": "{count, plural, one {+ closes # flaw} other {+ closes # flaws}}",
+    "howTo": "How to fix it",
+    "irreversible": "This cannot be undone.",
+    "before": "Before you start",
+    "hidden": "{count, plural, one {# more action is} other {# more actions are}} included in paid plans, with resource names and how to fix them.",
+    "previewNotice": "Your free preview: the top actions, without resource names.",
+    "score": {
+      "label": "Health score",
+      "none": "No score yet. It appears after the first complete scan.",
+      "outOf": "out of 100",
+      "date": "Complete scan of {date}",
+      "partial": "Partial: the monthly cloud bill is unknown, so waste is not counted in this score.",
+      "breakdown": "Risk: -{risk} · Waste: -{waste}"
+    },
+    "savings": {
+      "label": "Possible savings",
+      "perMonth": "{amount}/month",
+      "unknown": "Unknown: an exchange rate is missing",
+      "rate": "Converted at the ECB rate of {date}"
+    },
+    "flaws": {
+      "label": "Open flaws",
+      "none": "None"
+    }
   }
 }

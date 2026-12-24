@@ -45,6 +45,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.cleanup_unverified_accounts",
         "schedule": crontab(hour=3, minute=0),  # Every day at 3:00 AM UTC
     },
+    "refresh-fx-rates": {
+        "task": "app.workers.tasks.refresh_fx_rates",
+        "schedule": crontab(hour=15, minute=30),  # ECB publishes around 16:00 CET
+    },
     "wake-expired-snoozes": {
         "task": "app.workers.tasks.wake_expired_snoozes",
         "schedule": crontab(minute="*/15"),  # Every 15 minutes

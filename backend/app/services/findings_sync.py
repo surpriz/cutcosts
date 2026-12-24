@@ -9,7 +9,6 @@ import uuid
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
-from decimal import Decimal
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,17 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.checks.aws.finops import AWS_FINOPS_CONTROLS, CONTROL_SOURCES
 from app.checks.aws.legacy_adapter import LegacyOrphan, adapt_aws_orphans
 from app.checks.engine import CheckContext, persist_drafts, sync_control_specs
-from app.core.config import settings
 from app.domain.findings_service import resolve_missing
-from app.domain.money import FxRates, StaticFxRates
+from app.domain.money import FxRates
 from app.models.cloud_account import CloudAccount
 
 logger = structlog.get_logger(__name__)
-
-
-def configured_fx_rates() -> FxRates:
-    """EUR/USD from settings until a dated rate source exists (V0-12)."""
-    return StaticFxRates("EUR", {"USD": Decimal(settings.FX_USD_PER_EUR)})
 
 
 @dataclass
@@ -47,6 +40,22 @@ def _complete_regions(
         for region in regions_scanned
         if not any((method, region) in incomplete_scans for method in sources)
     ]
+
+
+def legacy_sources_complete(
+    regions_scanned: Collection[str],
+    incomplete_scans: Collection[tuple[str, str]],
+    disabled_scans: Collection[tuple[str, str]] = (),
+) -> bool:
+    """Whether every legacy scan feeding AWS-14 to AWS-19 ran to the end.
+
+    A detection the user turned off is a choice, not a failure.
+    """
+    failed = set(incomplete_scans) - set(disabled_scans)
+    return bool(regions_scanned) and all(
+        len(_complete_regions(control_id, regions_scanned, failed)) == len(regions_scanned)
+        for control_id in CONTROL_SOURCES
+    )
 
 
 async def sync_aws_legacy_findings(

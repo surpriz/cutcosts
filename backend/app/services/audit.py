@@ -15,6 +15,7 @@ ACCOUNT_DELETED = "cloud_account.deleted"
 ACCOUNT_CONNECTION_REFUSED = "cloud_account.connection_refused"
 ACCOUNT_ROLE_ISSUED = "cloud_account.role_issued"  # ExternalId issued, role pending
 ACCOUNT_VERIFICATION_FAILED = "cloud_account.verification_failed"
+ACTIONS_LISTED = "action.listed"
 FINDINGS_LISTED = "finding.listed"
 FINDING_VIEWED = "finding.viewed"
 FINDING_STATUS_CHANGED = "finding.status_changed"
