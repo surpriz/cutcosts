@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { CheckCircle, Copy, ExternalLink, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import { AWSTransparency } from "@/components/accounts/AWSTransparency";
 import { accountsAPI } from "@/lib/api";
 import { useAccountStore } from "@/stores/useAccountStore";
 import type { AWSRoleConnectionStart } from "@/types";
@@ -43,10 +44,24 @@ function CopyField({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * AWS connection by role (V0-04): account id -> CloudFormation -> verify.
- * No access key field, on purpose.
+ * AWS connection. The transparency screen (V0-05) always comes first, also
+ * when resuming a pending connection.
  */
-export function AWSRoleConnect({ onClose, initial }: AWSRoleConnectProps) {
+export function AWSRoleConnect(props: AWSRoleConnectProps) {
+  const [acknowledged, setAcknowledged] = useState(false);
+
+  if (!acknowledged) {
+    return <AWSTransparency onContinue={() => setAcknowledged(true)} onCancel={props.onClose} />;
+  }
+  return <RoleConnectForm {...props} />;
+}
+
+/**
+ * Connection by role (V0-04): account id -> CloudFormation -> verify.
+ * No access key field, on purpose. Not exported, on purpose too: it holds the
+ * launch link, so it must stay behind the transparency screen.
+ */
+function RoleConnectForm({ onClose, initial }: AWSRoleConnectProps) {
   const t = useTranslations("awsRole");
   const { fetchAccounts } = useAccountStore();
   const [accountName, setAccountName] = useState(initial?.accountName ?? "");

@@ -1,5 +1,5 @@
 {
-  "_comment": "Mirror of infra/aws/cutcosts-readonly-role.yaml, shown on /security. backend/tests/core/test_aws_role_template.py fails if they drift.",
+  "_comment": "Generated from infra/aws/cutcosts-readonly-role.yaml by backend/scripts/sync_aws_role_permissions.py. Do not edit by hand.",
   "managedPolicies": [
     "ViewOnlyAccess",
     "SecurityAudit"

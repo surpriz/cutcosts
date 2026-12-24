@@ -10,7 +10,13 @@
 - Not denied on purpose: `lambda:GetFunctionConfiguration` (AWS-12), `ecs:DescribeTaskDefinition` (Fargate sizing), `ec2:DescribeInstanceAttribute` (V1-05 user data). They can return secret values: scanners report that a secret is there, they never store the value.
 - Trust: only `CutCostsPrincipalArn`, only with the account's `ExternalId`.
 
-Any permission added here must also appear on the public "Security and data" page (V0-03).
+The onboarding transparency screen (V0-05) and the public "Security and data" page (V0-03) read their lists from this template. After any change:
+
+```bash
+cd backend && python scripts/sync_aws_role_permissions.py
+```
+
+A new AWS service also needs a category in `frontend/src/lib/security/transparency.ts` (a test says which one is missing).
 
 ## Publishing it
 

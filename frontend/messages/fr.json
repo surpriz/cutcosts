@@ -34,6 +34,12 @@
       "later": "Plus tard",
       "securityNote": "CutCosts se connecte à AWS via un rôle en lecture seule. Aucune clé d'accès n'est demandée ni stockée.",
       "moreProvidersSoon": "Azure et Google Cloud reviennent avec une connexion qui ne stocke aucun secret."
+    },
+    "welcome": {
+      "readOnly": {
+        "title": "Lecture seule",
+        "description": "Sur AWS, CutCosts se connecte via un rôle qui ne peut rien créer, modifier ni supprimer"
+      }
     }
   },
   "awsRole": {
@@ -70,6 +76,74 @@
     "error": "Rôle injoignable",
     "finishSetup": "Terminer la configuration",
     "legacyKeysNote": "Connecté par clés d'accès (ancienne méthode). À passer sur un rôle en lecture seule."
+  },
+  "awsTransparency": {
+    "title": "Avant de connecter : ce que CutCosts lit, et ce qu'il ne touche jamais",
+    "intro": "Cette liste vient directement du template CloudFormation que vous allez déployer.",
+    "readsTitle": "Ce que CutCosts lit",
+    "neverTitle": "Ce que CutCosts ne touche jamais",
+    "showActions": "{count, plural, one {Voir la permission AWS} other {Voir les # permissions AWS}}",
+    "policy": "Policy AWS : {name}",
+    "details": "Voir la liste complète et ce que nous conservons",
+    "continue": "J'ai lu, continuer",
+    "managed": {
+      "ViewOnlyAccess": {
+        "title": "L'inventaire de vos ressources",
+        "body": "Quelles instances, volumes, buckets, bases de données et load balancers existent, et comment ils sont réglés. Pas ce qui est stocké dedans."
+      },
+      "SecurityAudit": {
+        "title": "Vos réglages de sécurité",
+        "body": "Droits d'accès, MFA, chiffrement, journalisation et règles réseau."
+      }
+    },
+    "reads": {
+      "costs": {
+        "title": "Vos coûts AWS",
+        "body": "Dépenses et prévisions de Cost Explorer."
+      },
+      "metrics": {
+        "title": "Les métriques d'usage",
+        "body": "Des chiffres CloudWatch comme le CPU ou le trafic réseau, pour distinguer une ressource inactive d'une ressource utilisée."
+      },
+      "storage": {
+        "title": "Le stockage S3 caché",
+        "body": "Noms, tailles et dates des envois incomplets et des anciennes versions de fichiers. Jamais les fichiers eux-mêmes."
+      },
+      "other": {
+        "title": "Autres lectures",
+        "body": "Permissions listées ci-dessous."
+      }
+    },
+    "never": {
+      "write": {
+        "title": "Vos ressources",
+        "body": "Le rôle n'a aucune permission pour créer, modifier ou supprimer quoi que ce soit."
+      },
+      "files": {
+        "title": "Vos fichiers",
+        "body": "Le contenu des objets S3."
+      },
+      "databases": {
+        "title": "Le contenu de vos bases",
+        "body": "Les éléments DynamoDB et les résultats de requêtes Athena."
+      },
+      "secrets": {
+        "title": "Vos secrets stockés",
+        "body": "Les valeurs de Secrets Manager et Parameter Store, le déchiffrement KMS, les mots de passe des connexions Glue, les templates et sorties CloudFormation."
+      },
+      "logs": {
+        "title": "Vos journaux et messages",
+        "body": "Le contenu des journaux CloudWatch et RDS, les messages Kinesis et SQS."
+      },
+      "code": {
+        "title": "Votre code",
+        "body": "Le code Lambda, les fichiers CodeCommit, les projets CodeBuild et les images ECR."
+      },
+      "other": {
+        "title": "Autres contenus",
+        "body": "Les documents Bedrock, les conversations Lex et les objets Data Pipeline."
+      }
+    }
   },
   "pricing": {
     "metaTitle": "Tarifs",

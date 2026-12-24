@@ -4,6 +4,8 @@ from pathlib import Path
 
 import yaml
 
+from scripts.sync_aws_role_permissions import OUTPUT, build, render
+
 TEMPLATE = Path(__file__).resolve().parents[3] / "infra" / "aws" / "cutcosts-readonly-role.yaml"
 
 
@@ -64,18 +66,15 @@ def test_content_reads_are_explicitly_denied() -> None:
         assert action in denied
 
 
-def test_security_page_lists_exactly_the_template_permissions() -> None:
-    """The public /security page reads its permissions from this mirror file."""
-    import json
-
-    mirror_path = (
-        TEMPLATE.parents[2] / "frontend" / "src" / "lib" / "security" / "aws-role-permissions.json"
+def test_permission_list_is_generated_from_the_template() -> None:
+    """The onboarding screen and /security read this file: it must be up to date."""
+    assert OUTPUT.read_text(encoding="utf-8") == render(), (
+        "Run: cd backend && python scripts/sync_aws_role_permissions.py"
     )
-    mirror = json.loads(mirror_path.read_text())
-    managed = [str(arn["Sub"]).rsplit("/", 1)[-1] for arn in _role()["ManagedPolicyArns"]]
-    allowed = [action for s in _statements("Allow") for action in s["Action"]]
-    denied = [action for s in _statements("Deny") for action in s["Action"]]
 
-    assert mirror["managedPolicies"] == managed
-    assert mirror["allow"] == allowed
-    assert mirror["deny"] == denied
+
+def test_generated_list_covers_every_statement() -> None:
+    generated = build(TEMPLATE.read_text())
+    assert generated["managedPolicies"] == ["ViewOnlyAccess", "SecurityAudit"]
+    assert generated["allow"] == [a for s in _statements("Allow") for a in s["Action"]]
+    assert generated["deny"] == [a for s in _statements("Deny") for a in s["Action"]]
