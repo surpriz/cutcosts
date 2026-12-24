@@ -241,6 +241,63 @@ class PriceBook:
             pick_key="not-aurora",
         )
 
+    async def ebs_volume_gb_month(
+        self, region: str, volume_type: str
+    ) -> tuple[Decimal | None, str | None]:
+        """Storage price of an EBS volume (provisioned IOPS/throughput not included)."""
+        return await self._price(
+            "AmazonEC2",
+            {"regionCode": region, "productFamily": "Storage", "volumeApiName": volume_type},
+        )
+
+
+async def rds_monthly_cost(book: PriceBook, region: str, instance: dict[str, Any]) -> CostEstimate:
+    """On-demand monthly cost of an RDS instance: compute plus storage."""
+    engine = str(instance.get("Engine", ""))
+    instance_class = str(instance.get("DBInstanceClass", ""))
+    multi_az = bool(instance.get("MultiAZ"))
+    stopped = instance.get("DBInstanceStatus") == "stopped"
+    components: list[Component] = []
+    note = "On-demand list price, 730 hours a month"
+    if stopped:
+        note += "; instance stopped, compute not billed while it stays stopped"
+    else:
+        hourly, hourly_reason = await book.rds_instance_hour(
+            region,
+            instance_class,
+            engine,
+            multi_az,
+            storage_type=str(instance.get("StorageType", "")),
+        )
+        components.append(
+            Component(
+                f"{instance_class} {engine} {'Multi-AZ' if multi_az else 'Single-AZ'}",
+                HOURS_PER_MONTH,
+                "hour",
+                hourly,
+                missing_reason=hourly_reason,
+            )
+        )
+    if engine.startswith("aurora"):
+        note += "; Aurora storage is billed on the cluster and not included"
+    else:
+        storage_gb = instance.get("AllocatedStorage")
+        storage_type = str(instance.get("StorageType", ""))
+        price, price_reason = await book.rds_storage_gb_month(region, storage_type, multi_az)
+        components.append(
+            Component(
+                f"{storage_type} storage",
+                Decimal(storage_gb) if storage_gb is not None else None,
+                "GB-month",
+                price,
+                missing_reason=price_reason if storage_gb is not None else "size unknown",
+            )
+        )
+        note += "; provisioned IOPS and backups not included"
+    if not components:
+        return CostEstimate.unavailable("stopped Aurora instance: storage billed on the cluster")
+    return combine(components, note=note)
+
 
 def _usagetype_matches(pattern: str) -> Callable[[dict[str, Any]], bool]:
     regex = re.compile(pattern)

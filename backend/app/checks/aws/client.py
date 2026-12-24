@@ -55,6 +55,11 @@ PAGINATION_TOKENS: dict[str, tuple[tuple[str, str], ...]] = {
     "describe_db_snapshots": (("Marker", "Marker"),),
     "describe_db_cluster_snapshots": (("Marker", "Marker"),),
     "describe_environments": (("NextToken", "NextToken"),),
+    "describe_volumes": (("NextToken", "NextToken"),),
+    "list_detectors": (("NextToken", "NextToken"),),
+    "list_users": (("Marker", "Marker"),),
+    "list_access_keys": (("Marker", "Marker"),),
+    "list_functions": (("Marker", "NextMarker"),),
     "list_hosted_zones": (("Marker", "NextMarker"),),
     "list_resource_record_sets": (
         ("StartRecordName", "NextRecordName"),

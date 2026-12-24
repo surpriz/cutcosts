@@ -362,3 +362,28 @@ Détruire dès la fin du test :
 ```bash
 terraform apply -var owner_email=you@example.com -var enable_exposure_controls=false
 ```
+
+## Contrôles de sécurité V0-11 (AWS-06 à AWS-12)
+
+Pièges désactivés par défaut, ~0,10 $/mois. Activer avec `TF_VAR_enable_security_traps=true` dans `.env`, puis `./scripts/create.sh`.
+
+| Contrôle | Ressource créée | Résultat attendu |
+| --- | --- | --- |
+| AWS-07 | Utilisateur IAM `<projet>-console-no-mfa`, mot de passe console, aucune MFA, politique deny-all | 1 constat sur cet utilisateur |
+| AWS-11 | Volume EBS 1 Go `encrypted = false` | 1 constat, sauf si le chiffrement EBS par défaut est actif dans la région (AWS chiffre alors quand même) |
+| AWS-12 | Lambda `<projet>-secret-trap` avec fausse clé AWS, faux mot de passe, fausse URL de base | 1 constat listant `AWS_ACCESS_KEY_ID`, `DATABASE_URL`, `DB_PASSWORD` ; jamais `DB_SECRET_ARN`, `TOKEN_TTL`, `LOG_LEVEL` |
+
+Rien à créer pour les contrôles de niveau compte : AWS-06 (racine), AWS-09 (CloudTrail), AWS-10 (GuardDuty) lisent l'état réel du compte. AWS-08 ne se simule pas : il faut une clé de plus de 90 jours.
+
+Lancer les contrôles sans base ni Celery, en lecture seule :
+
+```bash
+cd backend
+# avec un profil local
+python scripts/run_aws_checks.py --profile <profil-du-compte-de-test> --regions eu-north-1 --only AWS-06 AWS-07 AWS-08 AWS-09 AWS-10 AWS-11 AWS-12
+# comme en production, via le rôle CutCosts
+CUTCOSTS_EXTERNAL_ID=<external-id> python scripts/run_aws_checks.py --profile <profil> \
+  --role-arn arn:aws:iam::<compte>:role/CutCostsReadOnlyRole --regions eu-north-1
+```
+
+Code de sortie 1 si un contrôle n'a pas pu tourner. Vérifier qu'aucune valeur de variable Lambda n'apparaît dans la sortie.

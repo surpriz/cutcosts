@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.checks.aws  # noqa: F401 - registers the controls
-from app.checks.aws import EXPOSURE_CHECKS
+from app.checks.aws import AWS_CHECKS
 from app.checks.aws.client import AwsCaller
 from app.checks.aws.permissions import is_granted
 from app.checks.aws.pricing import PriceBook
@@ -217,15 +217,16 @@ class TestEngineRun:
         scan = Scan(cloud_account_id=tenant.account.id)
         result = await run_aws_controls(db_session, tenant.account, scan, FakeAws(), ["eu-west-3"])
         assert not result.complete
-        assert len(result.failed) == len(EXPOSURE_CHECKS)
+        assert len(result.failed) == len(AWS_CHECKS)
         assert scan.error_message and "AWS-01" in scan.error_message
 
 
 class TestRegistration:
-    def test_six_exposure_controls_registered_with_bilingual_titles(self) -> None:
+    def test_aws_controls_registered_with_bilingual_titles(self) -> None:
         ids = {check.spec.id for check in registry.for_provider("aws")}
         assert {"AWS-01", "AWS-02", "AWS-03", "AWS-04", "AWS-05", "AWS-13"} <= ids
-        for check_class in EXPOSURE_CHECKS:
+        assert {f"AWS-{n:02d}" for n in range(6, 13)} <= ids
+        for check_class in AWS_CHECKS:
             spec = check_class.spec
             assert spec.title_en and spec.title_fr and spec.title_en != spec.title_fr
             # The module docstring justifies the default severity.
@@ -237,7 +238,7 @@ class TestRegistration:
         assert len(registry) == before
 
     def test_role_template_policies_grant_every_required_action(self) -> None:
-        for check_class in EXPOSURE_CHECKS:
+        for check_class in AWS_CHECKS:
             assert check_class.required_actions, check_class.spec.id
             missing = [a for a in check_class.required_actions if not is_granted(a)]
             assert missing == [], f"{check_class.spec.id} needs {missing}"
@@ -252,7 +253,7 @@ def test_role_template_grants_what_the_controls_need() -> None:
     managed = {arn.rsplit("/", 1)[-1] for arn in MANAGED_POLICIES}
     assert managed <= set(role["managedPolicies"])
     assert set(EXPLICIT_GRANTS) <= set(role["allow"])
-    for check_class in EXPOSURE_CHECKS:
+    for check_class in AWS_CHECKS:
         for action in check_class.required_actions:
             denied = [d for d in role["deny"] if fnmatch.fnmatchcase(action, d)]
             assert denied == [], f"{check_class.spec.id}: {action} is denied by the role"
