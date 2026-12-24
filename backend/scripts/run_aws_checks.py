@@ -122,6 +122,7 @@ async def main(args: argparse.Namespace) -> int:
                     "status": "error",
                     "error": type(exc).__name__,
                     "message": str(exc)[:300],
+                    "findings": [_as_dict(spec.id, d) for d in getattr(exc, "partial", ())],
                 }
             )
             continue
@@ -142,10 +143,10 @@ async def main(args: argparse.Namespace) -> int:
         for item in report:
             if item["status"] == "error":
                 print(f"[ERREUR] {item['control']}: {item['error']} - {item['message']}")
-                continue
-            count = len(item["findings"])
-            label = "OK" if count == 0 else f"{count} constat(s)"
-            print(f"[{label}] {item['control']} {item['title']}")
+            else:
+                count = len(item["findings"])
+                label = "OK" if count == 0 else f"{count} constat(s)"
+                print(f"[{label}] {item['control']} {item['title']}")
             for finding in item["findings"]:
                 print(
                     f"    - {finding['resource_type']} {finding['resource_id']}"

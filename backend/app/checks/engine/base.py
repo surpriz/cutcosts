@@ -8,6 +8,7 @@ positive and one negative case.
 
 import uuid
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -108,9 +109,19 @@ class CheckFailedError(RuntimeError):
     Raised instead of returning a partial list: a control that failed must
     never be mistaken for a clean result. ``code`` is a short, log-safe reason
     (an AWS error code, "Throttling"...); it never contains a secret.
+
+    ``partial`` holds the problems already proven when the control could not
+    see everything. They are stored, but the run still counts as failed.
     """
 
-    def __init__(self, control_id: str, code: str, detail: str = "") -> None:
+    def __init__(
+        self,
+        control_id: str,
+        code: str,
+        detail: str = "",
+        partial: Sequence["FindingDraft"] = (),
+    ) -> None:
+        self.partial = tuple(partial)
         self.control_id = control_id
         self.code = code
         self.detail = detail

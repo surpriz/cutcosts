@@ -17,6 +17,7 @@ from app.checks.aws.iam import ConsoleUserWithoutMfaCheck, RootAccountCheck, Sta
 from app.checks.aws.secrets import LambdaPlaintextSecretCheck, detect_secret
 from app.checks.engine import FindingDraft, persist_drafts, registry, sync_controls
 from app.checks.engine.base import CheckFailedError
+from app.checks.engine.runner import run_checks
 from app.domain.enums import ACCOUNT_RESOURCE_TYPE, ActionType, DowntimeRisk
 from app.domain.money import Money
 from app.models.finding import Finding, Resource
@@ -349,7 +350,11 @@ class TestGuardDuty:
 
 def _prices(**params: Any) -> dict[str, Any]:
     if params["ServiceCode"] == "AmazonEC2":
-        return price_list(("0.0920000000", {"volumeApiName": "gp3"}))
+        # AWS lists a multi-AZ price next to the usual one.
+        return price_list(
+            ("0.0920000000", {"usagetype": "EUW3-EBS:VolumeUsage.gp3"}),
+            ("0.1840000000", {"usagetype": "EUW3-EBS:VolumeUsage.MULTI_AZ_1.gp3"}),
+        )
     return no_prices()
 
 
@@ -501,6 +506,56 @@ class TestLambdaSecrets:
             await LambdaPlaintextSecretCheck().run(context(aws))
         assert raised.value.code == "KMSAccessDeniedException"
         assert "secret detail" not in str(raised.value)
+
+    async def test_unreadable_function_does_not_hide_the_others(
+        self, db_session: AsyncSession
+    ) -> None:
+        locked = FUNCTION_ARN + "-locked"
+
+        def configuration(FunctionName: str) -> dict[str, Any]:  # noqa: N803
+            environment: dict[str, Any] = {"Variables": {"DB_PASSWORD": DB_PASSWORD}}
+            if FunctionName == locked:
+                environment = {"Error": {"ErrorCode": "AccessDeniedException"}}
+            return {
+                "FunctionName": FunctionName.rsplit(":", 1)[-1],
+                "FunctionArn": FunctionName,
+                "Environment": environment,
+            }
+
+        aws = (
+            FakeAws()
+            .on(
+                "lambda",
+                "list_functions",
+                {"Functions": [{"FunctionArn": locked}, {"FunctionArn": FUNCTION_ARN}]},
+            )
+            .on("lambda", "get_function_configuration", configuration)
+        )
+        tenant = await make_tenant(db_session, "partial@example.com")
+        ctx = tenant.context(session=aws, regions=("eu-west-3",))
+        result = await run_checks(db_session, ctx, [LambdaPlaintextSecretCheck()], FX)
+
+        # The proven secret is stored, the control is still not complete.
+        assert not result.complete
+        assert result.runs[0].error == "AccessDeniedException"
+        assert result.runs[0].findings == 1
+        [finding] = (await db_session.execute(select(Finding))).scalars().all()
+        assert finding.evidence["function"] == "billing-sync"
+
+        # Later the function with the secret is unreadable too: nothing is
+        # proven fixed, so the finding stays open.
+        aws.on(
+            "lambda",
+            "get_function_configuration",
+            lambda **p: {
+                "FunctionArn": p["FunctionName"],
+                "Environment": {"Error": {"ErrorCode": "AccessDeniedException"}},
+            },
+        )
+        again = await run_checks(db_session, ctx, [LambdaPlaintextSecretCheck()], FX)
+        assert again.resolved == 0
+        await db_session.refresh(finding)
+        assert finding.status == "open"
 
     async def test_function_deleted_meanwhile_is_skipped(self) -> None:
         aws = _lambda(SECRET_ENV).on(
