@@ -22,6 +22,29 @@ from app.domain.enums import ActionType, DowntimeRisk, FindingCategory, Severity
 from app.domain.fix_guidance import FixGuidance
 
 
+def captures_all_management_events(selectors: dict[str, Any]) -> bool:
+    """True when the trail records every management event, reads and writes.
+
+    Handles basic event selectors and advanced ones. An advanced selector with
+    a ``readOnly`` condition keeps only reads or only writes: not enough.
+    """
+    for selector in selectors.get("EventSelectors") or []:
+        if selector.get("IncludeManagementEvents") is True and (
+            selector.get("ReadWriteType", "All") == "All"
+        ):
+            return True
+    for selector in selectors.get("AdvancedEventSelectors") or []:
+        fields = selector.get("FieldSelectors") or []
+        management = any(
+            f.get("Field") == "eventCategory" and "Management" in (f.get("Equals") or [])
+            for f in fields
+        )
+        restricted = any(f.get("Field") == "readOnly" for f in fields)
+        if management and not restricted:
+            return True
+    return False
+
+
 class CloudTrailDisabledCheck(AwsCheck):
     spec = ControlSpec(
         id="AWS-09",
@@ -32,7 +55,11 @@ class CloudTrailDisabledCheck(AwsCheck):
         finding_category=FindingCategory.LOGGING,
         default_severity=Severity.HIGH,
     )
-    required_actions = ("cloudtrail:DescribeTrails", "cloudtrail:GetTrailStatus")
+    required_actions = (
+        "cloudtrail:DescribeTrails",
+        "cloudtrail:GetTrailStatus",
+        "cloudtrail:GetEventSelectors",
+    )
 
     async def run(self, context: CheckContext) -> list[FindingDraft]:
         region = require_regions(self.spec.id, context.regions)[0]
@@ -45,20 +72,32 @@ class CloudTrailDisabledCheck(AwsCheck):
             response = await aws.require(ct, "describe_trails", includeShadowTrails=True)
             for trail in response.get("trailList", []):
                 status = await aws.require(ct, "get_trail_status", Name=trail["TrailARN"])
-                trails.append(
-                    {
-                        "name": trail.get("Name"),
-                        "home_region": trail.get("HomeRegion"),
-                        "multi_region": bool(trail.get("IsMultiRegionTrail")),
-                        "organization_trail": bool(trail.get("IsOrganizationTrail")),
-                        "logging": bool(status.get("IsLogging")),
-                    }
-                )
+                entry: dict[str, Any] = {
+                    "name": trail.get("Name"),
+                    "home_region": trail.get("HomeRegion"),
+                    "multi_region": bool(trail.get("IsMultiRegionTrail")),
+                    "organization_trail": bool(trail.get("IsOrganizationTrail")),
+                    "logging": bool(status.get("IsLogging")),
+                    "all_management_events": None,
+                }
+                if entry["multi_region"] and entry["logging"]:
+                    # A trail can log while dropping management events (data
+                    # events only) or keeping only reads or only writes.
+                    selectors = await aws.require(
+                        ct, "get_event_selectors", TrailName=trail["TrailARN"]
+                    )
+                    entry["all_management_events"] = captures_all_management_events(selectors)
+                trails.append(entry)
 
-        if any(t["multi_region"] and t["logging"] for t in trails):
+        if any(t["all_management_events"] for t in trails):
             return []
 
-        reason = "no_trail" if not trails else "no_multi_region_trail_logging"
+        if not trails:
+            reason = "no_trail"
+        elif any(t["multi_region"] and t["logging"] for t in trails):
+            reason = "management_events_not_logged"
+        else:
+            reason = "no_multi_region_trail_logging"
         trail_name = "cutcosts-recommended-trail"
         bucket = f"<your-cloudtrail-bucket-{context.account_identifier}>"
         guidance = FixGuidance(

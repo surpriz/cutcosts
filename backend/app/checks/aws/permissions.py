@@ -36,6 +36,7 @@ MANAGED_POLICY_GRANTS: dict[str, tuple[str, ...]] = {
         "lambda:List*",
         "cloudtrail:DescribeTrails",
         "cloudtrail:GetTrailStatus",
+        "cloudtrail:GetEventSelectors",
         "guardduty:Get*",
         "guardduty:List*",
     ),

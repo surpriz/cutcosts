@@ -218,11 +218,19 @@ def _trail(name: str, multi: bool) -> dict[str, Any]:
     }
 
 
-def _cloudtrail(trails: list[dict[str, Any]], logging_by_arn: dict[str, bool]) -> FakeAws:
+ALL_MANAGEMENT = {"EventSelectors": [{"ReadWriteType": "All", "IncludeManagementEvents": True}]}
+
+
+def _cloudtrail(
+    trails: list[dict[str, Any]],
+    logging_by_arn: dict[str, bool],
+    selectors: dict[str, Any] = ALL_MANAGEMENT,
+) -> FakeAws:
     return (
         FakeAws()
         .on("cloudtrail", "describe_trails", {"trailList": trails})
         .on("cloudtrail", "get_trail_status", lambda **p: {"IsLogging": logging_by_arn[p["Name"]]})
+        .on("cloudtrail", "get_event_selectors", selectors)
     )
 
 
@@ -252,6 +260,44 @@ class TestCloudTrail:
         # Shadow trails are requested so a trail homed elsewhere is seen.
         [describe] = [c for c in aws.calls if c[2] == "describe_trails"]
         assert describe[3] == {"includeShadowTrails": True}
+
+    @pytest.mark.parametrize(
+        "selectors",
+        [
+            # Data events only.
+            {"EventSelectors": [{"ReadWriteType": "All", "IncludeManagementEvents": False}]},
+            # Writes only.
+            {"EventSelectors": [{"ReadWriteType": "WriteOnly", "IncludeManagementEvents": True}]},
+            # Advanced selector keeping reads only.
+            {
+                "AdvancedEventSelectors": [
+                    {
+                        "FieldSelectors": [
+                            {"Field": "eventCategory", "Equals": ["Management"]},
+                            {"Field": "readOnly", "Equals": ["true"]},
+                        ]
+                    }
+                ]
+            },
+        ],
+    )
+    async def test_trail_dropping_management_events_is_a_finding(
+        self, selectors: dict[str, Any]
+    ) -> None:
+        trail = _trail("main", multi=True)
+        aws = _cloudtrail([trail], {trail["TrailARN"]: True}, selectors)
+        [draft] = await CloudTrailDisabledCheck().run(context(aws))
+        assert draft.evidence["reason"] == "management_events_not_logged"
+
+    async def test_advanced_selector_with_all_management_events_is_clean(self) -> None:
+        trail = _trail("main", multi=True)
+        selectors = {
+            "AdvancedEventSelectors": [
+                {"FieldSelectors": [{"Field": "eventCategory", "Equals": ["Management"]}]}
+            ]
+        }
+        aws = _cloudtrail([trail], {trail["TrailARN"]: True}, selectors)
+        assert await CloudTrailDisabledCheck().run(context(aws)) == []
 
 
 # --- AWS-10 GuardDuty --------------------------------------------------------
@@ -442,6 +488,20 @@ class TestLambdaSecrets:
             "get_function_configuration",
         }
 
+    async def test_unreadable_variables_fail_instead_of_looking_clean(self) -> None:
+        unreadable = {
+            "FunctionName": "billing-sync",
+            "FunctionArn": FUNCTION_ARN,
+            "Environment": {
+                "Error": {"ErrorCode": "KMSAccessDeniedException", "Message": "secret detail"}
+            },
+        }
+        aws = _lambda({}).on("lambda", "get_function_configuration", unreadable)
+        with pytest.raises(CheckFailedError) as raised:
+            await LambdaPlaintextSecretCheck().run(context(aws))
+        assert raised.value.code == "KMSAccessDeniedException"
+        assert "secret detail" not in str(raised.value)
+
     async def test_function_deleted_meanwhile_is_skipped(self) -> None:
         aws = _lambda(SECRET_ENV).on(
             "lambda", "get_function_configuration", client_error("ResourceNotFoundException")
@@ -465,6 +525,8 @@ class TestLambdaSecrets:
         ("LLM", "sk-ant-api03-" + "a" * 30, "anthropic_api_key"),
         ("LLM", "sk-proj-" + "a" * 30, "openai_api_key"),
         ("MAPS", "AIza" + "a" * 35, "google_api_key"),
+        ("REDIS_URL", "redis://:s3cretpass@cache.internal:6379/0", "password_in_url"),
+        ("BROKER_ENDPOINT", "amqp://app:s3cretpass@mq.internal:5672", "password_in_url"),
         ("STRIPE_API_KEY", "whatever-123456", "name:api_key"),
         ("client-secret", "abcdefgh12", "name:secret"),
         ("FEATURE_FLAG", "enabled", None),

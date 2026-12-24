@@ -18,7 +18,13 @@ from typing import Any
 from app.checks.aws.client import AWS_CONFIG, require_regions
 from app.checks.aws.common import AwsCheck
 from app.checks.aws.helpers import q, zero
-from app.checks.engine.base import CheckContext, ControlSpec, FindingDraft, ResourceRef
+from app.checks.engine.base import (
+    CheckContext,
+    CheckFailedError,
+    ControlSpec,
+    FindingDraft,
+    ResourceRef,
+)
 from app.domain.enums import ActionType, DowntimeRisk, FindingCategory, Severity
 from app.domain.fix_guidance import FixGuidance
 
@@ -36,7 +42,8 @@ _VALUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("openai_api_key", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}")),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
-    ("password_in_url", re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]+:[^\s@/]+@")),
+    # Empty user allowed: redis://:password@host is the usual Redis form.
+    ("password_in_url", re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]*:[^\s@/]+@")),
 )
 
 # Words in a variable name that announce a secret.
@@ -150,10 +157,24 @@ class LambdaPlaintextSecretCheck(AwsCheck):
                     )
                     if config is None:
                         continue
+                    self._require_readable(config)
                     matches = self._scan(config)
                     if matches:
                         drafts.append(self._draft(context, region, config, matches))
         return drafts
+
+    def _require_readable(self, config: dict[str, Any]) -> None:
+        """Variables AWS could not return must not look like "no secret".
+
+        Only the AWS error code is kept, never the message.
+        """
+        environment = config.get("Environment") or {}
+        error = environment.get("Error")
+        if error and not environment.get("Variables"):
+            code = re.sub(r"[^A-Za-z0-9]", "", str(error.get("ErrorCode") or ""))[:64]
+            raise CheckFailedError(
+                self.spec.id, code or "EnvironmentError", "get_function_configuration"
+            )
 
     @staticmethod
     def _scan(config: dict[str, Any]) -> list[dict[str, str]]:
