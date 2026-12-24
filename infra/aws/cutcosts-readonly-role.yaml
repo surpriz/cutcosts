@@ -141,6 +141,17 @@ Resources:
                   - codecommit:GetFile
                   - codecommit:GetBlob
                 Resource: "*"
+              - Sid: DenySideEffectsNotNeeded
+                # Granted by the managed policies and classed Read or List by
+                # AWS, but they trigger something CutCosts never needs: a
+                # Config snapshot written to your S3 bucket, API calls with a
+                # bearer token. Denied by least privilege.
+                Effect: Deny
+                Action:
+                  - config:DeliverConfigSnapshot
+                  - aws-external-anthropic:CallWithBearerToken
+                  - bedrock-mantle:CallWithBearerToken
+                Resource: "*"
       Tags:
         - Key: managed-by
           Value: cutcosts

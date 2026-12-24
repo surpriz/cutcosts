@@ -33,6 +33,9 @@ export const NEVER_CATEGORIES: Record<string, string> = {
   bedrock: "other",
   lex: "other",
   datapipeline: "other",
+  config: "sideEffects",
+  "aws-external-anthropic": "sideEffects",
+  "bedrock-mantle": "sideEffects",
 };
 
 export function serviceOf(action: string): string {

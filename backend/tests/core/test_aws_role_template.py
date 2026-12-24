@@ -66,6 +66,14 @@ def test_content_reads_are_explicitly_denied() -> None:
         assert action in denied
 
 
+def test_side_effects_we_never_need_are_denied() -> None:
+    """Classed Read/List by AWS but they trigger something: denied by least privilege."""
+    denied = {action for s in _statements("Deny") for action in s["Action"]}
+    for action in ("config:DeliverConfigSnapshot", "aws-external-anthropic:CallWithBearerToken",
+                   "bedrock-mantle:CallWithBearerToken"):
+        assert action in denied
+
+
 def test_permission_list_is_generated_from_the_template() -> None:
     """The onboarding screen and /security read this file: it must be up to date."""
     assert OUTPUT.read_text(encoding="utf-8") == render(), (

@@ -38,7 +38,7 @@
     "welcome": {
       "readOnly": {
         "title": "Lecture seule",
-        "description": "Sur AWS, CutCosts se connecte via un rôle qui ne peut rien créer, modifier ni supprimer"
+        "description": "Sur AWS, CutCosts se connecte via un rôle qui ne peut créer, modifier ni supprimer aucune de vos ressources"
       }
     }
   },
@@ -117,7 +117,7 @@
     "never": {
       "write": {
         "title": "Vos ressources",
-        "body": "Le rôle n'a aucune permission pour créer, modifier ou supprimer quoi que ce soit."
+        "body": "Le rôle ne peut créer, modifier ni supprimer aucune de vos ressources. Il peut demander à AWS de générer des rapports d'audit IAM (identifiants, derniers accès aux services), qui ne changent rien à votre compte."
       },
       "files": {
         "title": "Vos fichiers",
@@ -142,6 +142,10 @@
       "other": {
         "title": "Autres contenus",
         "body": "Les documents Bedrock, les conversations Lex et les objets Data Pipeline."
+      },
+      "sideEffects": {
+        "title": "Actions qui déclenchent quelque chose",
+        "body": "L'envoi de snapshots AWS Config vers vos buckets et les appels d'API par jeton. AWS les classe en lecture, mais CutCosts n'en a pas l'usage : elles sont refusées."
       }
     }
   },
