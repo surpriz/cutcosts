@@ -18,6 +18,7 @@ from typing import Any
 
 from app.checks.aws.client import AWS_CONFIG, GLOBAL_REGION, AwsCaller
 from app.checks.aws.common import AwsCheck, tags_dict
+from app.checks.aws.helpers import q
 from app.checks.aws.pricing import Component, CostEstimate, combine
 from app.checks.engine.base import CheckContext, ControlSpec, FindingDraft, ResourceRef
 from app.domain.enums import ActionType, DowntimeRisk, FindingCategory, Severity
@@ -251,7 +252,7 @@ def _guidance(name: str, region: str, is_website: bool) -> FixGuidance:
             "Les buckets publics sont la première cause de fuite de données sur AWS."
         ),
         cli=(
-            f"aws s3api put-public-access-block --bucket {name} --region {region} "
+            f"aws s3api put-public-access-block --bucket {q(name)} --region {q(region)} "
             "--public-access-block-configuration "
             "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
         ),
