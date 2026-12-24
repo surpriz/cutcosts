@@ -419,5 +419,80 @@
     },
     "goToDashboard": "Aller au tableau de bord",
     "viewSubscription": "Voir l'abonnement"
+  },
+  "findings": {
+    "nav": "Constats",
+    "title": "Constats",
+    "subtitle": "Gaspillage et failles de votre cloud, classés selon ce qu'ils vous coûtent.",
+    "views": {
+      "active": "À traiter",
+      "ignored": "Ignorés",
+      "resolved": "Résolus"
+    },
+    "total": "{count, plural, one {# constat} other {# constats}}",
+    "empty": "Rien ici. Lancez un scan pour chercher des problèmes.",
+    "loadError": "Impossible de charger les constats. Réessayez dans un instant.",
+    "retry": "Réessayer",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "redactedNotice": "Vous voyez le type de problème, son coût et sa gravité. Le nom des ressources, la façon de corriger et le changement de statut sont réservés aux offres payantes.",
+    "upgrade": "Voir les offres",
+    "hiddenResource": "Masqué dans l'offre gratuite",
+    "saving": "{amount}/mois",
+    "noSaving": "Risque pur, pas d'économie",
+    "severity": {
+      "critical": "Critique",
+      "high": "Élevée",
+      "medium": "Moyenne",
+      "low": "Faible"
+    },
+    "actionType": {
+      "delete": "Supprimer",
+      "optimize": "Optimiser",
+      "secure": "Sécuriser",
+      "defend": "Défendre"
+    },
+    "status": {
+      "label": "Statut",
+      "open": "Ouvert",
+      "acknowledged": "Pris en compte",
+      "snoozed": "Reporté",
+      "resolved": "Résolu",
+      "ignored": "Ignoré"
+    },
+    "snoozedUntil": "Reporté jusqu'au {date}",
+    "ignoredBecause": "Ignoré : {reason}",
+    "resolvedNote": "Fermé par le dernier scan, qui ne l'a plus vu.",
+    "actions": {
+      "open": "Rouvrir",
+      "acknowledged": "Prendre en compte",
+      "snoozed": "Reporter",
+      "ignored": "Ignorer"
+    },
+    "snoozeFor": "Reporter de",
+    "snoozeDays": "{count, plural, one {# jour} other {# jours}}",
+    "ignoreReason": "Pourquoi l'ignorer ?",
+    "ignoreReasonPlaceholder": "Ex. : gardé exprès pour l'audit annuel",
+    "reasonRequired": "Un motif est obligatoire pour ignorer un constat.",
+    "confirm": "Valider",
+    "cancel": "Annuler",
+    "environment": {
+      "label": "Environnement",
+      "prod": "Production",
+      "staging": "Préproduction",
+      "dev": "Développement",
+      "unknown": "Inconnu",
+      "locked": "Défini par vous, conservé par les scans"
+    },
+    "owner": {
+      "label": "Responsable",
+      "unassigned": "Non attribué",
+      "placeholder": "E-mail ou équipe",
+      "save": "Enregistrer",
+      "locked": "Défini par vous, conservé par les scans",
+      "required": "Le responsable ne peut pas être vide."
+    },
+    "saveError": "La modification n'a pas été enregistrée : {detail}",
+    "saved": "Enregistré."
   }
 }

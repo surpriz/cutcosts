@@ -21,6 +21,7 @@ import type {
   ScanWithResources,
   User,
 } from "@/types";
+import { findingsQuery } from "@/lib/findings";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -769,6 +770,38 @@ export const adminAPI = {
 };
 
 // Default export with all API methods
+/**
+ * Unified findings (V0-09, V0-10). Free plans get redacted rows and cannot
+ * change anything (403).
+ */
+export const findingsAPI = {
+  async listFindings(
+    filters: import("@/types/findings").FindingFilters = {}
+  ): Promise<import("@/types/findings").FindingPage> {
+    return fetchAPI(`/api/v1/findings${findingsQuery(filters)}`);
+  },
+
+  async changeFindingStatus(
+    findingId: string,
+    change: import("@/types/findings").StatusChange
+  ): Promise<import("@/types/findings").Finding> {
+    return fetchAPI(`/api/v1/findings/${findingId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify(change),
+    });
+  },
+
+  async correctResource(
+    resourceId: string,
+    correction: import("@/types/findings").ResourceCorrection
+  ): Promise<import("@/types/findings").CorrectedResource> {
+    return fetchAPI(`/api/v1/assets/${resourceId}`, {
+      method: "PATCH",
+      body: JSON.stringify(correction),
+    });
+  },
+};
+
 const api = {
   ...authAPI,
   ...accountsAPI,
@@ -778,6 +811,7 @@ const api = {
   ...preferencesAPI,
   ...chatAPI,
   ...adminAPI,
+  ...findingsAPI,
 };
 
 export default api;
