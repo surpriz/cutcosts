@@ -63,6 +63,15 @@ jobs:
           ruff check app/ || echo "⚠️ Backend lint warnings detected - please fix progressively"
         continue-on-error: true
 
+      # mypy re-checks a file when its content changes, so an older cache is safe to reuse
+      - name: Cache mypy results
+        uses: actions/cache@v4
+        with:
+          path: backend/.mypy_cache
+          key: mypy-${{ runner.os }}-py3.11-${{ hashFiles('backend/requirements.txt', 'backend/pyproject.toml') }}-${{ hashFiles('backend/app/**/*.py') }}
+          restore-keys: |
+            mypy-${{ runner.os }}-py3.11-${{ hashFiles('backend/requirements.txt', 'backend/pyproject.toml') }}-
+
       - name: Lint and type-check the 2027 foundations (blocking)
         run: |
           cd backend
