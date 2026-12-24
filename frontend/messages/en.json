@@ -38,7 +38,7 @@
     "welcome": {
       "readOnly": {
         "title": "Read-only",
-        "description": "On AWS, CutCosts connects through a role that cannot create, change or delete anything"
+        "description": "On AWS, CutCosts connects through a role that cannot create, change or delete any of your resources"
       }
     }
   },
@@ -117,7 +117,7 @@
     "never": {
       "write": {
         "title": "Your resources",
-        "body": "The role has no permission to create, change or delete anything."
+        "body": "The role cannot create, change or delete any of your resources. It can ask AWS to generate IAM audit reports (credentials, last access to services), which change nothing in your account."
       },
       "files": {
         "title": "Your files",
@@ -142,6 +142,10 @@
       "other": {
         "title": "Other content",
         "body": "Bedrock documents, Lex conversations and Data Pipeline objects."
+      },
+      "sideEffects": {
+        "title": "Actions that trigger something",
+        "body": "Sending AWS Config snapshots to your buckets and API calls with a bearer token. AWS classes them as reads, but CutCosts has no use for them, so they are denied."
       }
     }
   },

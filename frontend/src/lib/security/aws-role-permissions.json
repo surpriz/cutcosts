@@ -51,6 +51,9 @@
     "ecr:GetDownloadUrlForLayer",
     "ecr:BatchGetImage",
     "codecommit:GetFile",
-    "codecommit:GetBlob"
+    "codecommit:GetBlob",
+    "config:DeliverConfigSnapshot",
+    "aws-external-anthropic:CallWithBearerToken",
+    "bedrock-mantle:CallWithBearerToken"
   ]
 }
