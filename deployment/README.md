@@ -197,7 +197,11 @@ Tout tourne sur le même VPS :
 - Le staging a sa propre base, son Redis, ses volumes et ses secrets. Rien n'est partagé avec la prod.
 - C'est le nginx de prod qui sert le staging, via le réseau Docker `cutcosts_edge`. Le bloc `deployment/nginx/staging.conf` est copié dans `/etc/cutcosts/nginx/` par le **déploiement prod** (donc depuis `master`), seulement une fois le certificat et le htpasswd en place. Un push sur `develop` ne modifie jamais la config du nginx de prod.
 - Si la stack staging est arrêtée, la prod n'est pas touchée : nginx résout les conteneurs staging à chaque requête et le staging répond juste en 502.
-- Les deux workflows partagent un verrou (`concurrency: vps-deploy`) : jamais deux builds en même temps sur le VPS.
+- Les images staging sont construites par GitHub Actions et poussées sur GHCR (`cutcosts-staging-backend` et `cutcosts-staging-frontend`, taguées par commit). Le VPS les télécharge, il ne build plus. La prod, elle, build toujours sur le VPS.
+- La dernière version saine reste sur le VPS sous le tag `:stable`. En cas d'échec, le rollback la remet en place sans rebuild.
+- Sentry côté frontend staging : le DSN se règle dans la variable GitHub `STAGING_SENTRY_DSN` (Settings → Actions → Variables), plus dans `.env.staging`.
+- Lancer Deploy to Staging à la main depuis une autre branche teste et build, sans déployer.
+- Les deux workflows partagent un verrou (`concurrency: vps-deploy`) : jamais deux déploiements en même temps sur le VPS.
 - La stack staging est bridée (1 worker uvicorn, Celery à 1, plafonds mémoire) pour ne pas affamer la prod.
 
 ### Installation (une fois)
