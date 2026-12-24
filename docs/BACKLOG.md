@@ -9,18 +9,20 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | `cloud_accounts.organization_id` obligatoire | Colonne nullable aujourd'hui. À passer en `NOT NULL` quand toutes les routes écrivent par l'organisation | V0-06 |
 | Bascule des routes sur `get_current_org` | Les routes filtrent encore par `user_id`, avec vérification à la main. Remplacer par `core/tenancy.py`, un test d'isolation par route | V0-06 |
 | CRUD de statistiques avec `user_id` optionnel | `crud/orphan_resource.py`, `crud/scan.py` : sans l'argument, aucune restriction | V0-06 |
-| Source de taux de change | `FX_USD_PER_EUR` (réglage fixe) sert au classement des constats en attendant. Il faut une source datée (BCE) et un cache | V0-12 |
 | Montants legacy en `Float` | `orphan_resources`, `scans.estimated_monthly_waste`, tables ML : à convertir au moment du rattachement | V0-07 |
 | `$` et `€` écrits en dur | ~47 endroits dans le frontend, à remplacer par `formatMoney` écran par écran | au fil de V0 |
 | Textes d'interface en dur | Seul l'écran de choix du fournisseur est traduit. Le reste suit, écran par écran | au fil de V0, fin en V1-12 |
 | AWS-20 sans détection | Contrôle déclaré, rien n'est émis : aucun code ne mesure la couverture Savings Plans / instances réservées. À écrire nativement (Cost Explorer, nouvelles permissions à publier) | V0-11 |
 | Détections AWS legacy hors AWS-14 à AWS-19 | ~50 types (gp2→gp3, NAT, RDS, S3, Lambda…) restent dans `orphan_resources` seulement. À rattacher contrôle par contrôle, avec un `ControlSpec` et un `fix_guidance` | V1-01 |
-| Interface sur `findings` | Les constats AWS FinOps sont écrits en double (`orphan_resources` + `findings`). Basculer les écrans puis arrêter l'écriture legacy | V0-12 |
+| Interface sur `findings` | « Actions prioritaires » lit `findings`. Restent sur `orphan_resources` : tableau de bord, « Waste Detection », « Impact ». Les basculer, puis arrêter l'écriture legacy | V0-13 |
+| Prérequis de correction en anglais seulement | `fix_guidance.prerequisites` n'a pas de version française, elle s'affiche en anglais sur l'écran « Actions prioritaires » | V1-12 |
+| Score après une modification | Changer un statut ou un environnement reclasse la liste tout de suite, mais le score attend le prochain scan complet | V1-02 |
+| Devise d'affichage | `organizations.display_currency` (EUR par défaut) n'est modifiable dans aucun écran | V1-11 |
 | Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
 | Régions des contrôles | Les contrôles natifs couvrent toutes les régions du compte, le scan legacy seulement les 3 premières | V0-14 |
-| Frontière gratuit / payant des constats | Provisoire depuis V0-09/V0-10 : en gratuit, `GET /findings` masque identifiant, nom, région, owner, coût unitaire, preuve et `fix_guidance` ; les `PATCH` répondent 403. Reste : limiter l'aperçu à 1 à 3 actions, statuer sur la modification de statut en gratuit, passer sur `Organization.tier` plutôt que l'abonnement de l'utilisateur | V0-13 |
+| Frontière gratuit / payant des constats | Provisoire depuis V0-09/V0-10 : en gratuit, `GET /findings` masque identifiant, nom, région, owner, coût unitaire, preuve et `fix_guidance` ; les `PATCH` répondent 403. Aperçu limité à 3 actions depuis V0-12 (`/actions` et `/findings`). Reste : statuer sur la modification de statut en gratuit, passer sur `Organization.tier` plutôt que l'abonnement de l'utilisateur | V0-13 |
 | Plan payant lu sur l'utilisateur | `get_paywall_context` lit l'abonnement du membre, pas celui de l'organisation : deux membres d'une même organisation peuvent voir des choses différentes | V0-13 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
