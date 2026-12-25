@@ -134,6 +134,8 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH_LOGIN: str = "5/minute"  # Login attempts (brute-force protection)
     RATE_LIMIT_AUTH_REGISTER: str = "3/minute"  # Registration (spam prevention)
     RATE_LIMIT_AUTH_REFRESH: str = "10/minute"  # Token refresh
+    # Regions one scan visits at the same time (never twice the same one at once).
+    SCAN_REGION_CONCURRENCY: int = 6
     RATE_LIMIT_SCANS: str = "10/minute"  # Cloud scans (resource-intensive)
     RATE_LIMIT_ADMIN: str = "50/minute"  # Admin endpoints
     RATE_LIMIT_API_DEFAULT: str = "100/minute"  # Default for all API endpoints

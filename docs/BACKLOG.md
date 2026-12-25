@@ -23,7 +23,9 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
-| Régions des contrôles | Les contrôles natifs couvrent toutes les régions du compte, le scan legacy seulement les 3 premières | V0-14 |
+| Premier résultat sur les pilotes | Mesuré seulement sur un compte de test presque vide, depuis un poste local. À relever en production avec `scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
+| Inventaire limité à 3 régions | Le scan de gaspillage AWS couvre toutes les régions, l'inventaire (« All resources ») seulement les 3 premières. Il occupe encore le worker après la fin du scan | V1 |
+| Reprises des clients AWS legacy | Beaucoup de détections legacy ouvrent leurs clients sans `AWSProvider.config` (reprises adaptatives). À corriger au rattachement de chaque détection | V1-01 |
 | Abonnement affiché lu sur l'utilisateur | L'API lit la capacité `has_finding_details` sur les propriétaires de l'organisation. `/subscriptions/current`, le chat, l'impact et les quotas lisent encore l'abonnement du membre : à basculer quand on pourra inviter des membres. `Organization.tier` n'est lu nulle part | V1-11 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)

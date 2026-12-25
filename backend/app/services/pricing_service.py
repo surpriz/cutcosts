@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -478,6 +479,28 @@ class PricingService:
                 region=region,
             )
             await self.db.rollback()
+
+
+class ScanPrices:
+    """Prices of one scan, safe to ask for from several regions at once.
+
+    ``PricingService`` reads and commits on its session: sharing the scan's
+    session between concurrent regions would break both. Each lookup gets its
+    own short session, one at a time, and a price is looked up once per scan.
+    """
+
+    def __init__(self, open_session: Callable[[], Any]) -> None:
+        self._open_session = open_session
+        self._lock = asyncio.Lock()
+        self._prices: dict[tuple[str, str], float] = {}
+
+    async def get_aws_price(self, service: str, region: str) -> float:
+        key = (service, region)
+        async with self._lock:
+            if key not in self._prices:
+                async with self._open_session() as db:
+                    self._prices[key] = await PricingService(db).get_aws_price(service, region)
+            return self._prices[key]
 
 
 # Singleton instance (optional, for convenience)

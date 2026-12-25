@@ -2,9 +2,20 @@
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
+from typing import Any
 
-from sqlalchemy import Boolean, Float, ForeignKey, ForeignKeyConstraint, Integer, String
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Float,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    Numeric,
+    String,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -108,6 +119,13 @@ class Scan(Base):
     completed_at: Mapped[datetime | None] = mapped_column(
         nullable=True,
     )
+    # Measured by the worker (V0-14); null on scans that ran before it.
+    # Whole task, inventory included: how long the worker was busy.
+    duration_seconds: Mapped[Decimal | None] = mapped_column(Numeric(10, 3), nullable=True)
+    # When the first finding of this scan became visible to the customer.
+    first_finding_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # One entry per step, see app/domain/scan_timing.py. Never exposed by the API.
+    step_timings: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         server_default=func.now(),
         nullable=False,

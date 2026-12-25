@@ -15,11 +15,11 @@ from app.checks.aws import AWS_CHECKS
 from app.checks.aws.client import AwsCaller
 from app.checks.aws.permissions import is_granted
 from app.checks.aws.pricing import PriceBook
-from app.checks.aws.scan import run_aws_controls
+from app.checks.aws.scan import FAST_CONTROLS, aws_checks_fastest_first, run_aws_controls
 from app.checks.aws.security_groups import OpenDatabasePort, OpenRemoteAdmin
 from app.checks.engine import CheckRegistry, registry
 from app.checks.engine.base import CheckFailedError
-from app.checks.engine.runner import ControlRunStatus, run_checks
+from app.checks.engine.runner import ControlRun, ControlRunStatus, run_checks
 from app.domain.enums import FindingStatus
 from app.domain.money import DatedFxRates, Money, convert
 from app.models.finding import Control, Finding
@@ -154,6 +154,54 @@ class TestPriceBook:
 
 
 class TestEngineRun:
+    async def test_one_denied_region_keeps_the_others_and_resolves_nothing(
+        self, db_session: AsyncSession
+    ) -> None:
+        tenant = await make_tenant(db_session, "a@example.com")
+        regions = ("eu-north-1", "us-east-1")
+
+        def account(north: Any, east: Any) -> FakeAws:
+            aws = FakeAws().on("ec2", "describe_network_interfaces", {"NetworkInterfaces": []})
+            aws.on("ec2", "describe_security_groups", north, "eu-north-1")
+            return aws.on("ec2", "describe_security_groups", east, "us-east-1")
+
+        def opened(group: str) -> dict[str, Any]:
+            return {"SecurityGroups": [sg(group, [tcp(22, 22, "0.0.0.0/0")])]}
+
+        first = tenant.context(session=account(opened("sg-n"), opened("sg-e")), regions=regions)
+        result = await run_checks(db_session, first, [OpenRemoteAdmin()], NO_FX)
+        assert result.complete and result.runs[0].findings == 2
+
+        # us-east-1 cannot be read any more, sg-n is closed: nothing is proven
+        # about the control as a whole, so both findings stay open.
+        denied = account({"SecurityGroups": []}, client_error("AccessDenied"))
+        second = tenant.context(session=denied, regions=regions)
+        result = await run_checks(db_session, second, [OpenRemoteAdmin()], NO_FX)
+        assert result.runs[0].status is ControlRunStatus.FAILED
+        findings = (await db_session.execute(select(Finding))).scalars().all()
+        assert {f.status for f in findings} == {FindingStatus.OPEN.value}
+
+    async def test_each_control_is_announced_once_stored(self, db_session: AsyncSession) -> None:
+        tenant = await make_tenant(db_session, "a@example.com")
+        aws = sg_account([sg("sg-1", [tcp(22, 22, "0.0.0.0/0")])], attached={"sg-1": 1})
+        seen: list[tuple[str, int, int]] = []
+
+        async def on_control(run: ControlRun) -> None:
+            stored = len((await db_session.execute(select(Finding))).scalars().all())
+            seen.append((run.control_id, run.findings, stored))
+
+        ctx = tenant.context(session=aws, regions=("eu-north-1",))
+        checks = [OpenRemoteAdmin(), OpenDatabasePort()]
+        result = await run_checks(db_session, ctx, checks, NO_FX, on_control=on_control)
+        assert sorted(run[:2] for run in seen) == [("AWS-03", 1), ("AWS-04", 0)]
+        assert all(stored == 1 for control, _, stored in seen if control == "AWS-03")
+        assert [run.control_id for run in result.runs] == ["AWS-03", "AWS-04"]
+
+    def test_account_level_controls_go_first(self) -> None:
+        order = [check.spec.id for check in aws_checks_fastest_first(registry)]
+        assert tuple(order[: len(FAST_CONTROLS)]) == FAST_CONTROLS
+        assert sorted(order) == sorted(c.spec.id for c in registry.for_provider("aws"))
+
     async def test_failed_control_is_recorded_and_its_findings_stay_open(
         self, db_session: AsyncSession
     ) -> None:
@@ -218,7 +266,9 @@ class TestEngineRun:
         tenant = await make_tenant(db_session, "c@example.com")
         tenant.account.organization_id = None
         scan = Scan(cloud_account_id=tenant.account.id)
-        result = await run_aws_controls(db_session, tenant.account, scan, FakeAws(), ["eu-west-3"], NO_FX)
+        result = await run_aws_controls(
+            db_session, tenant.account, scan, FakeAws(), ["eu-west-3"], NO_FX
+        )
         assert not result.complete
         assert len(result.failed) == len(AWS_CHECKS)
         assert scan.error_message and "AWS-01" in scan.error_message

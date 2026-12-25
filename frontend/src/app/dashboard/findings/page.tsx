@@ -9,10 +9,12 @@ import { FindingCard } from "@/components/findings/FindingCard";
 import { SavingsByType } from "@/components/findings/SavingsByType";
 import { findingsAPI } from "@/lib/api";
 import { STATUS_VIEWS, type StatusView } from "@/lib/findings";
+import { useScanStore } from "@/stores/useScanStore";
 import type { ActionPage, PriorityAction } from "@/types/actions";
 import type { Finding, FindingPage } from "@/types/findings";
 
 const PAGE_SIZE = 25;
+const SCAN_REFRESH_MS = 5000;
 
 function isActionPage(page: ActionPage | FindingPage): page is ActionPage {
   return "health_score" in page;
@@ -39,6 +41,9 @@ export default function FindingsPage() {
   const [summary, setSummary] = useState<ActionPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+
+  const { scans, fetchScans } = useScanStore();
+  const scanning = scans.some((s) => s.status === "pending" || s.status === "in_progress");
 
   // Only the latest request may write: a slow answer for the previous tab is dropped.
   const lastRequest = useRef(0);
@@ -76,12 +81,43 @@ export default function FindingsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    void fetchScans();
+  }, [fetchScans]);
+
+  // A running scan stores findings as it goes: show them without waiting for
+  // its end, then reload once more for the last ones and the new score.
+  const wasScanning = useRef(false);
+  useEffect(() => {
+    if (!scanning) {
+      if (wasScanning.current) void load();
+      wasScanning.current = false;
+      return;
+    }
+    wasScanning.current = true;
+    const interval = setInterval(() => {
+      void fetchScans();
+      void load();
+    }, SCAN_REFRESH_MS);
+    return () => clearInterval(interval);
+  }, [scanning, fetchScans, load]);
+
   return (
     <div className="space-y-4 md:space-y-6">
       <div>
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{tActions("title")}</h1>
         <p className="mt-1 md:mt-2 text-sm md:text-base text-gray-600">{tActions("subtitle")}</p>
       </div>
+
+      {scanning && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"
+        >
+          <RefreshCw className="h-4 w-4 animate-spin" />
+          {tActions("scanning")}
+        </p>
+      )}
 
       {summary && <ActionsSummary page={summary} />}
       {summary && <SavingsByType page={summary} />}
@@ -147,7 +183,7 @@ export default function FindingsPage() {
         </div>
       ) : page && page.items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-gray-300 p-12 text-center text-gray-600">
-          {isActionPage(page) ? tActions("empty") : t("empty")}
+          {isActionPage(page) ? tActions(scanning ? "emptyScanning" : "empty") : t("empty")}
         </div>
       ) : (
         <div className="space-y-4">

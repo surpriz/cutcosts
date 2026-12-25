@@ -137,6 +137,8 @@ export interface ScanProgress {
   current_step: string;
   region: string;
   resources_found: number;
+  /** Findings already visible in the priority actions while the scan runs. */
+  findings_found: number;
   elapsed_seconds: number;
 }
 

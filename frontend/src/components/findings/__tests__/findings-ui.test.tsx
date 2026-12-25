@@ -1,12 +1,12 @@
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import en from "../../../../messages/en.json";
 import fr from "../../../../messages/fr.json";
 import FindingsPage from "@/app/dashboard/findings/page";
 import { FindingCard } from "../FindingCard";
-import { findingsAPI } from "@/lib/api";
+import { findingsAPI, scansAPI } from "@/lib/api";
 import type { ActionPage, PriorityAction } from "@/types/actions";
 import type { Finding, FindingDetail, FindingPreview } from "@/types/findings";
 
@@ -17,6 +17,7 @@ jest.mock("@/lib/api", () => ({
     changeFindingStatus: jest.fn(),
     correctResource: jest.fn(),
   },
+  scansAPI: { list: jest.fn().mockResolvedValue([]) },
 }));
 
 const list = findingsAPI.listFindings as jest.Mock;
@@ -324,6 +325,33 @@ describe("Priority actions page", () => {
     expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+  });
+
+  it("shows findings while the scan runs, then stops refreshing", async () => {
+    jest.useFakeTimers();
+    try {
+      const scans = scansAPI.list as jest.Mock;
+      scans.mockResolvedValueOnce([{ id: "s1", status: "in_progress" }]);
+      actions.mockResolvedValueOnce(actionPage([]));
+      show(<FindingsPage />);
+      expect(await screen.findByText(en.priorityActions.scanning)).toBeInTheDocument();
+      expect(screen.getByText(en.priorityActions.emptyScanning)).toBeInTheDocument();
+
+      scans.mockResolvedValueOnce([{ id: "s1", status: "in_progress" }]);
+      actions.mockResolvedValue(actionPage([action(paid)]));
+      await act(() => jest.advanceTimersByTimeAsync(5000));
+      expect(await screen.findByText("1 action")).toBeInTheDocument();
+      expect(screen.getByText(en.priorityActions.scanning)).toBeInTheDocument();
+
+      scans.mockResolvedValue([{ id: "s1", status: "completed" }]);
+      await act(() => jest.advanceTimersByTimeAsync(5000));
+      expect(screen.queryByText(en.priorityActions.scanning)).not.toBeInTheDocument();
+      const calls = actions.mock.calls.length;
+      await act(() => jest.advanceTimersByTimeAsync(20000));
+      expect(actions).toHaveBeenCalledTimes(calls);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("steps back when the last action of a page is handled", async () => {

@@ -40,6 +40,34 @@
         "title": "Read-only",
         "description": "On AWS, CutCosts connects through a role that cannot create, change or delete any of your resources"
       }
+    },
+    "runScan": {
+      "ready": {
+        "title": "Run your first scan",
+        "body": "CutCosts looks for what you pay for without using it, and for the flaws left open.",
+        "start": "Scan {account}",
+        "readOnly": "The scan only reads your account. It changes nothing."
+      },
+      "running": {
+        "title": "Scan in progress",
+        "body": "You can leave this page: the scan carries on without you.",
+        "waiting": "Waiting for the scan to start…",
+        "region": "{percent}% · {region}",
+        "percent": "{percent}%",
+        "found": "{count, plural, one {# finding so far: see it} other {# findings so far: see them}}"
+      },
+      "completed": {
+        "title": "Scan complete",
+        "body": "Your priority actions are ready.",
+        "seeActions": "See my priority actions",
+        "next": "Continue the tour"
+      },
+      "noAccount": {
+        "title": "No connected account",
+        "body": "Connect a cloud account and check its connection before running a scan.",
+        "back": "Back to the connection"
+      },
+      "failed": "The scan did not finish."
     }
   },
   "awsRole": {
@@ -527,6 +555,8 @@
       "medium": "medium",
       "low": "low"
     },
+    "scanning": "Scan in progress. Actions appear here as they are found.",
+    "emptyScanning": "Nothing found so far. The scan is still running.",
     "byType": {
       "title": "Possible savings by type of resource",
       "findings": "{count, plural, one {# finding} other {# findings}}",

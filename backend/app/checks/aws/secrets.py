@@ -135,6 +135,7 @@ class LambdaPlaintextSecretCheck(AwsCheck):
         finding_category=FindingCategory.SECRET_LEAK,
         default_severity=Severity.HIGH,
     )
+    per_region = True
     required_actions = ("lambda:ListFunctions", "lambda:GetFunctionConfiguration")
 
     async def run(self, context: CheckContext) -> list[FindingDraft]:
