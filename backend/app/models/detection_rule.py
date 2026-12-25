@@ -964,16 +964,7 @@ DEFAULT_DETECTION_RULES = {
         "detect_standalone_orphaned": True,  # Detect standalone tasks never cleaned
         "standalone_min_age_days": 14,  # Standalone for 14+ days
 
-        # Scenario 9: Bad autoscaling configuration
-        "detect_bad_autoscaling": True,  # Detect poorly configured autoscaling
-        "target_utilization_min_pct": 30.0,  # Target <30% = over-scaled
-        "target_utilization_max_pct": 70.0,  # Target >70% = under-scaled
-
-        # Scenario 10: Outdated platform version
-        "detect_outdated_platform": True,  # Detect tasks on old Fargate platform
-        "platform_versions_behind": 2,  # >2 versions behind = outdated
-
-        "description": "Fargate tasks - 10 waste scenarios (100% coverage): stopped tasks pollution, idle tasks (0 traffic), over-provisioned CPU/Memory, inactive services, no Fargate Spot, excessive logs retention, EC2 opportunity (24/7), standalone orphaned, bad autoscaling, outdated platform",
+        "description": "Fargate tasks - 8 waste scenarios: stopped tasks pollution, idle tasks (0 traffic), over-provisioned CPU/Memory, inactive services, no Fargate Spot, excessive logs retention, EC2 opportunity (24/7), standalone orphaned",
     },
     # ===================================
     # AZURE RESOURCES (Managed by Azure)

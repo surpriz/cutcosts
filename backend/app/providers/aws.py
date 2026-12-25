@@ -16,6 +16,39 @@ from app.providers.base import CloudProviderBase, OrphanResourceData
 logger = logging.getLogger(__name__)
 
 
+# Clusters that run nothing: all of their cost is saved by deleting them.
+_EKS_UNUSED = frozenset({"no_worker_nodes", "fargate_no_profiles", "all_nodes_unhealthy"})
+_OFF_HOURS_SHARE = 123 / 168
+_SPOT_DISCOUNT = 0.70
+# Low end of the 30 to 50 % usually saved by moving to smaller nodes.
+_EKS_RIGHTSIZING_SHARE = 0.30
+
+
+def _eks_saving(
+    orphan_type: str | None,
+    total_cost: float,
+    node_cost: float,
+    *,
+    old_generation_percent: float,
+    spot_percent: float,
+) -> float:
+    """Monthly amount saved by the advice given for a cluster.
+
+    The cluster keeps running in most cases, so its control plane stays billed.
+    """
+    if orphan_type in _EKS_UNUSED:
+        return total_cost
+    share = {
+        "low_utilization": _EKS_RIGHTSIZING_SHARE,
+        "over_provisioned_nodes": _EKS_RIGHTSIZING_SHARE,
+        "old_generation_nodes": old_generation_percent / 100,
+        "dev_test_24_7": _OFF_HOURS_SHARE,
+        "spot_not_used": spot_percent / 100 * _SPOT_DISCOUNT,
+    }
+    # Anything else (outdated version, Fargate vs EC2) is advice without a measured amount.
+    return node_cost * share.get(orphan_type or "", 0.0)
+
+
 class AWSProvider(CloudProviderBase):
     """
     AWS implementation of the cloud provider interface.
@@ -543,7 +576,7 @@ class AWSProvider(CloudProviderBase):
         metric_names: list[str],
         period_days: int = 30,
         statistic: str = "Average",
-    ) -> dict[str, float]:
+    ) -> dict[str, float] | None:
         """
         Get CloudWatch metrics for an EBS volume.
 
@@ -555,7 +588,8 @@ class AWSProvider(CloudProviderBase):
             statistic: CloudWatch statistic (Average, Sum, Maximum, Minimum)
 
         Returns:
-            Dict with metric_name → calculated value (averaged across period)
+            Dict with metric_name → calculated value (averaged across period),
+            or None when CloudWatch holds no data: unknown, not idle
         """
         try:
             async with self.session.client("cloudwatch", region_name=region) as cw:
@@ -582,20 +616,20 @@ class AWSProvider(CloudProviderBase):
                         else:  # Average, Maximum, Minimum
                             results[metric_name] = sum(dp[statistic] for dp in datapoints) / len(datapoints)
                     else:
-                        results[metric_name] = 0.0
+                        return None  # not measured is not zero
 
                 return results
 
         except Exception as e:
             print(f"Error fetching CloudWatch metrics for volume {volume_id}: {e}")
-            return {metric_name: 0.0 for metric_name in metric_names}
+            return None
 
     async def _get_eip_nat_gateway_metrics(
         self,
         nat_gateway_id: str,
         region: str,
         period_days: int = 30,
-    ) -> dict[str, float]:
+    ) -> dict[str, float] | None:
         """
         Get CloudWatch metrics for a NAT Gateway associated with an Elastic IP.
 
@@ -646,7 +680,7 @@ class AWSProvider(CloudProviderBase):
                         else:  # Average
                             results[metric_name] = sum(dp[statistic] for dp in datapoints) / len(datapoints)
                     else:
-                        results[metric_name] = 0.0
+                        return None  # not measured is not zero
 
                 # Calculate total traffic in GB
                 bytes_in = results.get("BytesInFromSource", 0.0)
@@ -662,19 +696,14 @@ class AWSProvider(CloudProviderBase):
 
         except Exception as e:
             print(f"Error fetching CloudWatch metrics for NAT Gateway {nat_gateway_id}: {e}")
-            return {
-                "bytes_in_from_source": 0.0,
-                "bytes_out_to_destination": 0.0,
-                "active_connection_count": 0.0,
-                "total_traffic_gb": 0.0,
-            }
+            return None
 
     async def _get_ec2_network_metrics(
         self,
         instance_id: str,
         region: str,
         period_days: int = 30,
-    ) -> dict[str, float]:
+    ) -> dict[str, float] | None:
         """
         Get CloudWatch network metrics for an EC2 instance with an Elastic IP.
 
@@ -727,7 +756,7 @@ class AWSProvider(CloudProviderBase):
                     if datapoints:
                         results[metric_name] = sum(dp[statistic] for dp in datapoints)
                     else:
-                        results[metric_name] = 0.0
+                        return None  # not measured is not zero
 
                 # Calculate total traffic in GB
                 network_in = results.get("NetworkIn", 0.0)
@@ -745,14 +774,7 @@ class AWSProvider(CloudProviderBase):
 
         except Exception as e:
             print(f"Error fetching CloudWatch metrics for instance {instance_id}: {e}")
-            return {
-                "network_in": 0.0,
-                "network_out": 0.0,
-                "total_traffic_gb": 0.0,
-                "status_check_failed": 0.0,
-                "status_check_failed_instance": 0.0,
-                "status_check_failed_system": 0.0,
-            }
+            return None
 
     async def _get_price(self, service: str, region: str) -> float:
         """
@@ -1737,6 +1759,8 @@ class AWSProvider(CloudProviderBase):
                         period_days=min_observation_days,
                         statistic="Average"
                     )
+                    if metrics is None:
+                        continue
 
                     avg_read_ops = metrics.get("VolumeReadOps", 0)
                     avg_write_ops = metrics.get("VolumeWriteOps", 0)
@@ -1857,6 +1881,8 @@ class AWSProvider(CloudProviderBase):
                         period_days=min_observation_days,
                         statistic="Average"
                     )
+                    if metrics is None:
+                        continue
 
                     avg_read_bytes = metrics.get("VolumeReadBytes", 0)
                     avg_write_bytes = metrics.get("VolumeWriteBytes", 0)
@@ -1970,6 +1996,8 @@ class AWSProvider(CloudProviderBase):
                         period_days=min_observation_days,
                         statistic="Average"
                     )
+                    if metrics is None:
+                        continue
 
                     avg_iops = metrics.get("VolumeReadOps", 0) + metrics.get("VolumeWriteOps", 0)
                     avg_throughput_mbps = (metrics.get("VolumeReadBytes", 0) + metrics.get("VolumeWriteBytes", 0)) / (1024 * 1024)
@@ -2672,6 +2700,8 @@ class AWSProvider(CloudProviderBase):
                     metrics = await self._get_eip_nat_gateway_metrics(
                         nat_gw_id, region, period_days=min_observation_days
                     )
+                    if metrics is None:
+                        continue
 
                     total_traffic_gb = metrics.get("total_traffic_gb", 0.0)
 
@@ -2804,6 +2834,8 @@ class AWSProvider(CloudProviderBase):
                     metrics = await self._get_ec2_network_metrics(
                         instance_id, region, period_days=min_observation_days
                     )
+                    if metrics is None:
+                        continue
 
                     total_traffic_bytes = metrics.get("network_in", 0.0) + metrics.get("network_out", 0.0)
 
@@ -2930,6 +2962,8 @@ class AWSProvider(CloudProviderBase):
                     metrics = await self._get_ec2_network_metrics(
                         instance_id, region, period_days=min_observation_days
                     )
+                    if metrics is None:
+                        continue
 
                     total_traffic_gb = metrics.get("total_traffic_gb", 0.0)
 
@@ -3076,6 +3110,8 @@ class AWSProvider(CloudProviderBase):
                     metrics = await self._get_eip_nat_gateway_metrics(
                         nat_gw_id, region, period_days=min_observation_days
                     )
+                    if metrics is None:
+                        continue
 
                     active_connection_count = metrics.get("active_connection_count", 0.0)
 
@@ -3204,6 +3240,8 @@ class AWSProvider(CloudProviderBase):
                     metrics = await self._get_ec2_network_metrics(
                         instance_id, region, period_days=min_observation_days
                     )
+                    if metrics is None:
+                        continue
 
                     status_check_failed = metrics.get("status_check_failed", 0.0)
                     status_check_failed_instance = metrics.get("status_check_failed_instance", 0.0)
@@ -4613,9 +4651,8 @@ class AWSProvider(CloudProviderBase):
                                 )
                                 total_network = network_in + network_out
 
-                                # TEST MODE: If no network data and min_idle_days = 0, assume idle
-                                if total_network == 0 and min_idle_days == 0 and not network_in_response.get("Datapoints"):
-                                    total_network = 0  # Assume idle for testing
+                                if not network_in_response.get("Datapoints") and min_idle_days > 0:
+                                    continue  # not measured is not idle
 
                             except Exception as e:
                                 print(f"Error fetching network metrics for {instance_id}: {e}")
@@ -5583,7 +5620,7 @@ class AWSProvider(CloudProviderBase):
                                     Namespace="AWS/ApplicationELB" if lb_type == "application" else "AWS/NetworkELB",
                                     MetricName=metric_name,
                                     Dimensions=[
-                                        {"Name": "LoadBalancer", "Value": lb_arn.split(":")[-1]}
+                                        {"Name": "LoadBalancer", "Value": lb_arn.split("/", 1)[1]}
                                     ],
                                     StartTime=start_time,
                                     EndTime=end_time,
@@ -5599,7 +5636,10 @@ class AWSProvider(CloudProviderBase):
                                     orphan_reasons.append(f"Very low traffic: {int(total_requests)} {metric_name} in 30 days")
 
                                 # Scenario 5: Never used since creation (>30 days)
-                                if detect_never_used and not is_orphaned and total_requests == 0 and age_days >= never_used_min_age_days:
+                                # An idle ALB publishes no RequestCount; an NLB always
+                                # publishes its flows, so silence there is unknown.
+                                measured = bool(datapoints) or lb_type == "application"
+                                if detect_never_used and measured and not is_orphaned and total_requests == 0 and age_days >= never_used_min_age_days:
                                     is_orphaned = True
                                     orphan_type = "never_used"
                                     orphan_reasons.append(f"Never received any traffic since creation ({age_days} days ago)")
@@ -6445,6 +6485,7 @@ class AWSProvider(CloudProviderBase):
                     confidence_level = "low"
 
                     # CloudWatch metrics (only for running instances)
+                    connections_measured = reads_measured = writes_measured = False
                     avg_connections = 0
                     avg_read_iops = 0
                     avg_write_iops = 0
@@ -6467,6 +6508,7 @@ class AWSProvider(CloudProviderBase):
                             )
                             datapoints = connections_response.get("Datapoints", [])
                             if datapoints:
+                                connections_measured = True
                                 avg_connections = sum(dp["Average"] for dp in datapoints) / len(datapoints)
                         except Exception as e:
                             print(f"Warning: Could not get DatabaseConnections for {db_id}: {e}")
@@ -6484,6 +6526,7 @@ class AWSProvider(CloudProviderBase):
                             )
                             datapoints = read_iops_response.get("Datapoints", [])
                             if datapoints:
+                                reads_measured = True
                                 avg_read_iops = sum(dp["Average"] for dp in datapoints) / len(datapoints)
                         except Exception as e:
                             print(f"Warning: Could not get ReadIOPS for {db_id}: {e}")
@@ -6501,6 +6544,7 @@ class AWSProvider(CloudProviderBase):
                             )
                             datapoints = write_iops_response.get("Datapoints", [])
                             if datapoints:
+                                writes_measured = True
                                 avg_write_iops = sum(dp["Average"] for dp in datapoints) / len(datapoints)
                         except Exception as e:
                             print(f"Warning: Could not get WriteIOPS for {db_id}: {e}")
@@ -6523,7 +6567,7 @@ class AWSProvider(CloudProviderBase):
 
                     # Scenario #4: Never connected (check first as it's a special case of idle)
                     elif detect_never_connected and status == "available" and age_days >= never_connected_min_age_days:
-                        if avg_connections == 0:
+                        if connections_measured and avg_connections == 0:
                             is_orphaned = True
                             orphan_type = "never_connected"
                             orphan_reasons.append(f"Created {age_days} days ago but never connected")
@@ -6532,7 +6576,7 @@ class AWSProvider(CloudProviderBase):
 
                     # Scenario #2: Idle running (0 connections, but exclude never_connected)
                     elif detect_idle_running and status == "available" and orphan_type != "never_connected":
-                        if avg_connections == 0 and age_days >= min_idle_days:
+                        if connections_measured and avg_connections == 0 and age_days >= min_idle_days:
                             is_orphaned = True
                             orphan_type = "idle_running"
                             orphan_reasons.append(f"Running with 0 connections for {age_days}+ days")
@@ -6545,7 +6589,7 @@ class AWSProvider(CloudProviderBase):
 
                     # Scenario #3: Zero I/O (no read/write operations)
                     elif detect_zero_io and status == "available" and orphan_type is None:
-                        if avg_read_iops == 0 and avg_write_iops == 0 and age_days >= min_zero_io_days:
+                        if reads_measured and writes_measured and avg_read_iops == 0 and avg_write_iops == 0 and age_days >= min_zero_io_days:
                             is_orphaned = True
                             orphan_type = "zero_io"
                             orphan_reasons.append(f"No read/write operations in 30 days")
@@ -6999,7 +7043,9 @@ class AWSProvider(CloudProviderBase):
                             )
 
                         # Scenario 2: Zero traffic
-                        if total_bytes < max_bytes_30d:
+                        if not metrics_response.get("Datapoints"):
+                            pass  # not measured: says nothing about the traffic
+                        elif total_bytes < max_bytes_30d:
                             if not is_orphaned:
                                 orphan_type = "zero_traffic"
                                 scenario_id = "nat_gateway_zero_traffic"
@@ -7684,7 +7730,10 @@ class AWSProvider(CloudProviderBase):
                             total_read_bytes = sum(dp["Sum"] for dp in read_response.get("Datapoints", []))
                             total_write_bytes = sum(dp["Sum"] for dp in write_response.get("Datapoints", []))
 
-                            if total_read_bytes == 0 and total_write_bytes == 0:
+                            measured = read_response.get("Datapoints") and write_response.get(
+                                "Datapoints"
+                            )
+                            if measured and total_read_bytes == 0 and total_write_bytes == 0:
                                 orphan_type = "inactive"
                                 confidence = "critical" if age_days >= confidence_threshold_days else "high"
 
@@ -8177,6 +8226,9 @@ class AWSProvider(CloudProviderBase):
                     response = await neptune.describe_db_clusters()
 
                     for cluster in response.get("DBClusters", []):
+                        # This API also returns Aurora and DocumentDB clusters.
+                        if cluster.get("Engine") != "neptune":
+                            continue
                         cluster_id = cluster["DBClusterIdentifier"]
                         created_at = cluster["ClusterCreateTime"]
                         age_days = self._safe_datetime_age(created_at)
@@ -8201,6 +8253,8 @@ class AWSProvider(CloudProviderBase):
                         )
 
                         datapoints = metrics_response.get("Datapoints", [])
+                        if not datapoints:
+                            continue  # not measured is not idle
                         avg_connections = (
                             sum(dp["Average"] for dp in datapoints) / len(datapoints)
                             if datapoints
@@ -8301,6 +8355,8 @@ class AWSProvider(CloudProviderBase):
                         )
 
                         datapoints = metrics_response.get("Datapoints", [])
+                        if not datapoints:
+                            continue  # not measured is not idle
                         avg_bytes_in = (
                             sum(dp["Average"] for dp in datapoints) / len(datapoints)
                             if datapoints
@@ -8933,6 +8989,14 @@ class AWSProvider(CloudProviderBase):
                                         )
 
                                 total_cost = control_plane_cost + node_cost
+                                # What the advice saves, not what the cluster costs.
+                                saving = _eks_saving(
+                                    orphan_type,
+                                    total_cost,
+                                    node_cost,
+                                    old_generation_percent=old_generation_savings_percent,
+                                    spot_percent=spot_mix_percentage_recommended,
+                                )
 
                                 orphans.append(
                                     OrphanResourceData(
@@ -8940,7 +9004,7 @@ class AWSProvider(CloudProviderBase):
                                         resource_id=cluster_name,
                                         resource_name=cluster_name,
                                         region=region,
-                                        estimated_monthly_cost=round(total_cost, 2),
+                                        estimated_monthly_cost=round(saving, 2),
                                         resource_metadata={
                                             "version": k8s_version,
                                             "status": cluster_status,
@@ -8961,7 +9025,8 @@ class AWSProvider(CloudProviderBase):
                                                 control_plane_cost, 2
                                             ),
                                             "node_cost_monthly": round(node_cost, 2),
-                                            "wasted_amount": round(total_cost, 2),
+                                            "cluster_cost_monthly": round(total_cost, 2),
+                                            "wasted_amount": round(saving, 2),
                                         },
                                     )
                                 )
@@ -9019,6 +9084,8 @@ class AWSProvider(CloudProviderBase):
                         )
 
                         datapoints = metrics_response.get("Datapoints", [])
+                        if not datapoints:
+                            continue  # not measured is not idle
                         total_invocations = sum(dp["Sum"] for dp in datapoints)
 
                         # If 0 invocations over 7 days, consider idle
@@ -9131,6 +9198,8 @@ class AWSProvider(CloudProviderBase):
                         )
 
                         datapoints = metrics_response.get("Datapoints", [])
+                        if not datapoints:
+                            continue  # not measured is not idle
                         avg_connections = (
                             sum(dp["Average"] for dp in datapoints) / len(datapoints)
                             if datapoints
@@ -9301,7 +9370,7 @@ class AWSProvider(CloudProviderBase):
                                 datapoints = hits_response.get("Datapoints", [])
                                 cache_hits = sum(dp["Sum"] for dp in datapoints)
 
-                                if cache_hits == 0:
+                                if datapoints and cache_hits == 0:
                                     orphan_type = "zero_cache_hits"
                                     orphan_reason = f"No cache hits for {zero_hits_lookback_days} days - cluster not used"
                                     confidence = "critical" if age_days >= confidence_threshold_days else "high"
@@ -9556,6 +9625,8 @@ class AWSProvider(CloudProviderBase):
                         )
 
                         datapoints = metrics_response.get("Datapoints", [])
+                        if not datapoints:
+                            continue  # not measured is not idle
                         total_bytes = sum(dp["Sum"] for dp in datapoints)
 
                         # If < 1MB over 30 days, consider idle
@@ -9655,6 +9726,8 @@ class AWSProvider(CloudProviderBase):
                         )
 
                         datapoints = metrics_response.get("Datapoints", [])
+                        if not datapoints:
+                            continue  # not measured is not idle
                         total_bytes = sum(dp["Sum"] for dp in datapoints)
 
                         # If < 1MB over 30 days, consider idle
@@ -9765,6 +9838,8 @@ class AWSProvider(CloudProviderBase):
                         )
 
                         datapoints = metrics_response.get("Datapoints", [])
+                        if not datapoints:
+                            continue  # not measured is not idle
                         total_searches = sum(dp["Sum"] for dp in datapoints)
 
                         # If 0 searches over 7 days, consider idle
@@ -10370,6 +10445,9 @@ class AWSProvider(CloudProviderBase):
                     response = await docdb.describe_db_clusters()
 
                     for cluster in response.get("DBClusters", []):
+                        # This API also returns Aurora and Neptune clusters.
+                        if cluster.get("Engine") != "docdb":
+                            continue
                         cluster_id = cluster["DBClusterIdentifier"]
                         created_at = cluster.get("ClusterCreateTime")
 
@@ -10398,6 +10476,8 @@ class AWSProvider(CloudProviderBase):
                         )
 
                         datapoints = metrics_response.get("Datapoints", [])
+                        if not datapoints:
+                            continue  # not measured is not idle
                         avg_connections = (
                             sum(dp["Average"] for dp in datapoints) / len(datapoints)
                             if datapoints
@@ -12017,13 +12097,6 @@ class AWSProvider(CloudProviderBase):
         detect_standalone_orphaned = detection_rules.get("detect_standalone_orphaned", True) if detection_rules else True
         standalone_min_age_days = detection_rules.get("standalone_min_age_days", 14) if detection_rules else 14
 
-        detect_bad_autoscaling = detection_rules.get("detect_bad_autoscaling", True) if detection_rules else True
-        target_utilization_min_pct = detection_rules.get("target_utilization_min_pct", 30.0) if detection_rules else 30.0
-        target_utilization_max_pct = detection_rules.get("target_utilization_max_pct", 70.0) if detection_rules else 70.0
-
-        detect_outdated_platform = detection_rules.get("detect_outdated_platform", True) if detection_rules else True
-        platform_versions_behind = detection_rules.get("platform_versions_behind", 2) if detection_rules else 2
-
         print(f"📦 [DEBUG] scan_fargate_tasks called for region: {region}")
 
         # Fargate pricing (us-east-1)
@@ -12126,9 +12199,11 @@ class AWSProvider(CloudProviderBase):
                                                 Statistics=["Sum"],
                                             )
 
+                                            # Per-task metrics exist only with Container Insights.
+                                            measured = bool(network_in_metrics.get("Datapoints"))
                                             total_bytes_in = sum(dp.get("Sum", 0) for dp in network_in_metrics.get("Datapoints", []))
 
-                                            if total_bytes_in < network_bytes_threshold:
+                                            if measured and total_bytes_in < network_bytes_threshold:
                                                 orphan_type = "idle_task_no_traffic"
                                                 orphan_reason = f"Task running for {age_days} days with {total_bytes_in:.0f} bytes network traffic ({idle_traffic_lookback_days}d) - idle"
                                                 confidence = "high"
@@ -12220,7 +12295,7 @@ class AWSProvider(CloudProviderBase):
                                                 orphan_type = "excessive_log_retention"
                                                 orphan_reason = f"CloudWatch Logs retention {retention_days} days (>{log_retention_threshold_days}d) - reduce to 30-90d to save storage"
                                                 confidence = "medium"
-                                                monthly_cost = 1.0  # Estimate log storage cost
+                                                monthly_cost = 0  # stored volume is not measured
                                                 print(f"📦 [DEBUG] ✅ {task_id} detected as ORPHAN: type={orphan_type}, retention={retention_days}d")
                                                 break
                                     except ClientError:
@@ -12249,42 +12324,9 @@ class AWSProvider(CloudProviderBase):
                                         confidence = "high"
                                         print(f"📦 [DEBUG] ✅ {task_id} detected as ORPHAN: type={orphan_type}, age={age_days}d")
 
-                                # SCENARIO 9: Bad autoscaling configuration
-                                if orphan_type is None and detect_bad_autoscaling and group.startswith("service:"):
-                                    service_name = group.replace("service:", "")
-                                    try:
-                                        # Check autoscaling target tracking
-                                        services_response = await ecs_client.describe_services(
-                                            cluster=cluster_arn,
-                                            services=[service_name]
-                                        )
-                                        # For MVP, flag if service exists (autoscaling check requires Application Auto Scaling API)
-                                        # This is a simplified check - in production would check actual target tracking policies
-                                        for service in services_response.get("services", []):
-                                            desired_count = service.get("desiredCount", 1)
-                                            running_count = service.get("runningCount", 0)
-                                            if desired_count > 0 and running_count > 0:
-                                                # Simplified check: flag for manual review
-                                                orphan_type = "bad_autoscaling_config"
-                                                orphan_reason = f"Service '{service_name}' may have suboptimal autoscaling - verify target utilization 30-70%"
-                                                confidence = "low"  # Low confidence without actual policy check
-                                                monthly_cost = 0.5  # Placeholder
-                                                print(f"📦 [DEBUG] ✅ {task_id} detected as ORPHAN: type={orphan_type}, service={service_name}")
-                                    except ClientError:
-                                        pass
-
-                                # SCENARIO 10: Outdated platform version
-                                if orphan_type is None and detect_outdated_platform and last_status == "RUNNING":
-                                    # Check if platform version is outdated
-                                    # Platform versions: 1.4.0, 1.3.0, etc. LATEST = most recent
-                                    if platform_version and platform_version != "LATEST":
-                                        # Extract version number and check if >2 versions behind
-                                        # For MVP, flag all non-LATEST versions
-                                        orphan_type = "outdated_platform_version"
-                                        orphan_reason = f"Task on platform {platform_version} (not LATEST) - update for security patches + bug fixes"
-                                        confidence = "medium"
-                                        monthly_cost = 0  # No direct cost, security risk
-                                        print(f"📦 [DEBUG] ✅ {task_id} detected as ORPHAN: type={orphan_type}, platform={platform_version}")
+                                # No scenario on autoscaling or platform version: the first
+                                # flagged every service without reading its policy, the
+                                # second every task, as AWS never answers "LATEST".
 
                                 # Add to orphans if detected
                                 if orphan_type:
