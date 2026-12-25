@@ -23,7 +23,7 @@ from app.api.deps import get_current_active_user, get_current_org
 from app.core.database import get_db
 from app.core.paywall_dependencies import get_paywall_context
 from app.core.tenancy import get_owned_or_404, scoped
-from app.domain.enums import ActionType, Environment, FindingStatus, MemberRole
+from app.domain.enums import ActionType, Environment, FindingStatus
 from app.domain.findings_service import (
     FindingRuleError,
     change_status,
@@ -43,7 +43,7 @@ from app.schemas.finding import (
 )
 from app.schemas.paywall import PaywallContext
 from app.services import audit
-from app.services.organizations import get_membership
+from app.services.organizations import EDITOR_ROLES, get_membership
 from app.services.priority_actions import FREE_PREVIEW_ACTIONS, free_preview_finding_ids
 
 router = APIRouter()
@@ -53,8 +53,6 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 CurrentOrg = Annotated[Organization, Depends(get_current_org)]
 CurrentUser = Annotated[User, Depends(get_current_active_user)]
 Paywall = Annotated[PaywallContext, Depends(get_paywall_context)]
-
-_EDITOR_ROLES = frozenset({MemberRole.OWNER.value, MemberRole.ADMIN.value})
 
 
 async def _require_editor(
@@ -66,7 +64,7 @@ async def _require_editor(
             detail="Changing findings requires a paid plan.",
         )
     member = await get_membership(db, organization.id, user.id)
-    if member is None or member.role not in _EDITOR_ROLES:
+    if member is None or member.role not in EDITOR_ROLES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your role cannot change findings.",

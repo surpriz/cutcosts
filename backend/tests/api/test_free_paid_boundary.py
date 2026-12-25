@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from fastapi.routing import APIRoute
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.checks.engine import persist_drafts
@@ -412,3 +413,39 @@ async def test_another_customer_paying_unlocks_nothing_here(
 
     assert response.json()["redacted"] is True
     assert "vol-hidden" not in response.text
+
+
+async def test_a_viewer_of_a_paid_organization_cannot_change_resources(
+    paid_authenticated_async_client: AsyncClient,
+    db_session: AsyncSession,
+    test_user: User,
+    ids: dict[str, str],
+) -> None:
+    result = await db_session.execute(select(Member).where(Member.user_id == test_user.id))
+    membership = result.scalar_one()
+    owner = User(email="owner@example.com", hashed_password="x", is_active=True)
+    db_session.add(owner)
+    await db_session.flush()
+    subscription = await db_session.execute(
+        select(UserSubscription).where(UserSubscription.user_id == test_user.id)
+    )
+    # Someone else owns and pays; the caller only reads.
+    subscription.scalar_one().user_id = owner.id
+    membership.role = MemberRole.VIEWER.value
+    db_session.add(
+        Member(
+            organization_id=membership.organization_id,
+            user_id=owner.id,
+            role=MemberRole.OWNER.value,
+        )
+    )
+    await db_session.commit()
+    client, url = paid_authenticated_async_client, f"{API}/resources/{ids['orphan']}"
+
+    changed = await client.patch(url, json={"status": "ignored"})
+    deleted = await client.delete(url)
+    read = await client.get(url)
+
+    assert (changed.status_code, deleted.status_code) == (403, 403)
+    assert changed.json()["detail"] == "Your role cannot change resources."
+    assert (read.status_code, read.json()["status"]) == (200, "active")

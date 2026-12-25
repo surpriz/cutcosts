@@ -20,6 +20,7 @@ from app.models.subscription_plan import SubscriptionPlan
 from app.models.user import User
 from app.models.user_subscription import UserSubscription
 from app.schemas.paywall import PaywallContext
+from app.services.organizations import EDITOR_ROLES, get_membership
 
 
 async def organization_has_finding_details(db: AsyncSession, organization_id: uuid.UUID) -> bool:
@@ -57,16 +58,24 @@ async def get_paywall_context(
 
 async def require_finding_details(
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     paywall: Annotated[PaywallContext, Depends(get_paywall_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> User:
-    """Refuse changes to resource records (PATCH, DELETE) on a free plan.
+    """Refuse changes to resource records on a free plan, and to viewers.
 
     Raises:
-        HTTPException: 403 when the plan does not carry the capability.
+        HTTPException: 403 without the capability, or without an editor role.
     """
     if not paywall.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Managing resource status requires a paid plan.",
+        )
+    member = await get_membership(db, organization.id, current_user.id)
+    if member is None or member.role not in EDITOR_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your role cannot change resources.",
         )
     return current_user
