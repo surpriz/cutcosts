@@ -122,6 +122,12 @@ async def test_every_row_of_the_script_is_flagged(db_session: AsyncSession) -> N
     findings = (await db_session.execute(select(Finding))).scalars().all()
     assert {"delete", "optimize", "secure"} <= {f.action_type for f in findings}
     assert [f.control_id for f in findings if f.status == "resolved"] == ["AWS-15"]
+    # The scan screen and the priority actions must tell the same amount.
+    latest = await db_session.scalar(
+        select(Scan.estimated_monthly_waste).order_by(Scan.created_at.desc()).limit(1)
+    )
+    possible = sum(f.monthly_saving for f in findings if f.status == "open")
+    assert possible == Decimal(str(latest))
     score = (await db_session.execute(select(HealthScore))).scalar_one()
     assert 0 < score.score < 100 and score.partial is False
 

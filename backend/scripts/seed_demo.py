@@ -135,7 +135,7 @@ def _orphans() -> list[OrphanResourceData]:
             "ec2_instance_oversized",
             "i-0demo00000000001",
             "reporting-worker",
-            140.2,
+            163.5,  # the scanner reports the saving here, not the whole cost
             instance_type="m5.2xlarge",
             recommended_type="m5.xlarge",
             current_monthly_cost=327.0,

@@ -273,6 +273,8 @@ describe("Priority actions page", () => {
     // The organization's currency, not the 25 USD of the cloud bill.
     expect(screen.getByText(/^20,00\s€\/mois$/)).toBeInTheDocument();
     expect(screen.getByText("+ ferme 1 faille")).toBeInTheDocument();
+    expect(screen.getByText("critique").closest("li")).toHaveTextContent("1 critique");
+    expect(screen.getByText("moyennes").closest("li")).toHaveTextContent("2 moyennes");
     expect(screen.getByText(/Volume EBS ou base RDS non chiffré/)).toBeInTheDocument();
     expect(screen.getByText("Cette action est irréversible.")).toBeInTheDocument();
     expect(screen.getByText("Create a snapshot first")).toBeInTheDocument();
