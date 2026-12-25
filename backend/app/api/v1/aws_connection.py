@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, get_current_org
+from app.api.deps import get_current_active_user, get_real_org
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import api_default_limit
@@ -93,8 +93,8 @@ async def start_aws_role_connection(
     response: Response,
     body: AWSRoleInitRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
+    organization: Annotated[Organization, Depends(get_real_org)],
     current_user: Annotated[User, Depends(check_cloud_account_limit)],
-    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> AWSRoleConnectionStart:
     """Create a pending AWS account and the ExternalId its role must require.
 
@@ -167,7 +167,7 @@ async def verify_aws_role_connection(
     account_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
-    organization: Annotated[Organization, Depends(get_current_org)],
+    organization: Annotated[Organization, Depends(get_real_org)],
     body: AWSRoleConnectionVerify | None = None,
 ) -> CloudAccountModel:
     """Assume the role once. On success the account is connected and scannable."""

@@ -527,5 +527,9 @@
     "title": "No waste found",
     "body": "This scan found no unused resource to delete. Security flaws are listed separately.",
     "link": "See priority actions"
+  },
+  "demoBanner": {
+    "title": "Demonstration data",
+    "body": "This account and its figures are made up. Nothing here comes from a real cloud."
   }
 }

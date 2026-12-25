@@ -28,7 +28,6 @@ def build_context(account: Any, scan: Any, session: Any, regions: list[str]) -> 
         regions=tuple(regions),
         client_id=account.client_id,
         scan_id=scan.id,
-        is_demo=bool(getattr(scan, "is_demo", False)),
         session=session,
     )
 

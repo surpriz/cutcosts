@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import Boolean, Float, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Float, ForeignKey, ForeignKeyConstraint, Integer, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -33,6 +33,15 @@ class Scan(Base):
     """Scan job model."""
 
     __tablename__ = "scans"
+    __table_args__ = (
+        # Same demo flag as the account: demo and real scans never mix (V0-16).
+        ForeignKeyConstraint(
+            ["cloud_account_id", "is_demo"],
+            ["cloud_accounts.id", "cloud_accounts.is_demo"],
+            name="fk_scans_cloud_account_demo",
+            ondelete="CASCADE",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -108,6 +117,7 @@ class Scan(Base):
     cloud_account: Mapped["CloudAccount"] = relationship(  # type: ignore
         "CloudAccount",
         back_populates="scans",
+        foreign_keys=[cloud_account_id],
     )
     orphan_resources: Mapped[list["OrphanResource"]] = relationship(  # type: ignore
         "OrphanResource",

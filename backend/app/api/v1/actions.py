@@ -40,7 +40,6 @@ async def _savings_by_currency(db: AsyncSession, organization_id: uuid.UUID) -> 
         scoped(select(Finding.currency, func.sum(Finding.monthly_saving)), Finding, organization_id)
         .where(
             Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
-            Finding.is_demo.is_(False),
         )
         .group_by(Finding.currency)
     )
@@ -54,7 +53,6 @@ async def _flaws_by_severity(db: AsyncSession, organization_id: uuid.UUID) -> di
         .where(
             Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
             Finding.action_type.in_([a.value for a in RISK_ACTION_TYPES]),
-            Finding.is_demo.is_(False),
         )
         .group_by(Finding.severity)
     )
