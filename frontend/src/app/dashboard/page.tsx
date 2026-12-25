@@ -7,6 +7,7 @@ import { useResourceStore } from "@/stores/useResourceStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useInventoryStore } from "@/stores/useInventoryStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
+import { CostByType } from "@/components/dashboard/CostByType";
 import { WasteTeaserBanner } from "@/components/dashboard/WasteTeaserBanner";
 import {
   Cloud,
@@ -14,7 +15,6 @@ import {
   DollarSign,
   AlertTriangle,
   TrendingDown,
-  TrendingUp,
   Sparkles,
   ArrowRight,
   Clock,
@@ -29,8 +29,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  LineChart,
-  Line,
   PieChart,
   Pie,
   Cell,
@@ -110,7 +108,7 @@ export default function DashboardPage() {
       }
 
       setIsLoading(true);
-      await Promise.all([fetchAccounts(), fetchSummary(), fetchStats(), fetchScans(), fetchResources(), fetchCurrentSubscription()]);
+      await Promise.all([fetchAccounts(), fetchSummary(), fetchStats(undefined, "active"), fetchScans(), fetchResources(), fetchCurrentSubscription()]);
       setIsLoading(false);
 
       // Show welcome banner if no accounts
@@ -126,13 +124,8 @@ export default function DashboardPage() {
     loadData();
   }, [user, fetchAccounts, fetchSummary, fetchStats, fetchScans, fetchResources, fetchHighCostResources, accounts.length]);
 
-  // Mock trend data for sparklines (would come from API in production)
-  const generateSparklineData = (trend: "up" | "down" | "stable") => {
-    const baseData = Array.from({ length: 7 }, (_, i) => ({
-      value: trend === "up" ? 50 + i * 5 : trend === "down" ? 90 - i * 5 : 60 + Math.random() * 10,
-    }));
-    return baseData;
-  };
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const addedThisWeek = accounts.filter((a) => new Date(a.created_at).getTime() >= weekAgo).length;
 
   // Calculate provider breakdown
   const providerBreakdown = {
@@ -189,9 +182,7 @@ export default function DashboardPage() {
       icon: Cloud,
       gradient: "from-blue-500 to-blue-600",
       bgGradient: "from-blue-50 to-blue-100",
-      trend: accounts.length > 0 ? "+1 this week" : "Get started",
-      trendType: "up" as const,
-      sparkline: generateSparklineData("up"),
+      detail: accounts.length === 0 ? "Get started" : `${addedThisWeek} added this week`,
     },
     {
       title: "Total Scans",
@@ -199,29 +190,23 @@ export default function DashboardPage() {
       icon: Search,
       gradient: "from-green-500 to-emerald-600",
       bgGradient: "from-green-50 to-emerald-100",
-      trend: summary?.completed_scans ? `${summary.completed_scans} completed` : "Run first scan",
-      trendType: "stable" as const,
-      sparkline: generateSparklineData("stable"),
+      detail: summary?.completed_scans ? `${summary.completed_scans} completed` : "Run first scan",
     },
     {
-      title: "Waste Detected",
+      title: "Resources to Review",
       value: stats?.total_resources || 0,
       icon: AlertTriangle,
       gradient: "from-orange-500 to-amber-600",
       bgGradient: "from-orange-50 to-amber-100",
-      trend: stats?.total_resources ? `In ${Object.keys(stats.by_type || {}).length} types` : "None detected",
-      trendType: "down" as const,
-      sparkline: generateSparklineData("down"),
+      detail: stats?.total_resources ? `In ${Object.keys(stats.by_type || {}).length} types` : "None detected",
     },
     {
-      title: "Monthly Waste",
-      value: `$${(stats?.total_monthly_cost || 0).toFixed(2)}`,
+      title: "Possible Savings",
+      value: `$${(stats?.total_monthly_cost || 0).toFixed(2)}/mo`,
       icon: DollarSign,
       gradient: "from-red-500 to-pink-600",
       bgGradient: "from-red-50 to-pink-100",
-      trend: stats?.total_monthly_cost ? `$${(stats.total_annual_cost || 0).toFixed(0)}/year` : "Track costs",
-      trendType: "up" as const,
-      sparkline: generateSparklineData("up"),
+      detail: stats?.total_monthly_cost ? `$${(stats.total_annual_cost || 0).toFixed(0)}/year` : "Track costs",
     },
   ];
 
@@ -260,7 +245,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Stats cards with trends and sparklines */}
+      {/* Stats cards */}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((stat) => {
           const Icon = stat.icon;
@@ -288,27 +273,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Sparkline */}
-                <div className="h-8 mb-2">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={stat.sparkline}>
-                      <Line
-                        type="monotone"
-                        dataKey="value"
-                        stroke="#6366f1"
-                        strokeWidth={2}
-                        dot={false}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-
-                {/* Trend */}
-                <div className="flex items-center gap-1 text-xs text-gray-600">
-                  {stat.trendType === "up" && <TrendingUp className="h-3 w-3 text-green-600" />}
-                  {stat.trendType === "down" && <TrendingDown className="h-3 w-3 text-red-600" />}
-                  <span>{stat.trend}</span>
-                </div>
+                <p className="text-xs text-gray-600">{stat.detail}</p>
               </div>
             </div>
           );
@@ -501,7 +466,7 @@ export default function DashboardPage() {
       {stats && stats.by_type && Object.keys(stats.by_type).length > 0 && (
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-lg">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Resources by Type</h2>
+            <h2 className="text-2xl font-bold text-gray-900">Possible Savings by Type</h2>
             <a
               href="/dashboard/resources"
               className="text-sm font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
@@ -509,62 +474,12 @@ export default function DashboardPage() {
               View All <ArrowRight className="h-4 w-4" />
             </a>
           </div>
-          <div className="space-y-4">
-            {Object.entries(stats.by_type)
-              .slice(0, 10)
-              .map(([type, count]) => {
-                const Icon = resourceIcons[type] || HardDrive;
-                const totalResources = stats.total_resources || 1;
-                const percentage = (Number(count) / totalResources) * 100;
-
-                // Calculate cost for this type
-                const typeCost = resources
-                  .filter((r) => r.resource_type === type)
-                  .reduce((sum, r) => sum + (r.estimated_monthly_cost ?? 0), 0);
-
-                // Get provider for this resource type
-                const firstResource = resources.find((r) => r.resource_type === type);
-                const account = accounts.find((acc) => acc.id === firstResource?.cloud_account_id);
-                const provider = (account?.provider || "aws") as keyof typeof PROVIDER_COLORS;
-                const providerColors = PROVIDER_COLORS[provider];
-
-                return (
-                  <div key={type} className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3 flex-1">
-                        <Icon className="h-5 w-5 text-gray-600 flex-shrink-0" />
-                        <span className="font-semibold text-gray-700 text-sm">
-                          {formatResourceType(type)}
-                        </span>
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${providerColors.bg} ${providerColors.text}`}
-                        >
-                          {account?.provider.toUpperCase()}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <span className="text-sm text-gray-600">{count} resources</span>
-                        <span className="font-bold text-gray-900 min-w-[80px] text-right">
-                          {isPaywalled ? (
-                            <span className="text-gray-400 text-xs">Upgrade to see</span>
-                          ) : (
-                            `$${typeCost.toFixed(2)}/mo`
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                    {/* Progress bar */}
-                    <div className="relative h-2 bg-gray-200 rounded-full overflow-hidden">
-                      <div
-                        className="absolute h-full bg-gradient-to-r from-blue-500 to-purple-600 rounded-full transition-all"
-                        style={{ width: `${percentage}%` }}
-                      ></div>
-                    </div>
-                    <p className="text-xs text-gray-500">{percentage.toFixed(1)}% of total waste</p>
-                  </div>
-                );
-              })}
-          </div>
+          <CostByType
+            countByType={stats.by_type}
+            costByType={stats.cost_by_type}
+            icons={resourceIcons}
+            formatType={formatResourceType}
+          />
         </div>
       )}
 
@@ -692,7 +607,7 @@ export default function DashboardPage() {
                 ${(stats.total_annual_cost || 0).toFixed(2)}
               </p>
               <p className="mt-2 text-green-700 font-medium">
-                💰 By removing all detected orphaned resources
+                💰 By acting on every resource detected
               </p>
             </div>
           </div>

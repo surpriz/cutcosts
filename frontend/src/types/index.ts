@@ -447,6 +447,7 @@ export interface OrphanResourceUpdate {
 export interface OrphanResourceStats {
   total_resources: number;
   by_type: Record<string, number>;
+  cost_by_type: Record<string, number>;
   by_region: Record<string, number>;
   by_status: Record<string, number>;
   total_monthly_cost: number;
