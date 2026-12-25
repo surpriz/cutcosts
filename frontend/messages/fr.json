@@ -521,7 +521,11 @@
     },
     "flaws": {
       "label": "Failles ouvertes",
-      "none": "Aucune"
+      "none": "Aucune",
+      "critical": "{count, plural, one {critique} other {critiques}}",
+      "high": "{count, plural, one {élevée} other {élevées}}",
+      "medium": "{count, plural, one {moyenne} other {moyennes}}",
+      "low": "{count, plural, one {faible} other {faibles}}"
     },
     "byType": {
       "title": "Économies possibles par type de ressource",

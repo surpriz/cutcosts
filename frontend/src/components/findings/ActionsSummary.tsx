@@ -15,7 +15,6 @@ function points(value: string, locale: string): string {
 /** Health score, possible savings and open flaws. Same content on every plan. */
 export function ActionsSummary({ page }: { page: ActionPage }) {
   const t = useTranslations("priorityActions");
-  const tFinding = useTranslations("findings");
   const locale = useLocale();
   const score = page.health_score;
   const flaws = SEVERITIES.filter((severity) => page.flaws_by_severity[severity] > 0);
@@ -87,7 +86,7 @@ export function ActionsSummary({ page }: { page: ActionPage }) {
               {flaws.map((severity) => (
                 <li key={severity}>
                   <span className="font-semibold">{page.flaws_by_severity[severity]}</span>{" "}
-                  {tFinding(`severity.${severity}`).toLowerCase()}
+                  {t(`flaws.${severity}`, { count: page.flaws_by_severity[severity] })}
                 </li>
               ))}
             </ul>

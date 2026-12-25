@@ -521,7 +521,11 @@
     },
     "flaws": {
       "label": "Open flaws",
-      "none": "None"
+      "none": "None",
+      "critical": "critical",
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
     },
     "byType": {
       "title": "Possible savings by type of resource",
