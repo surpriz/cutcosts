@@ -10,6 +10,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.api.deps import get_current_active_user, get_current_org, get_db
 from app.core.config import settings
+from app.core.paywall_dependencies import get_paywall_context
 from app.core.subscription_dependencies import require_ai_chat_access
 from app.crud import chat as chat_crud
 from app.models.chat import ChatConversation, ChatMessage
@@ -22,6 +23,7 @@ from app.schemas.chat import (
     ChatConversationUpdate,
     ChatMessageCreate,
 )
+from app.schemas.paywall import PaywallContext
 from app.services import chat_service
 
 router = APIRouter()
@@ -153,12 +155,21 @@ async def send_message(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_ai_chat_access)],
     organization: Annotated[Organization, Depends(get_current_org)],
+    paywall: Annotated[PaywallContext, Depends(get_paywall_context)],
 ) -> EventSourceResponse:
     """
     Send a message and stream the AI response using Server-Sent Events.
 
     Returns a stream of text chunks as the AI generates the response.
     """
+    # The answers quote resource names and costs, which the organization's plan
+    # must include, whatever plan the member has.
+    if not paywall.can_view_details:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="The assistant requires a paid plan for your organization.",
+        )
+
     # Verify conversation exists and belongs to user
     conversation = await chat_crud.get_conversation_by_id(
         db, conversation_id, current_user.id

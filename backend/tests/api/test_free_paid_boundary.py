@@ -33,6 +33,7 @@ from app.models.subscription_plan import SubscriptionPlan
 from app.models.user import User
 from app.models.user_subscription import UserSubscription
 from app.schemas.finding import MASKED_IDENTIFIER, FindingOut, FindingPreview
+from app.services import chat_service
 from tests.factories import FX, IDLE_VOLUME, Tenant, add_controls, tenant_for, volume_draft
 
 API = "/api/v1"
@@ -449,3 +450,38 @@ async def test_a_viewer_of_a_paid_organization_cannot_change_resources(
     assert (changed.status_code, deleted.status_code) == (403, 403)
     assert changed.json()["detail"] == "Your role cannot change resources."
     assert (read.status_code, read.json()["status"]) == (200, "active")
+
+
+async def test_the_assistant_does_not_quote_details_the_organization_did_not_buy(
+    paid_authenticated_async_client: AsyncClient,
+    db_session: AsyncSession,
+    test_user: User,
+    ids: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A member's own paid plan opens the chat, not the organization's data."""
+    built: list[uuid.UUID] = []
+
+    async def build_context(db: AsyncSession, organization_id: uuid.UUID) -> None:
+        built.append(organization_id)
+        raise RuntimeError("context requested")
+
+    monkeypatch.setattr(chat_service, "build_organization_context", build_context)
+    client = paid_authenticated_async_client
+    created = await client.post(f"{API}/chat/conversations", json={"title": "Costs"})
+    assert created.status_code == 201
+    url = f"{API}/chat/conversations/{created.json()['id']}/messages"
+    result = await db_session.execute(select(Member).where(Member.user_id == test_user.id))
+    membership = result.scalar_one()
+
+    # Owner with a paid plan: the request gets as far as the context.
+    with pytest.raises(RuntimeError, match="context requested"):
+        await client.post(url, json={"content": "Which resources?"})
+    assert len(built) == 1
+
+    membership.role = MemberRole.VIEWER.value
+    await db_session.commit()
+    refused = await client.post(url, json={"content": "Which resources?"})
+
+    assert refused.status_code == 402
+    assert len(built) == 1
