@@ -62,18 +62,19 @@ export function FindingCard({
   const [pending, setPending] = useState<Pending>(null);
   const [snoozeDays, setSnoozeDays] = useState<number>(SNOOZE_DAYS[0]);
   const [reason, setReason] = useState("");
-  const unassigned = finding.owner === UNASSIGNED_OWNER;
-  const savedOwner = unassigned ? "" : (finding.owner ?? "");
+  // Null on a free plan: the API sends a preview without these fields.
+  const detail = finding.redacted ? null : finding;
+  const unassigned = detail?.owner === UNASSIGNED_OWNER;
+  const savedOwner = unassigned ? "" : (detail?.owner ?? "");
   const [owner, setOwner] = useState(savedOwner);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
 
-  const editable = !finding.redacted;
   const title = locale === "fr" ? finding.title_fr : finding.title_en;
   // Same amount, but converted when the card is an action.
   const money = action ?? finding;
   const saving = Number(money.monthly_saving);
-  const guidance = action ? readFixGuidance(finding.fix_guidance, locale) : null;
+  const guidance = action && detail ? readFixGuidance(detail.fix_guidance, locale) : null;
 
   async function run<T>(action: () => Promise<T>, done: (value: T) => void) {
     setBusy(true);
@@ -111,23 +112,21 @@ export function FindingCard({
   }
 
   function changeEnvironment(environment: Environment) {
+    if (!detail) return;
     void run(
-      () => findingsAPI.correctResource(finding.resource_pk, { environment }),
+      () => findingsAPI.correctResource(detail.resource_pk, { environment }),
       onResourceCorrected,
     );
   }
 
   function saveOwner() {
+    if (!detail) return;
     if (!owner.trim()) return setMessage({ tone: "error", text: t("owner.required") });
     void run(
-      () => findingsAPI.correctResource(finding.resource_pk, { owner: owner.trim() }),
+      () => findingsAPI.correctResource(detail.resource_pk, { owner: owner.trim() }),
       onResourceCorrected,
     );
   }
-
-  const ownerLabel = unassigned
-    ? t("owner.unassigned")
-    : (finding.owner ?? t("hiddenResource"));
 
   return (
     <article className="rounded-lg border bg-white p-4 md:p-5 shadow-sm space-y-4">
@@ -154,7 +153,14 @@ export function FindingCard({
           {guidance && <p className="text-sm text-gray-700">{title}</p>}
           <p className="text-sm text-gray-600 break-all">
             {finding.resource_type} ·{" "}
-            {finding.redacted ? t("hiddenResource") : resourceLabel(finding)}
+            {detail ? (
+              resourceLabel(detail)
+            ) : (
+              <>
+                <span aria-hidden="true">{finding.resource_identifier}</span>{" "}
+                {t("hiddenResource")}
+              </>
+            )}
           </p>
         </div>
         <div className="text-left sm:text-right">
@@ -214,9 +220,9 @@ export function FindingCard({
           })}
         </p>
       )}
-      {finding.status === "ignored" && finding.ignore_reason && (
+      {finding.status === "ignored" && detail?.ignore_reason && (
         <p className="text-sm text-gray-600">
-          {t("ignoredBecause", { reason: finding.ignore_reason })}
+          {t("ignoredBecause", { reason: detail.ignore_reason })}
         </p>
       )}
       {finding.status === "resolved" && (
@@ -227,14 +233,14 @@ export function FindingCard({
         <label className="block text-sm">
           <span className="flex items-center gap-1 font-medium text-gray-700">
             {t("environment.label")}
-            {finding.environment_locked && (
+            {detail?.environment_locked && (
               <Lock className="h-3.5 w-3.5 text-gray-400" aria-label={t("environment.locked")} />
             )}
           </span>
           <select
             className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 disabled:bg-gray-50"
             value={finding.environment}
-            disabled={!editable || busy}
+            disabled={!detail || busy}
             onChange={(event) => changeEnvironment(event.target.value as Environment)}
           >
             {ENVIRONMENTS.map((environment) => (
@@ -248,11 +254,11 @@ export function FindingCard({
         <div className="text-sm">
           <span className="flex items-center gap-1 font-medium text-gray-700">
             {t("owner.label")}
-            {finding.owner_locked && (
+            {detail?.owner_locked && (
               <Lock className="h-3.5 w-3.5 text-gray-400" aria-label={t("owner.locked")} />
             )}
           </span>
-          {editable ? (
+          {detail ? (
             <form
               className="mt-1 flex gap-2"
               onSubmit={(event) => {
@@ -278,12 +284,12 @@ export function FindingCard({
               </button>
             </form>
           ) : (
-            <p className="mt-1 px-3 py-2 text-gray-500">{ownerLabel}</p>
+            <p className="mt-1 px-3 py-2 text-gray-500">{t("hiddenResource")}</p>
           )}
         </div>
       </div>
 
-      {editable && availableStatusActions(finding.status).length > 0 && (
+      {detail && availableStatusActions(finding.status).length > 0 && (
         <div className="space-y-3 border-t pt-3">
           <div className="flex flex-wrap gap-2">
             {availableStatusActions(finding.status).map((status) => (

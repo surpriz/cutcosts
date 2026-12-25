@@ -46,8 +46,7 @@ async def test_timeline_goes_from_sign_up_to_first_display(db_session: AsyncSess
                 first_finding_at=_at(6),
                 completed_at=_at(9),
             ),
-            # A demo scan, an empty screen and another tenant's screen do not count.
-            Scan(cloud_account_id=tenant.account.id, created_at=_at(2), is_demo=True),
+            # An empty screen and another tenant's screen do not count.
             _log(tenant, audit.ACTIONS_LISTED, 6.1, returned=0),
             _log(other, audit.ACTIONS_LISTED, 6.2, returned=3),
             _log(tenant, audit.ACTIONS_LISTED, 6.5, returned=2),

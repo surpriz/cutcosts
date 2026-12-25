@@ -103,7 +103,6 @@ async def first_result_timeline(
             .where(
                 Scan.cloud_account_id == account_id,
                 Scan.scan_type != ScanType.INVENTORY.value,
-                Scan.is_demo.is_(False),
             )
             .order_by(Scan.created_at)
             .limit(1)

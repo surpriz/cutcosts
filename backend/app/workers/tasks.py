@@ -167,6 +167,10 @@ async def _run_scan(
             if not scan:
                 return {"error": f"Scan {scan_id} not found"}
 
+            # Demo data comes from scripts/seed_demo.py, never from a scan.
+            if scan.is_demo:
+                return {"error": "Demo scans are never run"}
+
             # Update scan status to in_progress
             scan.status = ScanStatus.IN_PROGRESS.value
             scan.started_at = utcnow()
@@ -354,7 +358,6 @@ async def _run_scan(
                             regions_scanned=[region],
                             incomplete_scans=provider.incomplete_scans,
                             fx=fx,
-                            is_demo=scan.is_demo,
                         )
                     if sync_result is None:
                         waste_stored = False
@@ -380,23 +383,22 @@ async def _run_scan(
 
                 # Health score of the client (V0-12), only when everything it
                 # rests on ran to the end. Never fails the scan either.
-                if not scan.is_demo:
-                    with timer.step("health_score"):
-                        await refresh_health_score_safely(
-                            db,
-                            account=account,
-                            session=provider.session,
-                            fx=fx,
-                            scan_complete=(
-                                engine_result.complete
-                                and waste_stored
-                                and legacy_sources_complete(
-                                    regions_to_scan,
-                                    provider.incomplete_scans,
-                                    provider.disabled_scans,
-                                )
-                            ),
-                        )
+                with timer.step("health_score"):
+                    await refresh_health_score_safely(
+                        db,
+                        account=account,
+                        session=provider.session,
+                        fx=fx,
+                        scan_complete=(
+                            engine_result.complete
+                            and waste_stored
+                            and legacy_sources_complete(
+                                regions_to_scan,
+                                provider.incomplete_scans,
+                                provider.disabled_scans,
+                            )
+                        ),
+                    )
 
                 # Collect ML training data if user has consented
                 result = await db.execute(select(User).where(User.id == account.user_id))
@@ -1962,6 +1964,9 @@ async def _scan_cloud_account_scheduled_async(cloud_account_id: str) -> dict[str
                     "error": f"Cloud account {cloud_account_id} not found",
                 }
 
+            if account.is_demo:
+                return {"status": "skipped", "message": "Demo accounts are never scanned"}
+
             # Check if account is active and has scheduled scans enabled
             if not account.is_active or not account.scheduled_scan_enabled:
                 return {
@@ -2038,6 +2043,7 @@ async def _check_and_trigger_scheduled_scans_async() -> dict[str, Any]:
                 select(CloudAccount).where(
                     CloudAccount.is_active == True,  # noqa: E712
                     CloudAccount.scheduled_scan_enabled == True,  # noqa: E712
+                    CloudAccount.is_demo.is_(False),
                 )
             )
             accounts = result.scalars().all()

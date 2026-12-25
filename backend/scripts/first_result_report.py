@@ -45,7 +45,13 @@ def _print_steps(scan: Scan) -> None:
 async def main(show_steps: bool) -> None:
     async with AsyncSessionLocal() as db:
         organizations = (
-            (await db.execute(select(Organization.id).order_by(Organization.created_at)))
+            (
+                await db.execute(
+                    select(Organization.id)
+                    .where(Organization.is_demo.is_(False))
+                    .order_by(Organization.created_at)
+                )
+            )
             .scalars()
             .all()
         )

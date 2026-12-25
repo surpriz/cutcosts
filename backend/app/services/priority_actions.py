@@ -17,14 +17,17 @@ FREE_PREVIEW_ACTIONS = 3
 async def list_priority_actions(
     db: AsyncSession, organization_id: uuid.UUID
 ) -> list[PriorityAction]:
-    """Every action of the organization, highest priority first. No demo data."""
+    """Every action of the organization, highest priority first.
+
+    A demo organization sees its demo findings. A real one cannot hold any: the
+    database refuses it.
+    """
     statement = scoped(
         select(Finding.id, Finding.resource_id, Finding.action_type, Finding.priority_score),
         Finding,
         organization_id,
     ).where(
         Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
-        Finding.is_demo.is_(False),
     )
     rows = (await db.execute(statement)).all()
     return build_actions(

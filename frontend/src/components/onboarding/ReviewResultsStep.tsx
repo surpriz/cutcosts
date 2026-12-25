@@ -17,10 +17,11 @@ interface ReviewResultsStepProps {
 export function ReviewResultsStep({ onNext }: ReviewResultsStepProps) {
   const { stats, resources } = useResourceStore();
   const tNoWaste = useTranslations("noWaste");
+  const tFindings = useTranslations("findings");
 
   const hasResources = (stats?.total_resources || 0) > 0;
-  const topResources = resources
-    .sort((a, b) => b.estimated_monthly_cost - a.estimated_monthly_cost)
+  const topResources = [...resources]
+    .sort((a, b) => (b.estimated_monthly_cost ?? 0) - (a.estimated_monthly_cost ?? 0))
     .slice(0, 3);
 
   return (
@@ -95,15 +96,21 @@ export function ReviewResultsStep({ onNext }: ReviewResultsStepProps) {
                     {resource.resource_type.replace(/_/g, " ").toUpperCase()}
                   </p>
                   <p className="text-sm text-gray-600 truncate">
-                    {resource.resource_name || resource.resource_id}
+                    {resource.is_redacted
+                      ? tFindings("hiddenResource")
+                      : resource.resource_name || resource.resource_id}
                   </p>
                 </div>
 
                 <div className="text-right flex-shrink-0">
-                  <p className="font-bold text-lg text-gray-900">
-                    ${resource.estimated_monthly_cost.toFixed(2)}
-                  </p>
-                  <p className="text-xs text-gray-500">/month</p>
+                  {resource.estimated_monthly_cost !== null && (
+                    <>
+                      <p className="font-bold text-lg text-gray-900">
+                        ${resource.estimated_monthly_cost.toFixed(2)}
+                      </p>
+                      <p className="text-xs text-gray-500">/month</p>
+                    </>
+                  )}
                 </div>
               </div>
             ))}

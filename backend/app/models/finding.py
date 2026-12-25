@@ -17,6 +17,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -125,6 +126,13 @@ class Finding(Base):
     __tablename__ = "findings"
     __table_args__ = (
         Index("ix_findings_org_status_priority", "organization_id", "status", "priority_score"),
+        # Same demo flag as the organization: demo and real rows never mix (V0-16).
+        ForeignKeyConstraint(
+            ["organization_id", "is_demo"],
+            ["organizations.id", "organizations.is_demo"],
+            name="fk_findings_organization_demo",
+            ondelete="CASCADE",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -247,9 +255,21 @@ class Report(Base):
 
 
 class SavingsLedger(Base):
-    """Savings identified, then realized. Feeds the guarantee and the public counter."""
+    """Savings identified, then realized. Feeds the guarantee and the public counter.
+
+    Never sum it directly: ``app/services/savings.py`` leaves demo data out.
+    """
 
     __tablename__ = "savings_ledger"
+    __table_args__ = (
+        # Same demo flag as the organization: demo and real rows never mix (V0-16).
+        ForeignKeyConstraint(
+            ["organization_id", "is_demo"],
+            ["organizations.id", "organizations.is_demo"],
+            name="fk_savings_ledger_organization_demo",
+            ondelete="CASCADE",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     organization_id: Mapped[uuid.UUID] = _organization_fk()

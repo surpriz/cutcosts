@@ -23,6 +23,7 @@ function plan(overrides: Partial<SubscriptionPlan>): SubscriptionPlan {
     stripe_price_id: null,
     max_scans_per_month: null,
     max_cloud_accounts: 5,
+    has_finding_details: true,
     has_ai_chat: false,
     has_impact_tracking: false,
     has_email_notifications: false,

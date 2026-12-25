@@ -1,5 +1,6 @@
 """Priority actions API (V0-12): ranking, isolation, free / paid, currency."""
 
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -8,7 +9,8 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.checks.aws.encryption import UnencryptedStorageCheck
-from app.checks.engine import persist_drafts
+from app.checks.engine import ControlSpec, persist_drafts
+from app.domain.enums import ActionType, FindingCategory, Severity
 from app.models.finding import HealthScore
 from app.models.fx_rate import FxRate
 from app.models.user import User
@@ -25,6 +27,15 @@ from tests.factories import (
 
 UNENCRYPTED = UnencryptedStorageCheck.spec
 URL = "/api/v1/actions"
+RIGHTSIZING = ControlSpec(
+    id="AWS-19",
+    provider="aws",
+    title_en="Underused instance",
+    title_fr="Instance sous-utilisée",
+    action_type=ActionType.OPTIMIZE,
+    finding_category=FindingCategory.RIGHTSIZING,
+    default_severity=Severity.LOW,
+)
 
 
 @pytest.fixture
@@ -85,6 +96,28 @@ async def test_amounts_in_the_organization_currency_with_the_rate_date(
     assert body["flaws_by_severity"] == {"critical": 0, "high": 0, "medium": 2, "low": 0}
 
 
+async def test_waste_and_saving_by_resource_type(
+    paid_authenticated_async_client: AsyncClient, db_session: AsyncSession, mine: Tenant
+) -> None:
+    await seed(db_session, mine)
+    address = volume_draft("eipalloc-1", "10")
+    address = replace(address, resource=replace(address.resource, resource_type="elastic_ip"))
+    await add_controls(db_session, RIGHTSIZING)
+    await persist_drafts(db_session, mine.context(), RIGHTSIZING, [address], FX)
+    await db_session.commit()
+
+    body = (await paid_authenticated_async_client.get(URL)).json()
+
+    # 100 USD of idle volumes and 10 USD of rightsizing, at 1.25 USD per EUR.
+    assert Decimal(body["total_monthly_saving"]) == Decimal("88")
+    assert Decimal(body["total_monthly_waste"]) == Decimal("80")
+    lines = [
+        (line["resource_type"], line["findings"], Decimal(line["monthly_saving"]))
+        for line in body["saving_by_resource_type"]
+    ]
+    assert lines == [("ebs_volume", 2, Decimal("80")), ("elastic_ip", 1, Decimal("8"))]
+
+
 async def test_unknown_rate_keeps_the_billing_currency_and_gives_no_total(
     paid_authenticated_async_client: AsyncClient, db_session: AsyncSession, mine: Tenant
 ) -> None:
@@ -120,8 +153,8 @@ async def test_free_gets_three_redacted_actions_and_the_totals(
     assert {item["finding"]["id"] for item in further.json()["items"]} == seen
     assert {item["id"] for item in findings.json()["items"]} == seen
     for item in body["items"]:
-        for withheld in ("resource_identifier", "resource_name", "region", "fix_guidance"):
-            assert item["finding"][withheld] is None
+        for withheld in ("resource_name", "region", "monthly_cost", "fix_guidance"):
+            assert withheld not in item["finding"]
     assert "vol-" not in first.text + further.text + findings.text
 
 

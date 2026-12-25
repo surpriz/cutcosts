@@ -27,6 +27,7 @@ const DEFAULT_FREE_SUBSCRIPTION: UserSubscription = {
     price_yearly: 0,
     max_scans_per_month: null,
     max_cloud_accounts: 1,
+    has_finding_details: false,
     has_ai_chat: false,
     has_impact_tracking: false,
     has_email_notifications: false,
@@ -227,11 +228,11 @@ const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     return true;
   },
 
-  // Helper: Check if user can view waste details (Pro/Enterprise only)
+  // Helper: Check if user can view waste details (a capability of the plan)
   canViewWasteDetails: () => {
     const { currentSubscription } = get();
     if (!currentSubscription) return false;
-    return currentSubscription.plan.name !== "free";
+    return currentSubscription.plan.has_finding_details;
   },
 
   // Helper: Check if user has access to a feature

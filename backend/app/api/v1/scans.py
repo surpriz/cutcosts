@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_org, get_db
+from app.api.deps import get_current_org, get_real_org, get_db
 from app.core.rate_limit import scan_limit
 from app.core.paywall_dependencies import get_paywall_context
 from app.core.tenancy import get_owned_or_404
@@ -103,7 +103,7 @@ async def create_scan(
     response: Response,
     scan_in: ScanCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    organization: Annotated[Organization, Depends(get_current_org)],
+    organization: Annotated[Organization, Depends(get_real_org)],
 ) -> Scan:
     """
     Create a new scan job for a cloud account.
@@ -207,7 +207,7 @@ async def create_inventory_scan(
     response: Response,
     scan_request: InventoryScanRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    organization: Annotated[Organization, Depends(get_current_org)],
+    organization: Annotated[Organization, Depends(get_real_org)],
 ) -> Scan:
     """
     Create a new inventory scan job for Cost Optimization Hub.
@@ -306,13 +306,18 @@ Supports pagination with `skip` and `limit` parameters.
 async def list_scans(
     db: Annotated[AsyncSession, Depends(get_db)],
     organization: Annotated[Organization, Depends(get_current_org)],
+    paywall_ctx: Annotated[PaywallContext, Depends(get_paywall_context)],
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
 ) -> list[Scan]:
     """
     List all scans of the current organization's cloud accounts.
+
+    History is paid: a free account gets the latest scan of each account.
     """
-    scans = await scan_crud.get_scans_by_organization(db, organization.id, skip, limit)
+    scans = await scan_crud.get_scans_by_organization(
+        db, organization.id, skip, limit, history=paywall_ctx.can_view_details
+    )
     return scans
 
 
@@ -446,8 +451,8 @@ async def get_scan(
     """
     Get a specific scan by ID with its orphan resources.
 
-    For free-tier users viewing post-paywall scans, orphan resource details
-    are redacted (resource_id, resource_name, cost set to null).
+    Free plans get the latest scan of each account, with redacted resources.
+    Older scans are history, which is paid (402).
     """
     scan = await scan_crud.get_scan_by_id(db, scan_id, organization.id, load_resources=True)
 
@@ -457,15 +462,16 @@ async def get_scan(
             detail="Scan not found",
         )
 
-
-    # Redact orphan resources for free-tier on post-paywall scans
-    if not paywall_ctx.is_paid and scan.created_at >= paywall_ctx.paywall_cutoff_date:
-        scan_data = ScanWithResources.model_validate(scan)
-        return scan_data.model_copy(update={
-            "orphan_resources": [
-                redact_orphan_resource(r) for r in scan.orphan_resources
-            ],
-        })
+    if not paywall_ctx.can_view_details:
+        if await scan_crud.is_history(db, scan):
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="Scan history requires a paid plan.",
+            )
+        return ScanWithResources(
+            **Scan.model_validate(scan).model_dump(),
+            orphan_resources=[redact_orphan_resource(r) for r in scan.orphan_resources],
+        )
 
     return scan
 
@@ -520,17 +526,27 @@ async def list_scans_by_account(
     cloud_account_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     organization: Annotated[Organization, Depends(get_current_org)],
+    paywall_ctx: Annotated[PaywallContext, Depends(get_paywall_context)],
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
 ) -> list[Scan]:
     """
     List all scans for a specific cloud account.
+
+    History is paid: a free account gets the latest scan only.
     """
     await get_owned_or_404(
         db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
     )
 
-    scans = await scan_crud.get_scans_by_account(db, cloud_account_id, organization.id, skip, limit)
+    scans = await scan_crud.get_scans_by_account(
+        db,
+        cloud_account_id,
+        organization.id,
+        skip,
+        limit,
+        history=paywall_ctx.can_view_details,
+    )
     return scans
 
 

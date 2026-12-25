@@ -67,7 +67,6 @@ async def sync_aws_legacy_findings(
     regions_scanned: Collection[str],
     incomplete_scans: Collection[tuple[str, str]],
     fx: FxRates,
-    is_demo: bool = False,
     now: datetime | None = None,
 ) -> FindingsSyncResult:
     """Store the findings of one AWS scan and resolve those it no longer sees.
@@ -85,7 +84,6 @@ async def sync_aws_legacy_findings(
         regions=tuple(regions_scanned),
         client_id=account.client_id,
         scan_id=scan_id,
-        is_demo=is_demo,
     )
     result = FindingsSyncResult()
 

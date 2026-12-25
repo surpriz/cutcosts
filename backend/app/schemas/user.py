@@ -65,6 +65,13 @@ class User(UserInDBBase):
     pass
 
 
+class CurrentUser(User):
+    """The signed-in user, with what the interface must know about its organization."""
+
+    # The interface shows the "Demonstration data" banner on every screen.
+    is_demo: bool = False
+
+
 # Additional properties stored in DB
 class UserInDB(UserInDBBase):
     """User schema with hashed password (internal use only)."""

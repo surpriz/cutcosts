@@ -11,6 +11,8 @@ export interface User {
   is_superuser: boolean;
   email_verified: boolean;
   oauth_provider: string | null;
+  // Only sent by /auth/me: the organization holds demonstration data.
+  is_demo?: boolean;
   created_at: string;
   subscription?: UserSubscriptionSummary | null;
 }
@@ -426,7 +428,8 @@ export interface OrphanResource {
   resource_type: ResourceType;
   resource_id: string | null;
   resource_name: string | null;
-  region: string;
+  /** Null on a free plan, like the name, identifier and cost. */
+  region: string | null;
   estimated_monthly_cost: number | null;
   resource_metadata: Record<string, any> | null;
   status: ResourceStatus;

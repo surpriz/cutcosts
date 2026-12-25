@@ -544,18 +544,29 @@
       "label": "Économies possibles",
       "perMonth": "{amount}/mois",
       "unknown": "Inconnues : il manque un taux de change",
-      "rate": "Converti au taux BCE du {date}"
+      "rate": "Converti au taux BCE du {date}",
+      "waste": "Dont {amount}/mois gaspillés en ressources inutilisées"
     },
     "flaws": {
       "label": "Failles ouvertes",
       "none": "Aucune"
     },
     "scanning": "Scan en cours. Les actions s'affichent ici au fur et à mesure.",
-    "emptyScanning": "Rien trouvé pour l'instant. Le scan continue."
+    "emptyScanning": "Rien trouvé pour l'instant. Le scan continue.",
+    "byType": {
+      "title": "Économies possibles par type de ressource",
+      "findings": "{count, plural, one {# constat} other {# constats}}",
+      "perMonth": "{amount}/mois",
+      "unknown": "Inconnu : un taux de change manque"
+    }
   },
   "noWaste": {
     "title": "Aucun gaspillage trouvé",
     "body": "Ce scan n'a trouvé aucune ressource inutile à supprimer. Les failles de sécurité sont listées à part.",
     "link": "Voir les actions prioritaires"
+  },
+  "demoBanner": {
+    "title": "Données de démonstration",
+    "body": "Ce compte et ses chiffres sont fictifs. Rien ici ne vient d'un vrai cloud."
   }
 }

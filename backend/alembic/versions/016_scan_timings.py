@@ -1,7 +1,7 @@
 """Measured scan durations, needed to follow the time to first result (V0-14)
 
-Revision ID: 015_scan_timings
-Revises: 013_fx_rates_and_cloud_bills
+Revision ID: 016_scan_timings
+Revises: 015_plan_finding_details
 Create Date: 2026-12-25
 """
 
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "015_scan_timings"
-down_revision: Union[str, None] = "013_fx_rates_and_cloud_bills"
+revision: str = "016_scan_timings"
+down_revision: Union[str, None] = "015_plan_finding_details"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

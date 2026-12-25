@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { BackToTop } from "@/components/layout/BackToTop";
+import { DemoBanner } from "@/components/layout/DemoBanner";
 import { OnboardingBanner } from "@/components/onboarding";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useAccountStore } from "@/stores/useAccountStore";
@@ -99,6 +100,7 @@ export default function DashboardLayout({
         onCloseMobileMenu={() => setIsMobileMenuOpen(false)}
       />
       <div className="flex flex-1 flex-col overflow-hidden">
+        <DemoBanner />
         <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
           {/* Onboarding Banner - shown until setup is complete */}
