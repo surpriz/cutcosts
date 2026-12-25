@@ -522,5 +522,10 @@
       "label": "Failles ouvertes",
       "none": "Aucune"
     }
+  },
+  "noWaste": {
+    "title": "Aucun gaspillage trouvé",
+    "body": "Ce scan n'a trouvé aucune ressource inutile à supprimer. Les failles de sécurité sont listées à part.",
+    "link": "Voir les actions prioritaires"
   }
 }

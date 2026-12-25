@@ -1,4 +1,4 @@
-import type { FindingFilters, FindingStatus, ManualFindingStatus } from "@/types/findings";
+import type { Finding, FindingFilters, FindingStatus, ManualFindingStatus } from "@/types/findings";
 
 /** Status filters offered in the list. "active" is what still needs work. */
 export const STATUS_VIEWS = {
@@ -24,6 +24,19 @@ export function availableStatusActions(status: FindingStatus): ManualFindingStat
     case "resolved":
       return [];
   }
+}
+
+/** Value the API gives to a resource nobody owns. Never shown as is. */
+export const UNASSIGNED_OWNER = "unassigned";
+
+/** Name, identifier and region, without repeating a name the identifier holds. */
+export function resourceLabel(
+  finding: Pick<Finding, "resource_name" | "resource_identifier" | "region">
+): string {
+  const { resource_name: name, resource_identifier: id, region } = finding;
+  const names =
+    name && id ? (id.includes(name) ? [id] : name.includes(id) ? [name] : [name, id]) : [name, id];
+  return [...names, region].filter(Boolean).join(" · ");
 }
 
 /** End of a snooze N days from `now`, as an ISO string in UTC. */

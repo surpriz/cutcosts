@@ -1,4 +1,4 @@
-import { availableStatusActions, findingsQuery, snoozeUntil, STATUS_VIEWS } from "../findings";
+import { availableStatusActions, findingsQuery, resourceLabel, snoozeUntil, STATUS_VIEWS } from "../findings";
 
 describe("status actions", () => {
   it("never offers to resolve by hand", () => {
@@ -40,5 +40,20 @@ describe("findingsQuery", () => {
       "?status=open&status=acknowledged&status=snoozed&limit=25&offset=0"
     );
     expect(findingsQuery()).toBe("");
+  });
+});
+
+describe("resourceLabel", () => {
+  const label = (resource_name: string | null, resource_identifier: string | null, region: string | null) =>
+    resourceLabel({ resource_name, resource_identifier, region });
+
+  it("does not repeat a name already in the identifier, or the reverse", () => {
+    expect(label("logs", "arn:aws:s3:::logs", "eu-north-1")).toBe("arn:aws:s3:::logs · eu-north-1");
+    expect(label("scanner/AKIAEXAMPLE", "AKIAEXAMPLE", null)).toBe("scanner/AKIAEXAMPLE");
+  });
+
+  it("keeps both when they differ, and skips what is missing", () => {
+    expect(label("web", "i-0abc", "eu-west-3")).toBe("web · i-0abc · eu-west-3");
+    expect(label(null, "vol-0abc", null)).toBe("vol-0abc");
   });
 });

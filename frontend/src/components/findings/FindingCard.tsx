@@ -4,7 +4,12 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Lock } from "lucide-react";
 import { findingsAPI } from "@/lib/api";
-import { availableStatusActions, snoozeUntil } from "@/lib/findings";
+import {
+  availableStatusActions,
+  resourceLabel,
+  snoozeUntil,
+  UNASSIGNED_OWNER,
+} from "@/lib/findings";
 import { formatMoney } from "@/lib/money";
 import { readFixGuidance } from "@/lib/actions";
 import type { PriorityAction } from "@/types/actions";
@@ -57,7 +62,9 @@ export function FindingCard({
   const [pending, setPending] = useState<Pending>(null);
   const [snoozeDays, setSnoozeDays] = useState<number>(SNOOZE_DAYS[0]);
   const [reason, setReason] = useState("");
-  const [owner, setOwner] = useState(finding.owner ?? "");
+  const unassigned = finding.owner === UNASSIGNED_OWNER;
+  const savedOwner = unassigned ? "" : (finding.owner ?? "");
+  const [owner, setOwner] = useState(savedOwner);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
 
@@ -118,8 +125,9 @@ export function FindingCard({
     );
   }
 
-  const ownerLabel =
-    finding.owner === "unassigned" ? t("owner.unassigned") : (finding.owner ?? t("hiddenResource"));
+  const ownerLabel = unassigned
+    ? t("owner.unassigned")
+    : (finding.owner ?? t("hiddenResource"));
 
   return (
     <article className="rounded-lg border bg-white p-4 md:p-5 shadow-sm space-y-4">
@@ -146,11 +154,7 @@ export function FindingCard({
           {guidance && <p className="text-sm text-gray-700">{title}</p>}
           <p className="text-sm text-gray-600 break-all">
             {finding.resource_type} ·{" "}
-            {finding.redacted
-              ? t("hiddenResource")
-              : [finding.resource_name, finding.resource_identifier, finding.region]
-                  .filter(Boolean)
-                  .join(" · ")}
+            {finding.redacted ? t("hiddenResource") : resourceLabel(finding)}
           </p>
         </div>
         <div className="text-left sm:text-right">
@@ -260,14 +264,14 @@ export function FindingCard({
                 className="block w-full rounded-lg border border-gray-300 px-3 py-2"
                 value={owner}
                 maxLength={255}
-                placeholder={t("owner.placeholder")}
+                placeholder={t(unassigned ? "owner.unassigned" : "owner.placeholder")}
                 aria-label={t("owner.label")}
                 onChange={(event) => setOwner(event.target.value)}
                 disabled={busy}
               />
               <button
                 type="submit"
-                disabled={busy || owner.trim() === (finding.owner ?? "")}
+                disabled={busy || owner.trim() === savedOwner}
                 className="rounded-lg border border-gray-300 px-3 py-2 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
                 {t("owner.save")}
