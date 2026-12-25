@@ -110,6 +110,15 @@ describe("FindingCard", () => {
     expect(screen.getByRole("textbox", { name: "Responsable" })).toHaveValue("ops");
   });
 
+  it("shows an unassigned owner as an empty field, not as a raw value", () => {
+    card({ ...paid, owner: "unassigned" }, "fr");
+
+    const field = screen.getByRole("textbox", { name: "Responsable" });
+    expect(field).toHaveValue("");
+    expect(field).toHaveAttribute("placeholder", "Non attribué");
+    expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  });
+
   it("does not ignore without a reason", async () => {
     const { onStatusChanged } = card(paid);
 

@@ -3,6 +3,7 @@
 import { Eye, DollarSign, AlertTriangle, TrendingDown, ArrowRight } from "lucide-react";
 import { useResourceStore } from "@/stores/useResourceStore";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 
 interface ReviewResultsStepProps {
   onNext: () => void;
@@ -15,6 +16,7 @@ interface ReviewResultsStepProps {
  */
 export function ReviewResultsStep({ onNext }: ReviewResultsStepProps) {
   const { stats, resources } = useResourceStore();
+  const tNoWaste = useTranslations("noWaste");
 
   const hasResources = (stats?.total_resources || 0) > 0;
   const topResources = resources
@@ -141,13 +143,14 @@ export function ReviewResultsStep({ onNext }: ReviewResultsStepProps) {
           </div>
 
           <h3 className="text-2xl font-bold text-green-900 mb-3">
-            Great News! No Major Waste Detected
+            {tNoWaste("title")}
           </h3>
 
           <p className="text-green-700 mb-6 max-w-xl mx-auto">
-            Your cloud infrastructure looks clean! We didn't find any obvious
-            orphaned resources or wasteful spending. Keep monitoring regularly to
-            stay optimized.
+            {tNoWaste("body")}{" "}
+            <Link href="/dashboard/findings" className="font-semibold underline">
+              {tNoWaste("link")}
+            </Link>
           </p>
 
           <button

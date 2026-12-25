@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAccountStore } from "@/stores/useAccountStore";
 import { useScanStore } from "@/stores/useScanStore";
 import { ScanProgressModal } from "@/components/dashboard/ScanProgressModal";
+import { NoWasteNotice } from "@/components/scans/NoWasteNotice";
 import { scansAPI } from "@/lib/api";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { useRouter } from "next/navigation";
@@ -614,20 +615,7 @@ function ScanRow({ scan, onViewProgress }: any) {
         </div>
       </div>
 
-      {/* Success message - No orphans found */}
-      {scan.status === "completed" && scan.orphan_resources_found === 0 && (
-        <div className="mt-4 rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-700">
-          <div className="flex items-center gap-2">
-            <CheckCircle className="h-4 w-4" />
-            <span className="font-semibold">
-              ✨ Great news! No orphaned resources found.
-            </span>
-          </div>
-          <p className="ml-6 mt-1 text-green-600">
-            Your cloud infrastructure is clean and optimized.
-          </p>
-        </div>
-      )}
+      {scan.status === "completed" && scan.orphan_resources_found === 0 && <NoWasteNotice />}
 
       {/* Warning message - Orphans found */}
       {scan.status === "completed" && scan.orphan_resources_found > 0 && (

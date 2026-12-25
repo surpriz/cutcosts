@@ -522,5 +522,10 @@
       "label": "Open flaws",
       "none": "None"
     }
+  },
+  "noWaste": {
+    "title": "No waste found",
+    "body": "This scan found no unused resource to delete. Security flaws are listed separately.",
+    "link": "See priority actions"
   }
 }
