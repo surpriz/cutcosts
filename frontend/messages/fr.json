@@ -525,7 +525,18 @@
     "saveError": "La modification n'a pas été enregistrée : {detail}",
     "saved": "Enregistré."
   },
+  "scanIssue": {
+    "failed": "Le scan a échoué",
+    "incomplete": "{count, plural, one {Scan terminé, sauf # contrôle} other {Scan terminé, sauf # contrôles}}",
+    "resultsStand": "Les autres résultats sont valables. Rien n'est conclu de ce qui n'a pas pu être vérifié.",
+    "denied": "AWS a refusé une lecture. Soit le rôle CutCosts n'est pas à jour, soit la donnée est chiffrée avec votre propre clé, que CutCosts ne déchiffre jamais."
+  },
   "priorityActions": {
+    "account": {
+      "label": "Compte cloud",
+      "all": "Tous les comptes",
+      "scoreNote": "Le score de santé porte toujours sur tous les comptes."
+    },
     "nav": "Actions prioritaires",
     "title": "Actions prioritaires",
     "subtitle": "Quoi faire en premier, et ce que ça rapporte. Coûts et risques dans une seule liste.",

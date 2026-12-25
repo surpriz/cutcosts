@@ -15,9 +15,9 @@ FREE_PREVIEW_ACTIONS = 3
 
 
 async def list_priority_actions(
-    db: AsyncSession, organization_id: uuid.UUID
+    db: AsyncSession, organization_id: uuid.UUID, cloud_account_id: uuid.UUID | None = None
 ) -> list[PriorityAction]:
-    """Every action of the organization, highest priority first.
+    """Every action of the organization, or of one account, highest priority first.
 
     A demo organization sees its demo findings. A real one cannot hold any: the
     database refuses it.
@@ -29,6 +29,8 @@ async def list_priority_actions(
     ).where(
         Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
     )
+    if cloud_account_id is not None:
+        statement = statement.where(Finding.cloud_account_id == cloud_account_id)
     rows = (await db.execute(statement)).all()
     return build_actions(
         ActionableFinding(

@@ -778,9 +778,11 @@ export const findingsAPI = {
   /** Ranked actions, health score and totals (V0-12). Free plans get 3 actions. */
   async listPriorityActions(
     limit: number,
-    offset: number
+    offset: number,
+    cloudAccountId?: string
   ): Promise<import("@/types/actions").ActionPage> {
-    return fetchAPI(`/api/v1/actions?limit=${limit}&offset=${offset}`);
+    const account = cloudAccountId ? `&cloud_account_id=${cloudAccountId}` : "";
+    return fetchAPI(`/api/v1/actions?limit=${limit}&offset=${offset}${account}`);
   },
 
   async listFindings(

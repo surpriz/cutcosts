@@ -525,7 +525,18 @@
     "saveError": "The change was not saved: {detail}",
     "saved": "Saved."
   },
+  "scanIssue": {
+    "failed": "Scan failed",
+    "incomplete": "{count, plural, one {Scan complete, except for # check} other {Scan complete, except for # checks}}",
+    "resultsStand": "The other results are valid. Nothing is concluded from what could not be checked.",
+    "denied": "AWS refused a read. Either the CutCosts role is out of date, or the data is encrypted with your own key, which CutCosts never decrypts."
+  },
   "priorityActions": {
+    "account": {
+      "label": "Cloud account",
+      "all": "All accounts",
+      "scoreNote": "The health score still covers all accounts."
+    },
     "nav": "Priority actions",
     "title": "Priority actions",
     "subtitle": "What to do first, and what it brings. Costs and risks in one list.",

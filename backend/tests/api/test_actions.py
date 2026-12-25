@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.checks.aws.encryption import UnencryptedStorageCheck
 from app.checks.engine import ControlSpec, persist_drafts
 from app.domain.enums import ActionType, FindingCategory, Severity
+from app.models.cloud_account import CloudAccount
 from app.models.finding import HealthScore
 from app.models.fx_rate import FxRate
 from app.models.user import User
@@ -206,3 +207,71 @@ async def test_latest_score_even_on_the_free_plan(
 
 async def test_anonymous_is_refused(async_client: AsyncClient) -> None:
     assert (await async_client.get(URL)).status_code in (401, 403)
+
+
+async def _second_account(db: AsyncSession, tenant: Tenant) -> Tenant:
+    account = CloudAccount(
+        user_id=tenant.account.user_id,
+        organization_id=tenant.account.organization_id,
+        client_id=tenant.account.client_id,
+        provider="aws",
+        account_name="other",
+        account_identifier="210987654321",
+    )
+    db.add(account)
+    await db.flush()
+    return replace(tenant, account=account)
+
+
+async def test_one_account_at_a_time(
+    paid_authenticated_async_client: AsyncClient, db_session: AsyncSession, mine: Tenant
+) -> None:
+    await seed(db_session, mine)
+    other = await _second_account(db_session, mine)
+    await persist_drafts(
+        db_session, other.context(), IDLE_VOLUME, [volume_draft("vol-other", "25")], FX
+    )
+    await db_session.commit()
+    client = paid_authenticated_async_client
+
+    everything = (await client.get(URL)).json()
+    one = (await client.get(URL, params={"cloud_account_id": str(other.account.id)})).json()
+
+    assert (everything["total"], one["total"]) == (4, 1)
+    assert one["items"][0]["finding"]["resource_identifier"] == "vol-other"
+    assert Decimal(one["total_monthly_saving"]) == Decimal("20.00")
+    assert [line["findings"] for line in one["saving_by_resource_type"]] == [1]
+    assert set(one["flaws_by_severity"].values()) == {0}
+
+
+async def test_the_account_of_another_customer_shows_nothing(
+    paid_authenticated_async_client: AsyncClient, db_session: AsyncSession, mine: Tenant
+) -> None:
+    theirs = await make_tenant(db_session, "theirs@example.com")
+    await seed(db_session, theirs)
+
+    body = (
+        await paid_authenticated_async_client.get(
+            URL, params={"cloud_account_id": str(theirs.account.id)}
+        )
+    ).json()
+
+    assert (body["total"], body["items"], body["saving_by_resource_type"]) == (0, [], [])
+
+
+async def test_the_filter_does_not_widen_the_free_preview(
+    authenticated_async_client: AsyncClient, db_session: AsyncSession, mine: Tenant
+) -> None:
+    """Three actions per organization, not three per account."""
+    await seed(db_session, mine)
+    other = await _second_account(db_session, mine)
+    await persist_drafts(
+        db_session, other.context(), IDLE_VOLUME, [volume_draft("vol-other", "1")], FX
+    )
+    await db_session.commit()
+
+    async def ids(**params: str) -> list[str]:
+        body = (await authenticated_async_client.get(URL, params=params)).json()
+        return [item["finding"]["id"] for item in body["items"]]
+
+    assert await ids(cloud_account_id=str(other.account.id)) == await ids()
