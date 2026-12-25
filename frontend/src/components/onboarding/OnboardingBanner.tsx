@@ -8,13 +8,14 @@ import { useOnboarding } from "@/hooks/useOnboarding";
  * Onboarding Banner Component
  *
  * Compact, persistent banner shown at top of all dashboard pages
- * until onboarding is completed or dismissed.
+ * until the first scan is done, or the banner dismissed.
  */
 export function OnboardingBanner() {
   const {
     checklistItems,
     isChecklistComplete,
     dismissed,
+    firstScanCompleted,
     progressPercentage,
     skipOnboarding,
     navigateToOnboarding,
@@ -23,19 +24,8 @@ export function OnboardingBanner() {
   const completedCount = checklistItems.filter((item) => item.completed).length;
   const totalCount = checklistItems.length;
 
-  // Debug logs (remove in production)
-  if (typeof window !== "undefined") {
-    console.log("[OnboardingBanner] State:", {
-      isChecklistComplete,
-      dismissed,
-      progressPercentage,
-      completedCount,
-      totalCount,
-    });
-  }
-
-  // Don't show if completed or dismissed
-  if (isChecklistComplete || dismissed) {
+  // The first scan is the setup: from then on, the results matter more.
+  if (firstScanCompleted || isChecklistComplete || dismissed) {
     return null;
   }
 
