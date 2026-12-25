@@ -7,6 +7,7 @@ import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { useDialog } from "@/hooks/useDialog";
 import { PaywallOverlay } from "@/components/subscription";
+import { adviceFor, looksUnused } from "@/lib/advice";
 import { EstimateNotice } from "@/components/findings/EstimateNotice";
 import {
   Filter,
@@ -629,7 +630,7 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
               {(resource.resource_metadata?.orphan_reason || resource.resource_metadata?.why_orphaned) && (
                 <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-2">
                   <div className="flex items-start gap-2">
-                    <span className="text-amber-700 font-medium text-sm">⚠️ Why is this orphaned?</span>
+                    <span className="text-amber-700 font-medium text-sm">⚠️ Why is it listed?</span>
                     {resource.resource_metadata?.confidence && (
                       <span className={`ml-auto px-2 py-0.5 rounded text-xs font-semibold ${
                         resource.resource_metadata.confidence === 'high'
@@ -1054,9 +1055,9 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
 
                       {/* Traffic info */}
                       {resource.resource_metadata?.bytes_out_30d !== undefined && (
-                        <div className="flex items-center gap-2 text-red-700">
+                        <div className="flex items-center gap-2 text-gray-700">
                           <span className="font-semibold">📊</span>
-                          <span>Only {(resource.resource_metadata.bytes_out_30d / 1024).toFixed(2)} KB transferred in last 30 days</span>
+                          <span>{(resource.resource_metadata.bytes_out_30d / 1024 ** 3).toFixed(2)} GB transferred in the last 30 days</span>
                         </div>
                       )}
 
@@ -2323,7 +2324,7 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
                       💡 <strong>What to do:</strong>{' '}
                       {resource.resource_metadata?.recommendation ||
                        resource.resource_metadata?.action_required ||
-                       'Review this resource on your cloud console and delete it if no longer needed to stop wasting money.'}
+                       adviceFor(resource)}
                     </p>
                   </div>
                 </div>
@@ -2331,12 +2332,12 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
 
               <div className="flex items-center gap-3 text-sm">
                 <div className="flex items-center gap-1">
-                  <span className="text-gray-500">Future waste:</span>
-                  <span className="font-semibold text-orange-600" title="Estimated monthly cost if this resource stays orphaned">
+                  <span className="text-gray-500">Possible saving:</span>
+                  <span className="font-semibold text-orange-600" title="Rough monthly estimate, to check before acting">
                     ${(resource.estimated_monthly_cost ?? 0).toFixed(2)}/month
                   </span>
                 </div>
-                {cumulativeCost !== null && displayAge && (
+                {looksUnused(resource) && cumulativeCost !== null && displayAge && (
                   <div className="flex items-center gap-1">
                     <span className="text-gray-500">·</span>
                     <span className="text-gray-500">Already wasted:</span>
