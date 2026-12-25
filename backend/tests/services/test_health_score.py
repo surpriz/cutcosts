@@ -158,16 +158,13 @@ async def test_second_account_without_bill_makes_the_score_partial(
     assert connected is not None and connected.partial is True
 
 
-async def test_only_active_findings_of_this_tenant_without_demo_count(
+async def test_only_active_findings_of_this_tenant_count(
     db_session: AsyncSession, tenant: Tenant
 ) -> None:
     from app.models.finding import Finding
 
     other = await make_tenant(db_session, "b@example.com")
     await seed(db_session, other)
-    await persist_drafts(
-        db_session, tenant.context(is_demo=True), PUBLIC_BUCKET, [volume_draft("demo", "0")], FX
-    )
     mine = await db_session.execute(
         select(Finding).where(
             Finding.organization_id == tenant.organization.id, Finding.control_id == "AWS-14"

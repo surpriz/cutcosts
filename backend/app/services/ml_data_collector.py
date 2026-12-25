@@ -29,13 +29,18 @@ from app.services.ml_anonymization import (
     anonymize_resource_id,
     calculate_resource_age_days,
 )
+from app.services.organizations import demo_user_ids
 
 
 async def has_ml_consent(db: AsyncSession, user_id: UUID) -> bool:
-    """True only if the user explicitly opted in to ML data collection."""
+    """True only if the user explicitly opted in to ML data collection.
+
+    Never for a demo user: demo data must not reach the datasets nor their counts.
+    """
     consent = await db.scalar(
         select(UserPreferences.ml_data_collection_consent).where(
-            UserPreferences.user_id == user_id
+            UserPreferences.user_id == user_id,
+            UserPreferences.user_id.not_in(demo_user_ids()),
         )
     )
     return bool(consent)

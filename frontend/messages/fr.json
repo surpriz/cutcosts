@@ -527,5 +527,9 @@
     "title": "Aucun gaspillage trouvé",
     "body": "Ce scan n'a trouvé aucune ressource inutile à supprimer. Les failles de sécurité sont listées à part.",
     "link": "Voir les actions prioritaires"
+  },
+  "demoBanner": {
+    "title": "Données de démonstration",
+    "body": "Ce compte et ses chiffres sont fictifs. Rien ici ne vient d'un vrai cloud."
   }
 }

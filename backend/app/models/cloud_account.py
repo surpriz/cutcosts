@@ -7,11 +7,13 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     LargeBinary,
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -36,6 +38,15 @@ class CloudAccount(Base):
             "connection_method <> 'role' OR credentials_encrypted IS NULL",
             name="ck_cloud_accounts_role_without_secret",
         ),
+        # Same demo flag as the organization: demo and real rows never mix (V0-16).
+        ForeignKeyConstraint(
+            ["organization_id", "is_demo"],
+            ["organizations.id", "organizations.is_demo"],
+            name="fk_cloud_accounts_organization_demo",
+            ondelete="CASCADE",
+        ),
+        # Target of the same rule for scans, which only know their account.
+        UniqueConstraint("id", "is_demo", name="uq_cloud_accounts_id_is_demo"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -75,6 +86,14 @@ class CloudAccount(Base):
         ForeignKey("managed_clients.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
+    )
+
+    # Fictitious account of a demo organization: never connected, never scanned.
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
     )
 
     # "legacy_keys": long-lived keys stored encrypted below (being phased out).
@@ -173,6 +192,7 @@ class CloudAccount(Base):
     scans: Mapped[list["Scan"]] = relationship(  # type: ignore
         "Scan",
         back_populates="cloud_account",
+        foreign_keys="Scan.cloud_account_id",
         cascade="all, delete-orphan",
     )
     orphan_resources: Mapped[list["OrphanResource"]] = relationship(  # type: ignore
