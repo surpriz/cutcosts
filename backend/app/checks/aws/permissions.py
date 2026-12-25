@@ -54,7 +54,12 @@ MANAGED_POLICY_GRANTS: dict[str, tuple[str, ...]] = {
 }
 
 # Not in either managed policy: the template grants them explicitly.
-EXPLICIT_GRANTS: tuple[str, ...] = ("pricing:GetProducts", "cloudwatch:GetMetricStatistics")
+EXPLICIT_GRANTS: tuple[str, ...] = (
+    "pricing:GetProducts",
+    "cloudwatch:GetMetricStatistics",
+    "ce:GetSavingsPlansPurchaseRecommendation",
+    "ce:GetReservationPurchaseRecommendation",
+)
 
 
 def granted_by_managed_policies(action: str) -> bool:

@@ -12,7 +12,7 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Montants legacy en `Float` | `orphan_resources`, `scans.estimated_monthly_waste`, tables ML : à convertir au moment du rattachement | V0-07 |
 | `$` et `€` écrits en dur | ~47 endroits dans le frontend, à remplacer par `formatMoney` écran par écran | au fil de V0 |
 | Textes d'interface en dur | Seul l'écran de choix du fournisseur est traduit. Le reste suit, écran par écran | au fil de V0, fin en V1-12 |
-| AWS-20 sans détection | Contrôle déclaré, rien n'est émis : aucun code ne mesure la couverture Savings Plans / instances réservées. À écrire nativement (Cost Explorer, nouvelles permissions à publier) | V0-11 |
+| Publier le modèle de rôle v2 | AWS-20 demande deux lectures Cost Explorer de plus. Publier `cutcosts-readonly-role-v2.yaml`, changer `AWS_ROLE_TEMPLATE_URL`, et demander aux comptes déjà connectés de mettre à jour leur stack. En attendant, AWS-20 est signalé comme non exécuté | V0-11 |
 | Détections AWS legacy hors AWS-14 à AWS-19 | ~50 types (gp2→gp3, NAT, RDS, S3, Lambda…) restent dans `orphan_resources` seulement. À rattacher contrôle par contrôle, avec un `ControlSpec` et un `fix_guidance` | V1-01 |
 | Noms de plans restants | `subscription_dependencies.py` (scans illimités si plan `free`) et les messages « Pro or Enterprise » de `subscription_service.py` : hors frontière des constats, à passer sur des capacités | V1-11 |
 | Interface sur `findings` | « Actions prioritaires » lit `findings`. Restent sur `orphan_resources` : tableau de bord, « Waste Detection », « Impact ». Les basculer, puis arrêter l'écriture legacy | V0-13 |

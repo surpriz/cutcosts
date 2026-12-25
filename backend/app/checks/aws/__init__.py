@@ -1,6 +1,7 @@
 """Native AWS controls (V0). They register themselves in the default registry."""
 
 from app.checks.aws.audit_logs import CloudTrailDisabledCheck, GuardDutyDisabledCheck
+from app.checks.aws.commitments import MissingCommitmentCheck
 from app.checks.aws.common import AwsCheck
 from app.checks.aws.dangling_dns import DanglingDnsRecord
 from app.checks.aws.encryption import UnencryptedStorageCheck
@@ -32,7 +33,10 @@ POSTURE_CHECKS: tuple[type[AwsCheck], ...] = (
     LambdaPlaintextSecretCheck,
 )
 
-AWS_CHECKS: tuple[type[AwsCheck], ...] = EXPOSURE_CHECKS + POSTURE_CHECKS
+# The other waste controls (AWS-14 to AWS-19) come from the legacy scanner.
+COST_CHECKS: tuple[type[AwsCheck], ...] = (MissingCommitmentCheck,)
+
+AWS_CHECKS: tuple[type[AwsCheck], ...] = EXPOSURE_CHECKS + POSTURE_CHECKS + COST_CHECKS
 
 
 def register_aws_checks(target: CheckRegistry = registry) -> None:
@@ -44,4 +48,10 @@ def register_aws_checks(target: CheckRegistry = registry) -> None:
 
 register_aws_checks()
 
-__all__ = ["AWS_CHECKS", "EXPOSURE_CHECKS", "POSTURE_CHECKS", "register_aws_checks"]
+__all__ = [
+    "AWS_CHECKS",
+    "COST_CHECKS",
+    "EXPOSURE_CHECKS",
+    "POSTURE_CHECKS",
+    "register_aws_checks",
+]
