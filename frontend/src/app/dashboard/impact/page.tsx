@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { HOME_PATH } from "@/lib/routes";
 import { useImpactStore } from "@/stores/useImpactStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { UpgradeDialog } from "@/components/subscription/UpgradeDialog";
@@ -329,7 +330,7 @@ export default function ImpactDashboardPage() {
         open={showUpgradeDialog}
         onOpenChange={(open) => {
           if (!open) {
-            router.push("/dashboard");
+            router.push(HOME_PATH);
           }
         }}
         reason="impact_tracking"

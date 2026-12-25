@@ -32,23 +32,14 @@ export const CONFIDENCE_COLORS = {
  * Calculate cost by resource type
  */
 export function calculateCostByType(
-  resources: OrphanResource[]
+  stats: OrphanResourceStats | null
 ): Array<{ type: string; cost: number; count: number }> {
-  const costMap = new Map<string, { cost: number; count: number }>();
-
-  resources.forEach((resource) => {
-    const existing = costMap.get(resource.resource_type) || { cost: 0, count: 0 };
-    costMap.set(resource.resource_type, {
-      cost: existing.cost + (resource.estimated_monthly_cost ?? 0),
-      count: existing.count + 1,
-    });
-  });
-
-  return Array.from(costMap.entries())
-    .map(([type, data]) => ({
+  // From the totals, which every plan gets: single costs are masked when free.
+  return Object.entries(stats?.cost_by_type ?? {})
+    .map(([type, cost]) => ({
       type: formatResourceType(type),
-      cost: data.cost,
-      count: data.count,
+      cost,
+      count: stats?.by_type[type] ?? 0,
     }))
     .sort((a, b) => b.cost - a.cost)
     .slice(0, 10); // Top 10

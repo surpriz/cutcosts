@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { HOME_PATH } from "@/lib/routes";
 import { useTranslations } from "next-intl";
 import { ArrowRight, CheckCircle, Clock, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -80,8 +81,8 @@ export default function PaymentSuccessContent() {
         </CardContent>
 
         <CardFooter className="flex flex-col gap-2">
-          <Button className="w-full" size="lg" onClick={() => router.push("/dashboard")}>
-            {t("goToDashboard")}
+          <Button className="w-full" size="lg" onClick={() => router.push(HOME_PATH)}>
+            {t("seeActions")}
           </Button>
           <Button
             variant="outline"

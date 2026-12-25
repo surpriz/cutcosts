@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { HOME_PATH } from "@/lib/routes";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
 import { ChatWindow } from "@/components/chat/ChatWindow";
@@ -51,7 +52,7 @@ export default function AssistantPage() {
         open={showUpgradeDialog}
         onOpenChange={(open) => {
           if (!open) {
-            router.push("/dashboard");
+            router.push(HOME_PATH);
           }
         }}
         reason="ai_chat"

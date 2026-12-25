@@ -390,13 +390,13 @@ export default function ResourcesPage() {
             color="green"
           />
           <StatCard
-            title="Monthly Cost"
+            title="Possible Savings / Month"
             value={`$${stats.total_monthly_cost.toFixed(2)}`}
             icon={DollarSign}
             color="orange"
           />
           <StatCard
-            title="Annual Cost"
+            title="Possible Savings / Year"
             value={`$${stats.total_annual_cost.toFixed(2)}`}
             icon={DollarSign}
             color="red"

@@ -20,6 +20,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { HOME_PATH } from "@/lib/routes";
 import { useAuthStore } from "@/stores/useAuthStore";
 
 const navigation = [
@@ -47,9 +48,8 @@ export function Sidebar({ isMobileMenuOpen = false, onCloseMobileMenu }: Sidebar
   const user = useAuthStore((state) => state.user);
   const tActions = useTranslations("priorityActions");
   const items = [
-    ...navigation.slice(0, 1),
-    { name: tActions("nav"), href: "/dashboard/findings", icon: ListChecks },
-    ...navigation.slice(1),
+    { name: tActions("nav"), href: HOME_PATH, icon: ListChecks },
+    ...navigation,
   ];
 
   const SidebarContent = () => (

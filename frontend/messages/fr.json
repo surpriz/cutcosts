@@ -451,7 +451,7 @@
       "act": "Agissez sur les ressources inutiles et suivez les économies",
       "billing": "Gérez la facturation depuis la page Abonnement"
     },
-    "goToDashboard": "Aller au tableau de bord",
+    "seeActions": "Voir mes actions prioritaires",
     "viewSubscription": "Voir l'abonnement"
   },
   "findings": {
