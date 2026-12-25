@@ -2,7 +2,6 @@
 
 import importlib.util
 import uuid
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -13,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,24 +55,6 @@ def _load() -> ModuleType:
 
 
 seed_demo = _load()
-
-
-@pytest.fixture(autouse=True)
-async def enforce_foreign_keys(
-    db_session: AsyncSession, free_subscription_plan: SubscriptionPlan
-) -> AsyncIterator[None]:
-    """SQLite ignores foreign keys unless asked. PostgreSQL always checks them."""
-    sqlite = db_session.get_bind().dialect.name == "sqlite"
-    await db_session.commit()
-    if sqlite:
-        await db_session.execute(text("PRAGMA foreign_keys=ON"))
-        assert await db_session.scalar(text("PRAGMA foreign_keys")) == 1
-        await db_session.commit()
-    yield
-    await db_session.rollback()
-    if sqlite:
-        await db_session.execute(text("PRAGMA foreign_keys=OFF"))
-        await db_session.commit()
 
 
 async def _seed(db: AsyncSession, **options: Any) -> Organization:

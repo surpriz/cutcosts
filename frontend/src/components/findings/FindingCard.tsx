@@ -46,6 +46,8 @@ interface FindingCardProps {
   onStatusChanged: (finding: Finding) => void;
   /** Environment or owner corrected: every finding of the resource follows. */
   onResourceCorrected: (resource: CorrectedResource) => void;
+  /** Public demo: everything is shown, nothing can be changed. */
+  readOnly?: boolean;
 }
 
 type Pending = { kind: "snooze" } | { kind: "ignore" } | null;
@@ -55,6 +57,7 @@ export function FindingCard({
   action,
   onStatusChanged,
   onResourceCorrected,
+  readOnly = false,
 }: FindingCardProps) {
   const t = useTranslations("findings");
   const tAction = useTranslations("priorityActions");
@@ -240,7 +243,7 @@ export function FindingCard({
           <select
             className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 disabled:bg-gray-50"
             value={finding.environment}
-            disabled={!detail || busy}
+            disabled={!detail || busy || readOnly}
             onChange={(event) => changeEnvironment(event.target.value as Environment)}
           >
             {ENVIRONMENTS.map((environment) => (
@@ -273,15 +276,17 @@ export function FindingCard({
                 placeholder={t(unassigned ? "owner.unassigned" : "owner.placeholder")}
                 aria-label={t("owner.label")}
                 onChange={(event) => setOwner(event.target.value)}
-                disabled={busy}
+                disabled={busy || readOnly}
               />
-              <button
-                type="submit"
-                disabled={busy || owner.trim() === savedOwner}
-                className="rounded-lg border border-gray-300 px-3 py-2 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-              >
-                {t("owner.save")}
-              </button>
+              {!readOnly && (
+                <button
+                  type="submit"
+                  disabled={busy || owner.trim() === savedOwner}
+                  className="rounded-lg border border-gray-300 px-3 py-2 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  {t("owner.save")}
+                </button>
+              )}
             </form>
           ) : (
             <p className="mt-1 px-3 py-2 text-gray-500">{t("hiddenResource")}</p>
@@ -289,7 +294,7 @@ export function FindingCard({
         </div>
       </div>
 
-      {detail && availableStatusActions(finding.status).length > 0 && (
+      {detail && !readOnly && availableStatusActions(finding.status).length > 0 && (
         <div className="space-y-3 border-t pt-3">
           <div className="flex flex-wrap gap-2">
             {availableStatusActions(finding.status).map((status) => (

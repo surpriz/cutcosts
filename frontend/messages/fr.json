@@ -572,5 +572,13 @@
   "demoBanner": {
     "title": "Données de démonstration",
     "body": "Ce compte et ses chiffres sont fictifs. Rien ici ne vient d'un vrai cloud."
+  },
+  "demo": {
+    "metaTitle": "Démo",
+    "metaDescription": "Les actions prioritaires d'une entreprise fictive : ce que son cloud gaspille et les failles qu'il laisse ouvertes.",
+    "open": "Voir la démo",
+    "signUp": "Scanner mon cloud gratuitement",
+    "pricing": "Tarifs",
+    "unavailable": "La démo n'est pas disponible pour le moment. Vous pouvez scanner votre propre cloud gratuitement."
   }
 }

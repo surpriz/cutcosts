@@ -572,5 +572,13 @@
   "demoBanner": {
     "title": "Demonstration data",
     "body": "This account and its figures are made up. Nothing here comes from a real cloud."
+  },
+  "demo": {
+    "metaTitle": "Live demo",
+    "metaDescription": "Priority actions of a made-up company: what its cloud wastes, and the flaws it leaves open.",
+    "open": "See the demo",
+    "signUp": "Scan my cloud for free",
+    "pricing": "Pricing",
+    "unavailable": "The demo is not available right now. You can scan your own cloud for free."
   }
 }

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Shield, Lock, Zap } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Eye, Shield, Lock, Zap } from "lucide-react";
 import { GradientText } from "./GradientText";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 
 export function HeroSection() {
+  const t = useTranslations("demo");
   const { ref, isInView } = useScrollAnimation<HTMLDivElement>({
     threshold: 0.1,
   });
@@ -83,6 +85,23 @@ export function HeroSection() {
               <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
               <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-400" />
             </span>
+          </Link>
+
+          <Link
+            href="/demo"
+            className="
+              inline-flex items-center gap-3
+              px-8 py-4 text-base font-medium
+              bg-zinc-900/50 hover:bg-zinc-800/80
+              border border-cyan-500/50 hover:border-cyan-400
+              text-zinc-50
+              rounded-xl
+              transition-all duration-200
+              backdrop-blur-sm
+            "
+          >
+            <Eye className="h-5 w-5" />
+            {t("open")}
           </Link>
 
           <Link

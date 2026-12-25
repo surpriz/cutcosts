@@ -2380,3 +2380,23 @@ async def wake_expired_snoozes_and_audit(db: AsyncSession) -> dict[str, Any]:
         )
     await db.commit()
     return {"woken": len(woken)}
+
+
+@celery_app.task(name="app.workers.tasks.refresh_demo_data")
+def refresh_demo_data() -> None:
+    """Rebuild the demo organization so its dates stay recent (V0-19).
+
+    Runs the dedicated script, the only code that creates demo data. It does
+    nothing when no demo organization was seeded.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[2]
+    subprocess.run(
+        [sys.executable, "scripts/seed_demo.py", "--refresh"],
+        cwd=backend,
+        check=True,
+        timeout=300,
+    )
