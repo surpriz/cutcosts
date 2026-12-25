@@ -99,7 +99,7 @@ async def sync_aws_legacy_findings(
         seen_keys.update(finding.dedup_key for finding in stored)
         result.stored[spec.id] = len(stored)
 
-    # Only controls with a legacy source: AWS-20 has none and never resolves.
+    # Only controls with a legacy source: the engine resolves AWS-20 itself.
     for control_id in CONTROL_SOURCES:
         regions = _complete_regions(control_id, regions_scanned, incomplete_scans)
         resolved = await resolve_missing(

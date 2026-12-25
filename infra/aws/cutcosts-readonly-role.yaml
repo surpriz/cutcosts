@@ -67,6 +67,9 @@ Resources:
                 Action:
                   - ce:GetCostAndUsage
                   - ce:GetCostForecast
+                  # What AWS advises to commit to (AWS-20). Buys nothing.
+                  - ce:GetSavingsPlansPurchaseRecommendation
+                  - ce:GetReservationPurchaseRecommendation
                 Resource: "*"
               - Sid: CloudWatchMetricsRead
                 Effect: Allow

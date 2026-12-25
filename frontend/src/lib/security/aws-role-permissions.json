@@ -7,6 +7,8 @@
   "allow": [
     "ce:GetCostAndUsage",
     "ce:GetCostForecast",
+    "ce:GetSavingsPlansPurchaseRecommendation",
+    "ce:GetReservationPurchaseRecommendation",
     "cloudwatch:GetMetricStatistics",
     "cloudwatch:GetMetricData",
     "cloudwatch:ListMetrics",
