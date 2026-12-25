@@ -97,7 +97,12 @@
     "customArn": "I changed the role name",
     "roleArn": "Role ARN (CloudFormation output RoleArn)",
     "connected": "Account connected. You can run your first scan.",
-    "verifyFailed": "Not connected yet. Wait until the stack shows CREATE_COMPLETE, then try again.",
+    "verifyFailed": "Not connected yet. Wait until the stack shows CREATE_COMPLETE (or UPDATE_COMPLETE), then try again. If AWS says the stack already exists, see step 2.",
+    "stackExists": {
+      "title": "AWS says the stack already exists?",
+      "fix": "This AWS account was already linked to CutCosts. In CloudFormation, open the existing CutCosts stack, click Update, keep the current template and replace ExternalId with the value below. Wait for UPDATE_COMPLETE, then verify here.",
+      "warning": "The CutCosts connection that used this stack until now will stop working."
+    },
     "cancel": "Cancel",
     "close": "Close",
     "pending": "Waiting for role",

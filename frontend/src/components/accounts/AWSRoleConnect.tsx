@@ -74,6 +74,17 @@ function RoleConnectForm({ onClose, initial }: AWSRoleConnectProps) {
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
 
+  // Shown next to the button that failed: the form is taller than the screen.
+  const errorMessage = error && (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+    >
+      <XCircle className="mt-0.5 h-5 w-5 flex-shrink-0" />
+      <span>{error}</span>
+    </div>
+  );
+
   const idValid = ACCOUNT_ID.test(awsAccountId);
 
   const handleStart = async (e: React.FormEvent) => {
@@ -128,13 +139,6 @@ function RoleConnectForm({ onClose, initial }: AWSRoleConnectProps) {
         </p>
       </div>
 
-      {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <XCircle className="mt-0.5 h-5 w-5 flex-shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
       {/* Step 1 */}
       <form onSubmit={handleStart} className="space-y-4">
         <h3 className="font-semibold text-gray-900">{t("step1")}</h3>
@@ -173,6 +177,7 @@ function RoleConnectForm({ onClose, initial }: AWSRoleConnectProps) {
           />
           <p className="mt-1 text-xs text-gray-500">{t("regionsHelp")}</p>
         </div>
+        {!start && errorMessage}
         {!start && (
           <div className="flex gap-3">
             <button
@@ -215,6 +220,11 @@ function RoleConnectForm({ onClose, initial }: AWSRoleConnectProps) {
           ) : (
             <p className="text-sm text-amber-700">{t("noLaunchUrl")}</p>
           )}
+          <details className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <summary className="cursor-pointer font-medium">{t("stackExists.title")}</summary>
+            <p className="mt-2">{t("stackExists.fix")}</p>
+            <p className="mt-2 font-medium">{t("stackExists.warning")}</p>
+          </details>
           <div className="space-y-3 rounded-xl border border-gray-200 p-4">
             <CopyField label={t("externalId")} value={start.external_id} />
             {start.cutcosts_principal_arn && (
@@ -248,6 +258,7 @@ function RoleConnectForm({ onClose, initial }: AWSRoleConnectProps) {
               />
             </div>
           )}
+          {errorMessage}
           {connected ? (
             <div className="flex items-center justify-between rounded-xl border-2 border-green-200 bg-green-50 p-4">
               <p className="flex items-center gap-2 text-sm font-medium text-green-700">
