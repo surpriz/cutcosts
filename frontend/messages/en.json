@@ -451,7 +451,7 @@
       "act": "Act on wasteful resources and track the savings",
       "billing": "Manage billing from the Subscription page"
     },
-    "goToDashboard": "Go to dashboard",
+    "seeActions": "See my priority actions",
     "viewSubscription": "View subscription"
   },
   "findings": {

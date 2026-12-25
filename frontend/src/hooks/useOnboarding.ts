@@ -4,6 +4,7 @@
 
 import { useRouter } from "next/navigation";
 import { useOnboardingStore } from "@/stores/useOnboardingStore";
+import { HOME_PATH } from "@/lib/routes";
 import {
   OnboardingStep,
   getStepNumber,
@@ -30,7 +31,7 @@ export function useOnboarding() {
 
   // Navigation helpers
   const navigateToDashboard = () => {
-    router.push("/dashboard");
+    router.push(HOME_PATH);
   };
 
   const navigateToOnboarding = () => {
