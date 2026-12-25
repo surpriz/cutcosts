@@ -133,6 +133,9 @@ class Check(ABC):
     """One control. Subclasses set ``spec`` and implement ``run``."""
 
     spec: ControlSpec
+    # True when each region can be inspected on its own: the engine then runs
+    # the control region by region, several at once, and merges the drafts.
+    per_region: bool = False
 
     @abstractmethod
     async def run(self, context: CheckContext) -> list[FindingDraft]:

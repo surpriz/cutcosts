@@ -40,6 +40,34 @@
         "title": "Lecture seule",
         "description": "Sur AWS, CutCosts se connecte via un rôle qui ne peut créer, modifier ni supprimer aucune de vos ressources"
       }
+    },
+    "runScan": {
+      "ready": {
+        "title": "Lancez votre premier scan",
+        "body": "CutCosts cherche ce que vous payez sans l'utiliser, et les failles laissées ouvertes.",
+        "start": "Analyser {account}",
+        "readOnly": "Le scan lit votre compte, rien de plus. Il ne modifie rien."
+      },
+      "running": {
+        "title": "Scan en cours",
+        "body": "Vous pouvez quitter cette page : le scan continue sans vous.",
+        "waiting": "En attente du démarrage du scan…",
+        "region": "{percent} % · {region}",
+        "percent": "{percent} %",
+        "found": "{count, plural, one {# constat pour l'instant : le voir} other {# constats pour l'instant : les voir}}"
+      },
+      "completed": {
+        "title": "Scan terminé",
+        "body": "Vos actions prioritaires sont prêtes.",
+        "seeActions": "Voir mes actions prioritaires",
+        "next": "Continuer la visite"
+      },
+      "noAccount": {
+        "title": "Aucun compte connecté",
+        "body": "Connectez un compte cloud et vérifiez sa connexion avant de lancer un scan.",
+        "back": "Revenir à la connexion"
+      },
+      "failed": "Le scan n'est pas allé au bout."
     }
   },
   "awsRole": {
@@ -521,7 +549,9 @@
     "flaws": {
       "label": "Failles ouvertes",
       "none": "Aucune"
-    }
+    },
+    "scanning": "Scan en cours. Les actions s'affichent ici au fur et à mesure.",
+    "emptyScanning": "Rien trouvé pour l'instant. Le scan continue."
   },
   "noWaste": {
     "title": "Aucun gaspillage trouvé",

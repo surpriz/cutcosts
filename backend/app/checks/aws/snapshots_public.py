@@ -47,6 +47,7 @@ class PublicSnapshot(AwsCheck):
         finding_category=FindingCategory.PUBLIC_EXPOSURE,
         default_severity=Severity.CRITICAL,
     )
+    per_region = True
     required_actions = (
         "ec2:DescribeSnapshots",
         "rds:DescribeDBSnapshots",

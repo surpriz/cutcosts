@@ -31,6 +31,7 @@ class PublicRdsInstance(AwsCheck):
         finding_category=FindingCategory.PUBLIC_EXPOSURE,
         default_severity=Severity.HIGH,
     )
+    per_region = True
     required_actions = (
         "rds:DescribeDBInstances",
         "ec2:DescribeSecurityGroups",

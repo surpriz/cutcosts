@@ -37,6 +37,7 @@ class UnencryptedStorageCheck(AwsCheck):
         finding_category=FindingCategory.ENCRYPTION,
         default_severity=Severity.MEDIUM,
     )
+    per_region = True
     required_actions = ("ec2:DescribeVolumes", "rds:DescribeDBInstances", "pricing:GetProducts")
 
     async def run(self, context: CheckContext) -> list[FindingDraft]:

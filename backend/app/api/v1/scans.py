@@ -662,10 +662,11 @@ async def get_scan_progress(
         )
 
 
-    # If scan doesn't have a task ID or is already completed/failed, return default state
-    if not scan.celery_task_id or scan.status in ["completed", "failed"]:
+    # A finished scan needs no task lookup
+    if scan.status in ["completed", "failed"]:
         return ScanProgress(
-            state=scan.status.upper(),
+            # Same vocabulary as Celery: the interface waits for SUCCESS or FAILURE.
+            state="SUCCESS" if scan.status == "completed" else "FAILURE",
             current=scan.total_resources_scanned,
             total=scan.total_resources_scanned,
             percent=100 if scan.status == "completed" else 0,
@@ -676,10 +677,14 @@ async def get_scan_progress(
         )
 
     # Get Celery task result
-    task_result = AsyncResult(scan.celery_task_id, app=celery_app)
+    # A scan without a task id was created but is not queued yet.
+    task_result = (
+        AsyncResult(scan.celery_task_id, app=celery_app) if scan.celery_task_id else None
+    )
+    state = task_result.state if task_result else "PENDING"
 
     # Extract progress info from Celery task
-    if task_result.state == "PENDING":
+    if task_result is None or state == "PENDING":
         return ScanProgress(
             state="PENDING",
             current=0,
@@ -690,8 +695,10 @@ async def get_scan_progress(
             resources_found=0,
             elapsed_seconds=0,
         )
-    elif task_result.state == "PROGRESS":
-        info = task_result.info or {}
+    elif state in ("STARTED", "PROGRESS"):
+        # STARTED: picked up by a worker, no step reported yet.
+        info = task_result.info if state == "PROGRESS" else None
+        info = info or {}
         return ScanProgress(
             state="PROGRESS",
             current=info.get("current", 0),
@@ -700,6 +707,7 @@ async def get_scan_progress(
             current_step=info.get("current_step", "Processing..."),
             region=info.get("region", ""),
             resources_found=info.get("resources_found", 0),
+            findings_found=info.get("findings_found", 0),
             elapsed_seconds=info.get("elapsed_seconds", 0),
         )
     elif task_result.state == "SUCCESS":

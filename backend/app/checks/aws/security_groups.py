@@ -116,6 +116,7 @@ class _OpenSecurityGroupCheck(AwsCheck):
     why_en: str
     why_fr: str
     prerequisites: list[str]
+    per_region = True
     required_actions = ("ec2:DescribeSecurityGroups", "ec2:DescribeNetworkInterfaces")
 
     async def run(self, context: CheckContext) -> list[FindingDraft]:

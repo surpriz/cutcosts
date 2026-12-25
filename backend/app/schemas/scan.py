@@ -81,4 +81,7 @@ class ScanProgress(BaseModel):
     current_step: str = Field(default="", description="Description of current step")
     region: str = Field(default="", description="Current region being scanned")
     resources_found: int = Field(default=0, description="Number of orphan resources found so far")
+    findings_found: int = Field(
+        default=0, description="Findings already visible in the priority actions"
+    )
     elapsed_seconds: int = Field(default=0, description="Elapsed time in seconds")

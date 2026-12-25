@@ -5,10 +5,33 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.checks.aws  # noqa: F401 - registers the AWS controls
-from app.checks.engine.base import ENGINE_VERSION, CheckContext
+from app.checks.engine.base import ENGINE_VERSION, Check, CheckContext
 from app.checks.engine.registry import CheckRegistry, registry
-from app.checks.engine.runner import ControlRun, ControlRunStatus, EngineRunResult, run_checks
+from app.checks.engine.runner import (
+    ControlRun,
+    ControlRunStatus,
+    EngineRunResult,
+    OnControl,
+    run_checks,
+)
+from app.core.concurrency import RegionLanes
 from app.domain.money import FxRates
+from app.domain.scan_timing import ScanTimer
+
+# Controls that answer in a few account-level calls, whatever the size of the
+# account: they go first so that the first finding shows up early.
+FAST_CONTROLS = ("AWS-09", "AWS-06", "AWS-07", "AWS-08")
+
+
+def aws_checks_fastest_first(checks: CheckRegistry) -> list[Check]:
+    return sorted(
+        checks.for_provider("aws"),
+        key=lambda check: (
+            FAST_CONTROLS.index(check.spec.id)
+            if check.spec.id in FAST_CONTROLS
+            else len(FAST_CONTROLS)
+        ),
+    )
 
 
 class EngineNotRunnableError(RuntimeError):
@@ -41,6 +64,9 @@ async def run_aws_controls(
     regions: list[str],
     fx: FxRates,
     checks: CheckRegistry = registry,
+    timer: ScanTimer | None = None,
+    lanes: RegionLanes | None = None,
+    on_control: OnControl | None = None,
 ) -> EngineRunResult:
     """Run every AWS control, store findings, note the outcome on the scan.
 
@@ -57,7 +83,15 @@ async def run_aws_controls(
             ]
         )
     else:
-        result = await run_checks(db, context, checks.for_provider("aws"), fx)
+        result = await run_checks(
+            db,
+            context,
+            aws_checks_fastest_first(checks),
+            fx,
+            timer=timer,
+            lanes=lanes,
+            on_control=on_control,
+        )
     scan.engine_version = ENGINE_VERSION
     summary = result.error_summary()
     if summary:

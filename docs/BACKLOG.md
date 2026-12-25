@@ -21,7 +21,9 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
-| Régions des contrôles | Les contrôles natifs couvrent toutes les régions du compte, le scan legacy seulement les 3 premières | V0-14 |
+| Premier résultat sur les pilotes | Mesuré seulement sur un compte de test presque vide, depuis un poste local. À relever en production avec `scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
+| Inventaire limité à 3 régions | Le scan de gaspillage AWS couvre toutes les régions, l'inventaire (« All resources ») seulement les 3 premières. Il occupe encore le worker après la fin du scan | V1 |
+| Reprises des clients AWS legacy | Beaucoup de détections legacy ouvrent leurs clients sans `AWSProvider.config` (reprises adaptatives). À corriger au rattachement de chaque détection | V1-01 |
 | Frontière gratuit / payant des constats | Provisoire depuis V0-09/V0-10 : en gratuit, `GET /findings` masque identifiant, nom, région, owner, coût unitaire, preuve et `fix_guidance` ; les `PATCH` répondent 403. Aperçu limité à 3 actions depuis V0-12 (`/actions` et `/findings`). Reste : statuer sur la modification de statut en gratuit, passer sur `Organization.tier` plutôt que l'abonnement de l'utilisateur | V0-13 |
 | Plan payant lu sur l'utilisateur | `get_paywall_context` lit l'abonnement du membre, pas celui de l'organisation : deux membres d'une même organisation peuvent voir des choses différentes | V0-13 |
 
