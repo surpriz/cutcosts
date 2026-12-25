@@ -52,7 +52,7 @@ jobs:
         run: |
           cd backend
           pip install mypy
-          FOUNDATIONS="app/domain app/checks app/core/tenancy.py app/services/audit.py app/services/organizations.py app/models/organization.py app/models/finding.py app/services/findings_sync.py app/providers/aws_session.py app/api/v1/aws_connection.py app/api/v1/findings.py app/schemas/finding.py app/api/v1/actions.py app/schemas/action.py app/services/priority_actions.py app/services/health_score.py app/services/cloud_bills.py app/services/fx_rates.py app/models/cloud_bill.py app/models/fx_rate.py"
+          FOUNDATIONS="app/domain app/checks app/core/tenancy.py app/core/paywall_dependencies.py app/schemas/paywall.py app/services/audit.py app/services/organizations.py app/models/organization.py app/models/finding.py app/services/findings_sync.py app/providers/aws_session.py app/api/v1/aws_connection.py app/api/v1/findings.py app/schemas/finding.py app/api/v1/actions.py app/schemas/action.py app/services/priority_actions.py app/services/health_score.py app/services/cloud_bills.py app/services/fx_rates.py app/models/cloud_bill.py app/models/fx_rate.py"
           ruff check $FOUNDATIONS
           mypy $FOUNDATIONS --follow-imports=silent
 

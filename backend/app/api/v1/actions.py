@@ -5,6 +5,7 @@ corrections go through the findings routes.
 """
 
 import uuid
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated
 
@@ -22,10 +23,16 @@ from app.api.v1.findings import (
     wake_snoozes,
 )
 from app.core.tenancy import scoped
-from app.domain.enums import ACTIVE_FINDING_STATUSES, RISK_ACTION_TYPES, Severity
+from app.domain.enums import ACTIVE_FINDING_STATUSES, RISK_ACTION_TYPES, ActionType, Severity
 from app.domain.money import DatedFxRates, Money, UnknownCurrencyError, convert
-from app.models.finding import Finding
-from app.schemas.action import ActionOut, ActionPage, ClosedFlawOut, HealthScoreOut
+from app.models.finding import Finding, Resource
+from app.schemas.action import (
+    ActionOut,
+    ActionPage,
+    ClosedFlawOut,
+    HealthScoreOut,
+    TypeSavingOut,
+)
 from app.services import audit
 from app.services.fx_rates import stored_fx_rates
 from app.services.health_score import latest_health_score
@@ -35,17 +42,57 @@ from app.services.priority_actions import FREE_PREVIEW_ACTIONS, list_priority_ac
 router = APIRouter()
 
 
-async def _savings_by_currency(db: AsyncSession, organization_id: uuid.UUID) -> list[Money]:
+@dataclass(frozen=True)
+class _Saving:
+    resource_type: str
+    action_type: str
+    findings: int
+    amount: Money
+
+
+async def _open_savings(db: AsyncSession, organization_id: uuid.UUID) -> list[_Saving]:
+    """Savings of the active findings, by resource type, kind of action and currency."""
+    keys = (Resource.resource_type, Finding.action_type, Finding.currency)
     statement = (
-        scoped(select(Finding.currency, func.sum(Finding.monthly_saving)), Finding, organization_id)
+        scoped(
+            select(*keys, func.count(), func.sum(Finding.monthly_saving)), Finding, organization_id
+        )
+        .join(
+            Resource,
+            (Resource.id == Finding.resource_id)
+            & (Resource.organization_id == Finding.organization_id),
+        )
         .where(
             Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
             Finding.is_demo.is_(False),
+            Finding.monthly_saving > 0,
         )
-        .group_by(Finding.currency)
+        .group_by(*keys)
     )
     rows = (await db.execute(statement)).all()
-    return [Money(amount or Decimal("0"), currency) for currency, amount in rows]
+    return [
+        _Saving(resource_type, action_type, count, Money(amount, currency))
+        for resource_type, action_type, currency, count, amount in rows
+    ]
+
+
+def _by_resource_type(
+    savings: list[_Saving], currency: str, fx: DatedFxRates
+) -> list[TypeSavingOut]:
+    groups: dict[str, list[_Saving]] = {}
+    for saving in savings:
+        groups.setdefault(saving.resource_type, []).append(saving)
+    lines = []
+    for resource_type, group in groups.items():
+        total = _total([s.amount for s in group], currency, fx)
+        lines.append(
+            TypeSavingOut(
+                resource_type=resource_type,
+                findings=sum(s.findings for s in group),
+                monthly_saving=total.amount if total else None,
+            )
+        )
+    return sorted(lines, key=lambda x: (-(x.monthly_saving or Decimal("0")), x.resource_type))
 
 
 async def _flaws_by_severity(db: AsyncSession, organization_id: uuid.UUID) -> dict[str, int]:
@@ -91,7 +138,7 @@ async def list_actions(
     """What to do first, what it brings, and the latest health score."""
     await wake_snoozes(db, organization.id)
     actions = await list_priority_actions(db, organization.id)
-    if not paywall.is_paid:
+    if not paywall.can_view_details:
         limit, offset = FREE_PREVIEW_ACTIONS, 0
     page = actions[offset : offset + limit]
 
@@ -112,7 +159,7 @@ async def list_actions(
         flaws = [rows[flaw.id] for flaw in action.closes]
         items.append(
             ActionOut(
-                finding=to_finding_out(finding, resource, control, paywall.is_paid),
+                finding=to_finding_out(finding, resource, control, paywall.can_view_details),
                 closes=[
                     ClosedFlawOut(
                         control_id=flaw.control_id,
@@ -128,9 +175,12 @@ async def list_actions(
             )
         )
 
-    savings = await _savings_by_currency(db, organization.id)
-    total_saving = _total(savings, currency, fx)
-    converted = any(s.currency != currency and s.amount > 0 for s in savings)
+    savings = await _open_savings(db, organization.id)
+    total_saving = _total([s.amount for s in savings], currency, fx)
+    total_waste = _total(
+        [s.amount for s in savings if s.action_type == ActionType.DELETE.value], currency, fx
+    )
+    converted = any(s.amount.currency != currency for s in savings)
     client = await get_default_client(db, organization.id)
     score = await latest_health_score(db, client) if client else None
 
@@ -143,7 +193,7 @@ async def list_actions(
             "limit": limit,
             "offset": offset,
             "returned": len(items),
-            "redacted": not paywall.is_paid,
+            "redacted": not paywall.can_view_details,
         },
     )
     await db.commit()
@@ -153,8 +203,8 @@ async def list_actions(
         total=len(actions),
         limit=limit,
         offset=offset,
-        redacted=not paywall.is_paid,
-        hidden=0 if paywall.is_paid else len(actions) - len(items),
+        redacted=not paywall.can_view_details,
+        hidden=0 if paywall.can_view_details else len(actions) - len(items),
         health_score=(
             HealthScoreOut(
                 score=score.score,
@@ -168,6 +218,8 @@ async def list_actions(
         ),
         currency=currency,
         total_monthly_saving=total_saving.amount if total_saving else None,
+        total_monthly_waste=total_waste.amount if total_waste else None,
+        saving_by_resource_type=_by_resource_type(savings, currency, fx),
         flaws_by_severity=await _flaws_by_severity(db, organization.id),
         fx_date=fx.as_of if converted else None,
     )

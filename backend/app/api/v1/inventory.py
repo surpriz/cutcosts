@@ -106,12 +106,12 @@ async def get_high_cost_resources(
     Get high-cost resources above specified threshold.
 
     By default, returns resources costing >$100/month.
-    Requires Pro or Enterprise subscription.
+    Requires a paid plan.
     """
-    if not paywall_ctx.is_paid:
+    if not paywall_ctx.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="High-cost resource details require a Pro or Enterprise subscription.",
+            detail="High-cost resource details require a paid plan.",
         )
     await get_owned_or_404(
         db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
@@ -143,12 +143,12 @@ async def get_optimizable_resources(
     Get resources with optimization opportunities.
 
     Returns resources that can be optimized to reduce costs.
-    Requires Pro or Enterprise subscription.
+    Requires a paid plan.
     """
-    if not paywall_ctx.is_paid:
+    if not paywall_ctx.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Optimization details require a Pro or Enterprise subscription.",
+            detail="Optimization details require a paid plan.",
         )
     await get_owned_or_404(
         db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
@@ -180,12 +180,12 @@ async def get_all_resources(
     Get all cloud resources for an account (with filters).
 
     Returns paginated list of all resources from the latest scan.
-    Requires Pro or Enterprise subscription.
+    Requires a paid plan.
     """
-    if not paywall_ctx.is_paid:
+    if not paywall_ctx.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Resource details require a Pro or Enterprise subscription.",
+            detail="Resource details require a paid plan.",
         )
     await get_owned_or_404(
         db, CloudAccount, cloud_account_id, organization.id, detail="Cloud account not found"
@@ -209,12 +209,12 @@ async def get_resource_details(
     """
     Get detailed information for a specific resource.
 
-    Requires Pro or Enterprise subscription.
+    Requires a paid plan.
     """
-    if not paywall_ctx.is_paid:
+    if not paywall_ctx.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Resource details require a Pro or Enterprise subscription.",
+            detail="Resource details require a paid plan.",
         )
     return await get_owned_or_404(
         db, AllCloudResourceModel, resource_id, organization.id, detail="Resource not found"

@@ -27,6 +27,13 @@ export interface PriorityAction {
   priority_score: string;
 }
 
+export interface TypeSaving {
+  resource_type: string;
+  findings: number;
+  /** Null when an exchange rate is missing. */
+  monthly_saving: string | null;
+}
+
 export interface ActionPage {
   items: PriorityAction[];
   total: number;
@@ -39,6 +46,10 @@ export interface ActionPage {
   currency: string;
   /** Null when an exchange rate is missing. */
   total_monthly_saving: string | null;
+  /** Part of the saving that comes from resources of no use. */
+  total_monthly_waste: string | null;
+  /** In `currency`, biggest first. Same content on every plan. */
+  saving_by_resource_type: TypeSaving[];
   flaws_by_severity: Record<Severity, number>;
   /** Day of the ECB rates used, null when nothing was converted. */
   fx_date: string | null;

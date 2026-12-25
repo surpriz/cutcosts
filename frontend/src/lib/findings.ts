@@ -1,4 +1,4 @@
-import type { Finding, FindingFilters, FindingStatus, ManualFindingStatus } from "@/types/findings";
+import type { FindingFilters, FindingStatus, ManualFindingStatus } from "@/types/findings";
 
 /** Status filters offered in the list. "active" is what still needs work. */
 export const STATUS_VIEWS = {
@@ -31,7 +31,7 @@ export const UNASSIGNED_OWNER = "unassigned";
 
 /** Name, identifier and region, without repeating a name the identifier holds. */
 export function resourceLabel(
-  finding: Pick<Finding, "resource_name" | "resource_identifier" | "region">
+  finding: Record<"resource_name" | "resource_identifier" | "region", string | null>
 ): string {
   const { resource_name: name, resource_identifier: id, region } = finding;
   const names =

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { RefreshCw } from "lucide-react";
 import { ActionsSummary } from "@/components/findings/ActionsSummary";
 import { FindingCard } from "@/components/findings/FindingCard";
+import { SavingsByType } from "@/components/findings/SavingsByType";
 import { findingsAPI } from "@/lib/api";
 import { STATUS_VIEWS, type StatusView } from "@/lib/findings";
 import type { ActionPage, PriorityAction } from "@/types/actions";
@@ -83,6 +84,7 @@ export default function FindingsPage() {
       </div>
 
       {summary && <ActionsSummary page={summary} />}
+      {summary && <SavingsByType page={summary} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {!page?.redacted && (
@@ -153,7 +155,7 @@ export default function FindingsPage() {
             cards(page).map(({ finding, action }) => (
               <FindingCard
                 // Remount when the server value changes, so local inputs follow.
-                key={`${finding.id}:${finding.owner}:${finding.environment}:${finding.status}`}
+                key={`${finding.id}:${finding.redacted ? "" : finding.owner}:${finding.environment}:${finding.status}`}
                 finding={finding}
                 action={action}
                 onStatusChanged={() => void load()}

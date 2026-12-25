@@ -15,7 +15,7 @@ class OrphanResourceBase(BaseModel):
     resource_type: str = Field(description="Type of resource (e.g., ebs_volume)")
     resource_id: str | None = Field(default=None, description="Unique resource identifier")
     resource_name: str | None = Field(default=None, description="Human-readable name")
-    region: str = Field(description="Cloud region")
+    region: str | None = Field(default=None, description="Cloud region")
     estimated_monthly_cost: float | None = Field(
         default=None, description="Monthly cost in USD"
     )
@@ -62,20 +62,21 @@ class OrphanResource(OrphanResourceBase):
 
 
 def redact_orphan_resource(orm_obj: Any) -> OrphanResource:
-    """Serialize an ORM orphan resource with sensitive fields nulled (free tier).
+    """The free version of an orphan resource.
 
-    Keeps: id, resource_type, region, status, created_at, updated_at, scan_id,
-           cloud_account_id.
-    Nullifies: resource_id, resource_name, estimated_monthly_cost, resource_metadata.
+    Built from the fields a free account may see, so a field added later stays
+    hidden until someone lists it here.
     """
-    full = OrphanResource.model_validate(orm_obj)
-    return full.model_copy(update={
-        "resource_id": None,
-        "resource_name": None,
-        "estimated_monthly_cost": None,
-        "resource_metadata": None,
-        "is_redacted": True,
-    })
+    return OrphanResource(
+        id=orm_obj.id,
+        scan_id=orm_obj.scan_id,
+        cloud_account_id=orm_obj.cloud_account_id,
+        resource_type=orm_obj.resource_type,
+        status=orm_obj.status,
+        created_at=orm_obj.created_at,
+        updated_at=orm_obj.updated_at,
+        is_redacted=True,
+    )
 
 
 class OrphanResourceStats(BaseModel):

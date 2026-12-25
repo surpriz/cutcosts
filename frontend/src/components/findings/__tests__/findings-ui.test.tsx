@@ -8,7 +8,7 @@ import FindingsPage from "@/app/dashboard/findings/page";
 import { FindingCard } from "../FindingCard";
 import { findingsAPI } from "@/lib/api";
 import type { ActionPage, PriorityAction } from "@/types/actions";
-import type { Finding } from "@/types/findings";
+import type { Finding, FindingDetail, FindingPreview } from "@/types/findings";
 
 jest.mock("@/lib/api", () => ({
   findingsAPI: {
@@ -24,7 +24,7 @@ const actions = findingsAPI.listPriorityActions as jest.Mock;
 const changeStatus = findingsAPI.changeFindingStatus as jest.Mock;
 const correct = findingsAPI.correctResource as jest.Mock;
 
-const paid: Finding = {
+const paid: FindingDetail = {
   id: "f1",
   cloud_account_id: "a1",
   resource_pk: "r1",
@@ -57,16 +57,27 @@ const paid: Finding = {
   fix_guidance: {},
 };
 
-const free: Finding = {
-  ...paid,
+const free: FindingPreview = {
+  id: "f1",
+  cloud_account_id: "a1",
+  resource_type: "ebs_volume",
+  control_id: "AWS-14",
+  title_en: "Unattached EBS volume",
+  title_fr: "Volume EBS non attaché",
+  action_type: "delete",
+  finding_category: "idle_resource",
+  severity: "low",
+  environment: "prod",
+  status: "open",
+  snoozed_until: null,
+  monthly_saving: "25.0000",
+  currency: "USD",
+  priority_score: "30.0000",
+  first_seen_at: "2027-01-10T08:00:00",
+  last_seen_at: "2027-01-10T08:00:00",
+  resolved_at: null,
   redacted: true,
-  resource_identifier: null,
-  region: null,
-  owner: null,
-  owner_locked: null,
-  monthly_cost: null,
-  evidence: null,
-  fix_guidance: null,
+  resource_identifier: "••••••••",
 };
 
 function show(ui: ReactElement, locale: "en" | "fr" = "en") {
@@ -180,6 +191,7 @@ describe("FindingCard", () => {
     card(free);
 
     expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(screen.getByText("••••••••")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
@@ -217,6 +229,11 @@ const actionPage = (items: PriorityAction[], extra: Partial<ActionPage> = {}): A
   },
   currency: "EUR",
   total_monthly_saving: "412.00",
+  total_monthly_waste: "300.00",
+  saving_by_resource_type: [
+    { resource_type: "ebs_volume", findings: 2, monthly_saving: "300.00" },
+    { resource_type: "ec2_instance", findings: 1, monthly_saving: "112.00" },
+  ],
   flaws_by_severity: { critical: 1, high: 0, medium: 2, low: 0 },
   fx_date: "2027-01-08",
   ...extra,
@@ -286,6 +303,15 @@ describe("Priority actions page", () => {
     actions.mockResolvedValue(actionPage([], { health_score: null }));
     show(<FindingsPage />);
     expect(await screen.findByText(en.priorityActions.score.none)).toBeInTheDocument();
+  });
+
+  it("shows the waste and the savings by type on the free plan, in French too", async () => {
+    actions.mockResolvedValue(actionPage([action(free)]));
+    show(<FindingsPage />, "fr");
+
+    expect(await screen.findByText(/^Dont 300\s€\/mois gaspillés/)).toBeInTheDocument();
+    expect(screen.getByText("ebs volume · 2 constats")).toBeInTheDocument();
+    expect(screen.getByText(/^112,00\s€\/mois$/)).toBeInTheDocument();
   });
 
   it("tells a free user how many actions are withheld", async () => {

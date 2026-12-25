@@ -28,6 +28,9 @@ class SubscriptionPlanResponse(BaseModel):
     )
 
     # Features
+    has_finding_details: bool = Field(
+        ..., description="Resource names, unit costs, corrections and history"
+    )
     has_ai_chat: bool = Field(..., description="AI chat assistant access")
     has_impact_tracking: bool = Field(..., description="Environmental impact tracking")
     has_email_notifications: bool = Field(..., description="Email notifications")
