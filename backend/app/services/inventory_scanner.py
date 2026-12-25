@@ -1398,8 +1398,11 @@ class AWSInventoryScanner:
                     )
 
                     # Determine if bucket is empty or rarely used
-                    is_empty = bucket_size_gb < 0.001  # Less than 1 MB
-                    utilization_status = "idle" if is_empty else "medium"
+                    is_empty = await self._is_s3_bucket_empty(s3, bucket_name)
+                    if is_empty is None:
+                        utilization_status = "unknown"
+                    else:
+                        utilization_status = "idle" if is_empty else "medium"
 
                     # Calculate optimization
                     (
@@ -1414,10 +1417,10 @@ class AWSInventoryScanner:
                         object_count,
                         monthly_cost,
                         region,
+                        is_empty=is_empty is True,
                     )
 
-                    # Check if S3 bucket is orphan (empty for >90 days)
-                    is_orphan = is_empty
+                    is_orphan = is_empty is True
 
                     # Get tags
                     tags = {}
@@ -1600,6 +1603,23 @@ class AWSInventoryScanner:
         except Exception:
             return 0.0
 
+    async def _is_s3_bucket_empty(self, s3: Any, bucket_name: str) -> bool | None:
+        """Whether the bucket holds no object at all. None when AWS does not say.
+
+        Size metrics cannot tell: they lag by a day or more, are missing for new
+        buckets, and round a few small files down to zero. Old versions count as
+        content, since deleting the bucket would lose them.
+        """
+        try:
+            objects = await s3.list_objects_v2(Bucket=bucket_name, MaxKeys=1)
+            if objects.get("KeyCount", 0) > 0:
+                return False
+            versions = await s3.list_object_versions(Bucket=bucket_name, MaxKeys=1)
+        except Exception as e:
+            logger.warning("inventory.s3_content_unknown", bucket=bucket_name, error=str(e))
+            return None
+        return not (versions.get("Versions") or versions.get("DeleteMarkers"))
+
     async def _get_s3_bucket_size(
         self, bucket_name: str, region: str
     ) -> tuple[float, int]:
@@ -1708,10 +1728,8 @@ class AWSInventoryScanner:
         # S3 Standard pricing: $0.023/GB/month (first 50TB)
         storage_cost = size_gb * 0.023
 
-        # Add request costs (estimate)
-        request_cost = 1.0  # Flat $1/month estimate
-
-        return storage_cost + request_cost
+        # Requests are not measured, so they are left out rather than guessed.
+        return storage_cost
 
     def _determine_utilization_status(
         self, cpu_util: float | None, state: str
@@ -2337,6 +2355,8 @@ class AWSInventoryScanner:
         object_count: int,
         monthly_cost: float,
         region: str,
+        *,
+        is_empty: bool,
     ) -> tuple[bool, int, str, float, list[dict[str, Any]]]:
         """Calculate S3 optimization metrics."""
         recommendations = []
@@ -2346,14 +2366,13 @@ class AWSInventoryScanner:
         priority = "none"
 
         # Scenario 1: Empty bucket
-        if bucket_size_gb < 0.001:
+        if is_empty:
             is_optimizable = True
             optimization_score = 50
             priority = "low"
-            potential_savings = 1.0  # Request costs
             recommendations.append({
                 "action": "Delete empty S3 bucket",
-                "details": f"Bucket is empty. Delete to save ${potential_savings:.2f}/month",
+                "details": "Bucket is empty and costs nothing. Delete it if nobody uses it.",
                 "priority": "low",
             })
 

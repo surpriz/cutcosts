@@ -83,6 +83,20 @@ describe("AWS connection gate", () => {
     );
   });
 
+  it("shows a refused verification next to the button, and how to fix an existing stack", async () => {
+    (accountsAPI.verifyAwsRole as jest.Mock).mockRejectedValue(new Error("AccessDenied"));
+    renderConnect({ initial: pending });
+    fireEvent.click(button(en.awsTransparency.continue)!);
+    fireEvent.click(button(en.awsRole.start)!);
+    const verify = await screen.findByRole("button", { name: en.awsRole.verify });
+    fireEvent.click(verify);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("AccessDenied");
+    expect(alert.nextElementSibling).toContainElement(button(en.awsRole.verify));
+    expect(screen.getByText(en.awsRole.stackExists.title)).toBeInTheDocument();
+  });
+
   it("closes without starting anything on cancel", () => {
     const onClose = jest.fn();
     renderConnect({ onClose });
