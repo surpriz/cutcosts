@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_org, get_db
-from app.core.paywall_dependencies import get_paywall_context, require_paid_for_resource_actions
+from app.core.paywall_dependencies import get_paywall_context, require_finding_details
 from app.core.tenancy import get_owned_or_404
 from app.crud import orphan_resource as orphan_resource_crud
 from app.models.cloud_account import CloudAccount
@@ -111,13 +111,8 @@ async def list_orphan_resources(
             db, organization.id, status_filter, resource_type, skip, limit
         )
 
-    # Redact resource details for free-tier users (only for post-paywall resources)
-    if not paywall_ctx.is_paid:
-        return [
-            redact_orphan_resource(r) if r.created_at >= paywall_ctx.paywall_cutoff_date
-            else OrphanResource.model_validate(r)
-            for r in resources
-        ]
+    if not paywall_ctx.can_view_details:
+        return [redact_orphan_resource(r) for r in resources]
 
     return resources
 
@@ -258,12 +253,12 @@ async def get_top_cost_resources(
     """
     Get top orphan resources by estimated monthly cost.
 
-    Requires Pro or Enterprise subscription.
+    Requires a paid plan.
     """
-    if not paywall_ctx.is_paid:
+    if not paywall_ctx.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Top cost resources require a Pro or Enterprise subscription.",
+            detail="Top cost resources require a paid plan.",
         )
 
     if cloud_account_id:
@@ -342,12 +337,12 @@ async def get_orphan_resource(
     """
     Get a specific orphan resource by ID.
 
-    Requires Pro or Enterprise subscription.
+    Requires a paid plan.
     """
-    if not paywall_ctx.is_paid:
+    if not paywall_ctx.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Resource details require a Pro or Enterprise subscription.",
+            detail="Resource details require a paid plan.",
         )
 
     return await get_owned_or_404(
@@ -412,7 +407,7 @@ async def update_orphan_resource(
     resource_id: uuid.UUID,
     resource_update: OrphanResourceUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(require_paid_for_resource_actions)],
+    current_user: Annotated[User, Depends(require_finding_details)],
     organization: Annotated[Organization, Depends(get_current_org)],
 ) -> OrphanResource:
     """
@@ -489,7 +484,7 @@ Returns `204 No Content` on success (no response body).
 async def delete_orphan_resource(
     resource_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(require_paid_for_resource_actions)],
+    current_user: Annotated[User, Depends(require_finding_details)],
     organization: Annotated[Organization, Depends(get_current_org)],
 ) -> None:
     """

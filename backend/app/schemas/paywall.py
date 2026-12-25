@@ -1,20 +1,14 @@
-"""Paywall context dataclass for resource visibility gating."""
+"""What the organization's plan lets its members see."""
 
 from dataclasses import dataclass
-from datetime import datetime
 
 
-@dataclass
+@dataclass(frozen=True)
 class PaywallContext:
-    """Carries the current user's paywall state for resource endpoints.
+    """Free / paid state of the current organization.
 
     Attributes:
-        is_paid: True if user is on Pro or Enterprise plan.
-        plan_name: The plan name ('free', 'starter', ...).
-        paywall_cutoff_date: Scans created before this date are visible
-            regardless of plan (grandfathering).
+        can_view_details: the plan carries ``has_finding_details``.
     """
 
-    is_paid: bool
-    plan_name: str
-    paywall_cutoff_date: datetime
+    can_view_details: bool

@@ -1,11 +1,12 @@
 """Unified findings: list, status changes, environment and owner corrections.
 
-V0-09 and V0-10. Every query is scoped to the caller's organization and every
+V0-09, V0-10 and V0-13. Every query is scoped to the caller's organization and every
 call leaves an audit entry.
 
-Free / paid (provisional, finalized by V0-13, see ``app/schemas/finding.py``):
-- ``GET /findings`` and ``GET /findings/{id}``: free accounts get redacted rows,
-  and the list stops at the 3 previewed actions;
+Free / paid (see ``app/schemas/finding.py``):
+- ``GET /findings``: free accounts get ``FindingPreview`` rows, and the list
+  stops at the 3 previewed actions;
+- ``GET /findings/{id}``: same preview for those 3, 402 for any other;
 - ``PATCH /findings/{id}/status`` and ``PATCH /assets/{id}``: paid only (403),
   since a free account cannot see which resource it would act on.
 Viewers can read but not change anything.
@@ -22,7 +23,7 @@ from app.api.deps import get_current_active_user, get_current_org
 from app.core.database import get_db
 from app.core.paywall_dependencies import get_paywall_context
 from app.core.tenancy import get_owned_or_404, scoped
-from app.domain.enums import ActionType, Environment, FindingStatus, MemberRole
+from app.domain.enums import ActionType, Environment, FindingStatus
 from app.domain.findings_service import (
     FindingRuleError,
     change_status,
@@ -35,13 +36,14 @@ from app.models.user import User
 from app.schemas.finding import (
     FindingOut,
     FindingPage,
+    FindingPreview,
     ResourceCorrectionIn,
     ResourceOut,
     StatusChange,
 )
 from app.schemas.paywall import PaywallContext
 from app.services import audit
-from app.services.organizations import get_membership
+from app.services.organizations import EDITOR_ROLES, get_membership
 from app.services.priority_actions import FREE_PREVIEW_ACTIONS, free_preview_finding_ids
 
 router = APIRouter()
@@ -52,19 +54,17 @@ CurrentOrg = Annotated[Organization, Depends(get_current_org)]
 CurrentUser = Annotated[User, Depends(get_current_active_user)]
 Paywall = Annotated[PaywallContext, Depends(get_paywall_context)]
 
-_EDITOR_ROLES = frozenset({MemberRole.OWNER.value, MemberRole.ADMIN.value})
-
 
 async def _require_editor(
     db: AsyncSession, organization: Organization, user: User, paywall: PaywallContext
 ) -> None:
-    if not paywall.is_paid:
+    if not paywall.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Changing findings requires a paid plan.",
         )
     member = await get_membership(db, organization.id, user.id)
-    if member is None or member.role not in _EDITOR_ROLES:
+    if member is None or member.role not in EDITOR_ROLES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your role cannot change findings.",
@@ -72,42 +72,47 @@ async def _require_editor(
 
 
 def to_finding_out(
-    finding: Finding, resource: Resource, control: Control, paid: bool
-) -> FindingOut:
-    out = FindingOut(
-        id=finding.id,
-        cloud_account_id=finding.cloud_account_id,
-        resource_pk=resource.id,
-        resource_type=resource.resource_type,
-        control_id=finding.control_id,
-        title_en=control.title_en,
-        title_fr=control.title_fr,
-        action_type=finding.action_type,
-        finding_category=finding.finding_category,
-        severity=finding.severity,
-        environment=finding.environment,
-        environment_locked=resource.environment_locked,
-        status=finding.status,
-        snoozed_until=finding.snoozed_until,
-        ignore_reason=finding.ignore_reason,
-        monthly_saving=finding.monthly_saving,
-        currency=finding.currency,
-        priority_score=finding.priority_score,
-        first_seen_at=finding.first_seen_at,
-        last_seen_at=finding.last_seen_at,
-        resolved_at=finding.resolved_at,
-        redacted=not paid,
+    finding: Finding, resource: Resource, control: Control, details: bool
+) -> FindingOut | FindingPreview:
+    """The finding as the plan allows it: every field, or the free preview."""
+    common = {
+        "id": finding.id,
+        "cloud_account_id": finding.cloud_account_id,
+        "resource_type": resource.resource_type,
+        "control_id": finding.control_id,
+        "title_en": control.title_en,
+        "title_fr": control.title_fr,
+        "action_type": finding.action_type,
+        "finding_category": finding.finding_category,
+        "severity": finding.severity,
+        "environment": finding.environment,
+        "status": finding.status,
+        "snoozed_until": finding.snoozed_until,
+        "monthly_saving": finding.monthly_saving,
+        "currency": finding.currency,
+        "priority_score": finding.priority_score,
+        "first_seen_at": finding.first_seen_at,
+        "last_seen_at": finding.last_seen_at,
+        "resolved_at": finding.resolved_at,
+    }
+    if not details:
+        return FindingPreview.model_validate(common)
+    return FindingOut.model_validate(
+        {
+            **common,
+            "resource_pk": resource.id,
+            "environment_locked": resource.environment_locked,
+            "ignore_reason": finding.ignore_reason,
+            "resource_identifier": resource.resource_id,
+            "resource_name": resource.name,
+            "region": resource.region,
+            "owner": finding.owner,
+            "owner_locked": resource.owner_locked,
+            "monthly_cost": finding.monthly_cost,
+            "evidence": finding.evidence,
+            "fix_guidance": finding.fix_guidance,
+        }
     )
-    if paid:
-        out.resource_identifier = resource.resource_id
-        out.resource_name = resource.name
-        out.region = resource.region
-        out.owner = finding.owner
-        out.owner_locked = resource.owner_locked
-        out.monthly_cost = finding.monthly_cost
-        out.evidence = finding.evidence
-        out.fix_guidance = finding.fix_guidance
-    return out
 
 
 def finding_rows(organization_id: uuid.UUID) -> Select[tuple[Finding, Resource, Control]]:
@@ -176,13 +181,13 @@ async def list_findings(
     if cloud_account_id is not None:
         statement = statement.where(Finding.cloud_account_id == cloud_account_id)
 
-    if not paywall.is_paid:
+    if not paywall.can_view_details:
         # Same preview as the priority actions, whatever the filters: the rest
         # never leaves the API. ``total`` still counts everything.
         limit, offset = FREE_PREVIEW_ACTIONS, 0
 
     total = (await db.execute(select(func.count()).select_from(statement.subquery()))).scalar_one()
-    if not paywall.is_paid:
+    if not paywall.can_view_details:
         preview = await free_preview_finding_ids(db, organization.id)
         statement = statement.where(Finding.id.in_(preview))
     rows = (
@@ -206,39 +211,47 @@ async def list_findings(
             "limit": limit,
             "offset": offset,
             "returned": len(rows),
-            "redacted": not paywall.is_paid,
+            "redacted": not paywall.can_view_details,
         },
     )
     await db.commit()
 
     return FindingPage(
-        items=[to_finding_out(f, r, c, paywall.is_paid) for f, r, c in rows],
+        items=[to_finding_out(f, r, c, paywall.can_view_details) for f, r, c in rows],
         total=total,
         limit=limit,
         offset=offset,
-        redacted=not paywall.is_paid,
+        redacted=not paywall.can_view_details,
     )
 
 
-@router.get("/{finding_id}", response_model=FindingOut)
+@router.get("/{finding_id}", response_model=FindingOut | FindingPreview)
 async def get_finding(
     finding_id: uuid.UUID,
     db: DbSession,
     organization: CurrentOrg,
     user: CurrentUser,
     paywall: Paywall,
-) -> FindingOut:
+) -> FindingOut | FindingPreview:
+    # Same 404 for a foreign id as for a missing one, before the plan is checked.
     finding, resource, control = await _load_one(db, finding_id, organization.id)
+    if not paywall.can_view_details and finding.id not in await free_preview_finding_ids(
+        db, organization.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="This finding is included in paid plans.",
+        )
     await audit.record(
         db,
         organization_id=organization.id,
         actor=str(user.id),
         action=audit.FINDING_VIEWED,
         target=str(finding.id),
-        details={"redacted": not paywall.is_paid},
+        details={"redacted": not paywall.can_view_details},
     )
     await db.commit()
-    return to_finding_out(finding, resource, control, paywall.is_paid)
+    return to_finding_out(finding, resource, control, paywall.can_view_details)
 
 
 @router.patch("/{finding_id}/status", response_model=FindingOut)
@@ -249,7 +262,7 @@ async def update_finding_status(
     organization: CurrentOrg,
     user: CurrentUser,
     paywall: Paywall,
-) -> FindingOut:
+) -> FindingOut | FindingPreview:
     """Acknowledge, snooze, ignore or reopen a finding. Never resolve it."""
     # Same 404 for a foreign id as for a missing one, before any other check.
     finding, resource, control = await _load_one(db, finding_id, organization.id)
@@ -284,7 +297,7 @@ async def update_finding_status(
         },
     )
     await db.commit()
-    return to_finding_out(finding, resource, control, paywall.is_paid)
+    return to_finding_out(finding, resource, control, paywall.can_view_details)
 
 
 @assets_router.patch("/{resource_pk}", response_model=ResourceOut)

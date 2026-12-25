@@ -650,7 +650,8 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
               </span>
             </div>
             <p className="mt-1 text-sm text-gray-600">
-              {resource.resource_type.replace(/_/g, " ").toUpperCase()} · {resource.region}
+              {resource.resource_type.replace(/_/g, " ").toUpperCase()}
+              {resource.region && ` · ${resource.region}`}
             </p>
             <div className="mt-2 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 text-sm text-gray-500">

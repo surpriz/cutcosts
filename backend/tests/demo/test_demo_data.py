@@ -27,6 +27,7 @@ from app.models.scan import Scan
 from app.models.subscription_plan import SubscriptionPlan
 from app.models.user import User
 from app.models.user_preferences import UserPreferences
+from app.schemas.finding import MASKED_IDENTIFIER
 from app.services.health_score import store_health_score
 from app.services.ml_data_collector import has_ml_consent
 from app.services.savings import identified_savings
@@ -360,7 +361,8 @@ async def test_demo_screens_show_the_demo_and_keep_the_paywall(
     body = (await async_client.get("/api/v1/actions")).json()
     assert body["total"] > 3 and body["health_score"] is not None
     assert body["redacted"] is not paid
-    assert (body["items"][0]["finding"]["resource_identifier"] is not None) is paid
+    identifier = body["items"][0]["finding"]["resource_identifier"]
+    assert (identifier != MASKED_IDENTIFIER) is paid
     # The volume both unattached and unencrypted: one action closes the flaw too.
     if paid:
         assert any(item["closes"] for item in body["items"])

@@ -353,7 +353,10 @@ async def _subscribe(db: AsyncSession, user: User, now: datetime) -> None:
     plan = (
         await db.execute(
             select(SubscriptionPlan)
-            .where(SubscriptionPlan.is_active.is_(True), SubscriptionPlan.price_monthly > 0)
+            .where(
+                SubscriptionPlan.is_active.is_(True),
+                SubscriptionPlan.has_finding_details.is_(True),
+            )
             .order_by(SubscriptionPlan.price_monthly)
             .limit(1)
         )

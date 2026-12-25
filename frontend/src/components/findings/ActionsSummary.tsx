@@ -60,6 +60,15 @@ export function ActionsSummary({ page }: { page: ActionPage }) {
               })}
             </p>
           )}
+          {page.total_monthly_waste !== null && Number(page.total_monthly_waste) > 0 && (
+            <p className="text-sm text-gray-600">
+              {t("savings.waste", {
+                amount: formatMoney(page.total_monthly_waste, page.currency, locale, {
+                  compact: true,
+                }),
+              })}
+            </p>
+          )}
           {page.fx_date && (
             <p className="text-sm text-gray-600">
               {t("savings.rate", { date: formatDay(page.fx_date, locale) })}

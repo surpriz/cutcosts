@@ -516,11 +516,18 @@
       "label": "Possible savings",
       "perMonth": "{amount}/month",
       "unknown": "Unknown: an exchange rate is missing",
-      "rate": "Converted at the ECB rate of {date}"
+      "rate": "Converted at the ECB rate of {date}",
+      "waste": "Including {amount}/month wasted on unused resources"
     },
     "flaws": {
       "label": "Open flaws",
       "none": "None"
+    },
+    "byType": {
+      "title": "Possible savings by type of resource",
+      "findings": "{count, plural, one {# finding} other {# findings}}",
+      "perMonth": "{amount}/month",
+      "unknown": "Unknown: an exchange rate is missing"
     }
   },
   "noWaste": {

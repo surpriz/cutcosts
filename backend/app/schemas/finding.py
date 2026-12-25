@@ -1,27 +1,30 @@
-"""API schemas of the unified findings (V0-09, V0-10).
+"""API schemas of the unified findings (V0-09, V0-10, V0-13).
 
-Free / paid (master plan, section 11). Provisional, finalized by V0-13:
-- paid: every field;
-- free: what identifies the resource or tells how to fix it is withheld
-  (``resource_identifier``, ``resource_name``, ``region``, ``owner``,
-  ``monthly_cost``, ``evidence``, ``fix_guidance`` are null and ``redacted``
-  is true). Kind of resource, saving, severity, environment and status stay.
+Free / paid (master plan, section 11): two separate models, so a route cannot
+leak a paid field by forgetting to blank it.
+- paid: ``FindingOut``, every field;
+- free: ``FindingPreview``, which has no field for what identifies the resource
+  (name, region, owner), its unit cost, the evidence, the reason typed by the
+  user or how to fix it. ``resource_identifier`` is a constant mask. Kind of
+  resource, saving, severity, environment and status stay.
 """
 
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.enums import Environment, FindingStatus
 
+# Never a part of the real identifier: an ARN or a bucket name says too much.
+MASKED_IDENTIFIER: Literal["••••••••"] = "••••••••"
 
-class FindingOut(BaseModel):
+
+class _FindingCommon(BaseModel):
     id: uuid.UUID
     cloud_account_id: uuid.UUID
-    resource_pk: uuid.UUID
     resource_type: str
     control_id: str
     title_en: str
@@ -30,30 +33,42 @@ class FindingOut(BaseModel):
     finding_category: str
     severity: str
     environment: str
-    environment_locked: bool
     status: str
     snoozed_until: datetime | None
-    ignore_reason: str | None
     monthly_saving: Decimal
     currency: str
     priority_score: Decimal
     first_seen_at: datetime
     last_seen_at: datetime
     resolved_at: datetime | None
-    redacted: bool
-    # Withheld from free accounts.
-    resource_identifier: str | None = None
-    resource_name: str | None = None
-    region: str | None = None
-    owner: str | None = None
-    owner_locked: bool | None = None
-    monthly_cost: Decimal | None = None
-    evidence: dict[str, Any] | None = None
-    fix_guidance: dict[str, Any] | None = None
+
+
+class FindingPreview(_FindingCommon):
+    """What a free account sees. Extra data is refused, not dropped."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    redacted: Literal[True] = True
+    resource_identifier: Literal["••••••••"] = MASKED_IDENTIFIER
+
+
+class FindingOut(_FindingCommon):
+    redacted: Literal[False] = False
+    resource_pk: uuid.UUID
+    environment_locked: bool
+    ignore_reason: str | None
+    resource_identifier: str
+    resource_name: str | None
+    region: str | None
+    owner: str | None
+    owner_locked: bool
+    monthly_cost: Decimal | None
+    evidence: dict[str, Any] | None
+    fix_guidance: dict[str, Any] | None
 
 
 class FindingPage(BaseModel):
-    items: list[FindingOut]
+    items: list[FindingOut | FindingPreview]
     total: int
     limit: int
     offset: int

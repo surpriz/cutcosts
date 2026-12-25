@@ -516,11 +516,18 @@
       "label": "Économies possibles",
       "perMonth": "{amount}/mois",
       "unknown": "Inconnues : il manque un taux de change",
-      "rate": "Converti au taux BCE du {date}"
+      "rate": "Converti au taux BCE du {date}",
+      "waste": "Dont {amount}/mois gaspillés en ressources inutilisées"
     },
     "flaws": {
       "label": "Failles ouvertes",
       "none": "Aucune"
+    },
+    "byType": {
+      "title": "Économies possibles par type de ressource",
+      "findings": "{count, plural, one {# constat} other {# constats}}",
+      "perMonth": "{amount}/mois",
+      "unknown": "Inconnu : un taux de change manque"
     }
   },
   "noWaste": {

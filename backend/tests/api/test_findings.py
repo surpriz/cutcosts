@@ -15,6 +15,7 @@ from app.domain.findings_service import utcnow
 from app.models.finding import Finding, Resource
 from app.models.organization import AuditLog, Member
 from app.models.user import User
+from app.schemas.finding import MASKED_IDENTIFIER
 from app.workers.tasks import wake_expired_snoozes_and_audit
 from tests.factories import (
     FX,
@@ -99,16 +100,18 @@ class TestList:
         assert listed.json()["redacted"] is True
         for payload in (item, detail.json()):
             assert payload["redacted"] is True
+            assert payload["resource_identifier"] == MASKED_IDENTIFIER
             for withheld in (
-                "resource_identifier",
+                "resource_pk",
                 "resource_name",
                 "region",
                 "owner",
                 "monthly_cost",
                 "evidence",
                 "fix_guidance",
+                "ignore_reason",
             ):
-                assert payload[withheld] is None, withheld
+                assert withheld not in payload
             assert Decimal(payload["monthly_saving"]) == Decimal("25")
         assert "vol-0abc" not in listed.text + detail.text
 

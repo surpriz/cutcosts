@@ -12,6 +12,9 @@ from app.models.user import User
 DEFAULT_ORGANIZATION_NAME = "My organization"
 DEFAULT_CLIENT_NAME = "Default"
 
+# Viewers read, they never change anything.
+EDITOR_ROLES = frozenset({MemberRole.OWNER.value, MemberRole.ADMIN.value})
+
 
 async def get_organization_for_user(db: AsyncSession, user_id: uuid.UUID) -> Organization | None:
     """The organization a user works in (the oldest membership for now).

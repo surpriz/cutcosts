@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Integer, Numeric, String, Text, false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -60,6 +60,14 @@ class SubscriptionPlan(Base):
         Integer,
         nullable=True,
     )  # null = unlimited
+    # Resource names, unit costs, corrections, exports and history (master
+    # plan, section 11). The only thing the paywall looks at.
+    has_finding_details: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
+    )
     has_ai_chat: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

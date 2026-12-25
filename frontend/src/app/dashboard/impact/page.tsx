@@ -284,14 +284,14 @@ export default function ImpactDashboardPage() {
 
   // Check if user has Pro/Enterprise plan
   useEffect(() => {
-    if (!isCheckingAccess && currentSubscription?.plan.name === "free") {
+    if (!isCheckingAccess && currentSubscription && !currentSubscription.plan.has_impact_tracking) {
       setShowUpgradeDialog(true);
     }
   }, [isCheckingAccess, currentSubscription]);
 
   // Fetch all data on mount and when period changes (only if not Free)
   useEffect(() => {
-    if (!isCheckingAccess && currentSubscription?.plan.name !== "free") {
+    if (!isCheckingAccess && currentSubscription?.plan.has_impact_tracking) {
       fetchAll(selectedPeriod);
     }
   }, [selectedPeriod, fetchAll, isCheckingAccess, currentSubscription]);
@@ -323,7 +323,7 @@ export default function ImpactDashboardPage() {
   }
 
   // Show paywall for Free users
-  if (currentSubscription.plan.name === "free") {
+  if (!currentSubscription.plan.has_impact_tracking) {
     return (
       <UpgradeDialog
         open={showUpgradeDialog}
