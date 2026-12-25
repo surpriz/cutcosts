@@ -68,6 +68,7 @@ import {
 import type { ResourceType } from "@/types";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { PaywallOverlay } from "@/components/subscription";
+import { EstimateNotice } from "@/components/findings/EstimateNotice";
 import { actionLabel, effectivePriority, hasSavings } from "@/lib/optimization";
 
 // Resource type icons
@@ -430,9 +431,11 @@ export default function CostIntelligencePage() {
         </div>
       )}
 
+      <EstimateNotice />
+
       {/* Stats Cards */}
       {stats && (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 sm:grid-cols-3">
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg">
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -456,7 +459,7 @@ export default function CostIntelligencePage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                  Monthly Cost
+                  Estimated Cost (resources scanned)
                 </p>
                 <p className="mt-2 text-3xl font-extrabold text-gray-900">
                   ${stats.total_monthly_cost.toFixed(2)}
@@ -468,25 +471,6 @@ export default function CostIntelligencePage() {
             </div>
             <p className="text-xs text-gray-600">
               ${stats.total_annual_cost.toFixed(2)}/year
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                  Potential Savings
-                </p>
-                <p className="mt-2 text-3xl font-extrabold text-gray-900">
-                  ${stats.potential_monthly_savings.toFixed(2)}
-                </p>
-              </div>
-              <div className="rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 p-3 shadow-md">
-                <TrendingDown className="h-6 w-6 text-white" />
-              </div>
-            </div>
-            <p className="text-xs text-gray-600">
-              ${stats.potential_annual_savings.toFixed(2)}/year
             </p>
           </div>
 
@@ -525,15 +509,7 @@ export default function CostIntelligencePage() {
                 <span className="font-bold text-orange-700">
                   {stats.total_resources} resource{stats.total_resources > 1 ? "s" : ""}
                 </span>{" "}
-                costing{" "}
-                <span className="font-bold text-red-700">
-                  ${stats.total_monthly_cost.toFixed(2)}/month
-                </span>{" "}
-                with potential savings of{" "}
-                <span className="font-bold text-green-700">
-                  ${stats.potential_monthly_savings.toFixed(2)}/month
-                </span>
-                . Upgrade to see resource names, detailed recommendations, and take action.
+                in this account. Upgrade to see resource names, detailed recommendations, and take action.
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
                 <button
@@ -554,7 +530,6 @@ export default function CostIntelligencePage() {
         <PaywallOverlay
           isLocked={isPaywalled}
           resourceCount={highCostResources.length}
-          monthlyCost={highCostResources.reduce((sum, r) => sum + r.potential_monthly_savings, 0)}
           title="High-Cost Resources"
         >
           <div className="rounded-2xl border-2 border-orange-300 bg-gradient-to-br from-orange-50 to-amber-50 p-8 shadow-lg">
@@ -696,7 +671,6 @@ export default function CostIntelligencePage() {
         <PaywallOverlay
           isLocked={isPaywalled}
           resourceCount={filteredResources.length}
-          monthlyCost={filteredResources.reduce((sum, r) => sum + r.potential_monthly_savings, 0)}
           title="Cost Optimization Details"
         >
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-lg">

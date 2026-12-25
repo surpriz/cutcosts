@@ -430,7 +430,6 @@ def get_scan_summary_email_html(
     completed_at: str,
     total_resources_scanned: int = 0,
     orphan_resources_found: int = 0,
-    estimated_monthly_waste: float = 0.0,
     regions_scanned: list[str] | None = None,
     error_message: str | None = None,
 ) -> str:
@@ -446,7 +445,6 @@ def get_scan_summary_email_html(
         completed_at: Scan completion time (formatted string)
         total_resources_scanned: Total resources scanned
         orphan_resources_found: Number of orphan resources found
-        estimated_monthly_waste: Estimated monthly cost waste
         regions_scanned: List of regions scanned
         error_message: Error message if scan failed
 
@@ -542,14 +540,8 @@ def get_scan_summary_email_html(
                                     </tr>
                                     <tr>
                                         <td style="padding: 8px 0;">
-                                            <strong style="color: #78350f; font-size: 15px;">Orphaned resources found:</strong>
+                                            <strong style="color: #78350f; font-size: 15px;">Resources to check:</strong>
                                             <span style="color: #92400e; font-size: 15px; margin-left: 10px; font-weight: 700;">{orphan_resources_found}</span>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td style="padding: 8px 0;">
-                                            <strong style="color: #78350f; font-size: 15px;">Estimated monthly waste cost:</strong>
-                                            <span style="color: #92400e; font-size: 18px; margin-left: 10px; font-weight: 700;">${estimated_monthly_waste:.2f}</span>
                                         </td>
                                     </tr>
                                 </table>
@@ -559,7 +551,7 @@ def get_scan_summary_email_html(
                             <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 30px 0;">
                                 <tr>
                                     <td align="center">
-                                        <a href="{app_url}/dashboard/resources" style="display: inline-block; padding: 14px 32px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">
+                                        <a href="{app_url}/dashboard/findings" style="display: inline-block; padding: 14px 32px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">
                                             📋 View detailed results
                                         </a>
                                     </td>
@@ -567,7 +559,7 @@ def get_scan_summary_email_html(
                             </table>
 
                             <p style="margin: 20px 0 0; color: #6b7280; font-size: 14px; line-height: 1.6;">
-                                Check the dashboard to see details for each orphaned resource and optimize your cloud costs.
+                                The priority actions list what to do first, and what it saves.
                             </p>
                         </td>
                     </tr>
@@ -696,7 +688,6 @@ def get_scan_summary_email_text(
     completed_at: str,
     total_resources_scanned: int = 0,
     orphan_resources_found: int = 0,
-    estimated_monthly_waste: float = 0.0,
     regions_scanned: list[str] | None = None,
     error_message: str | None = None,
 ) -> str:
@@ -712,7 +703,6 @@ def get_scan_summary_email_text(
         completed_at: Scan completion time (formatted string)
         total_resources_scanned: Total resources scanned
         orphan_resources_found: Number of orphan resources found
-        estimated_monthly_waste: Estimated monthly cost waste
         regions_scanned: List of regions scanned
         error_message: Error message if scan failed
 
@@ -741,12 +731,11 @@ The scan of your cloud account {account_name} ({scan_type_en.lower()} scan) is c
 
 📊 Scan results:
 - Scanned resources: {total_resources_scanned}
-- Orphaned resources found: {orphan_resources_found}
-- Estimated monthly waste cost: ${estimated_monthly_waste:.2f}
+- Resources to check: {orphan_resources_found}
 
-Check the dashboard to see details for each orphaned resource and optimize your cloud costs.
+The priority actions list what to do first, and what it saves.
 
-👉 View detailed results: {app_url}/dashboard/resources
+👉 View detailed results: {app_url}/dashboard/findings
 
 ---
 This email was sent by CutCosts
@@ -791,7 +780,6 @@ def send_scan_summary_email(
     completed_at: str,
     total_resources_scanned: int = 0,
     orphan_resources_found: int = 0,
-    estimated_monthly_waste: float = 0.0,
     regions_scanned: list[str] | None = None,
     error_message: str | None = None,
 ) -> bool:
@@ -808,7 +796,6 @@ def send_scan_summary_email(
         completed_at: Scan completion time (formatted string)
         total_resources_scanned: Total resources scanned
         orphan_resources_found: Number of orphan resources found
-        estimated_monthly_waste: Estimated monthly cost waste
         regions_scanned: List of regions scanned
         error_message: Error message if scan failed
 
@@ -824,7 +811,6 @@ def send_scan_summary_email(
         completed_at=completed_at,
         total_resources_scanned=total_resources_scanned,
         orphan_resources_found=orphan_resources_found,
-        estimated_monthly_waste=estimated_monthly_waste,
         regions_scanned=regions_scanned,
         error_message=error_message,
     )
@@ -837,7 +823,6 @@ def send_scan_summary_email(
         completed_at=completed_at,
         total_resources_scanned=total_resources_scanned,
         orphan_resources_found=orphan_resources_found,
-        estimated_monthly_waste=estimated_monthly_waste,
         regions_scanned=regions_scanned,
         error_message=error_message,
     )

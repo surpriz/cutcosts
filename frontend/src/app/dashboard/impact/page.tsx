@@ -748,7 +748,7 @@ export default function ImpactDashboardPage() {
       )}
 
       {/* Recommendations Section */}
-      {summary.total_resources_active > 0 && summary.potential_monthly_savings > 0 && (
+      {summary.total_resources_active > 0 && (
         <div className="bg-gradient-to-br from-orange-50 to-yellow-50 rounded-2xl p-8 shadow-lg border-2 border-orange-200">
           <div className="flex items-start space-x-4">
             <div className="bg-orange-500 text-white p-4 rounded-xl">
@@ -756,18 +756,16 @@ export default function ImpactDashboardPage() {
             </div>
             <div className="flex-1">
               <h2 className="text-2xl font-bold text-gray-900 mb-3">
-                💡 Potential Savings Available
+                Resources to Review
               </h2>
               <p className="text-gray-700 text-lg mb-4">
-                You have <span className="font-bold text-orange-600">{summary.total_resources_active}</span> resources
-                worth <span className="font-bold text-orange-600">${summary.potential_monthly_savings.toFixed(2)}/month</span> marked
-                for deletion. Delete them to increase your savings!
+                You have <span className="font-bold text-orange-600">{summary.total_resources_active}</span> resources to review.
               </p>
               <button
                 onClick={() => router.push('/dashboard/resources')}
                 className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-8 py-3 rounded-lg font-bold shadow-md hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1"
               >
-                View Resources to Delete
+                View Resources
               </button>
             </div>
           </div>

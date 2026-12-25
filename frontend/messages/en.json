@@ -574,6 +574,12 @@
     "body": "This scan found no unused resource to delete. Security flaws are listed separately.",
     "link": "See priority actions"
   },
+  "savingsNotice": {
+    "estimates": "The amounts on this screen are rough estimates, to check before acting. The savings to act on are in",
+    "open": "See the priority actions",
+    "link": "the priority actions",
+    "unavailable": "The savings could not be loaded. Try again in a moment."
+  },
   "demoBanner": {
     "title": "Demonstration data",
     "body": "This account and its figures are made up. Nothing here comes from a real cloud."

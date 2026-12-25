@@ -1,6 +1,5 @@
 import { actionLabel, effectivePriority, hasSavings } from "../optimization";
-import { calculateCostByType } from "../chartHelpers";
-import type { AllCloudResource, OrphanResourceStats } from "@/types";
+import type { AllCloudResource } from "@/types";
 
 const resource = (savings: number, priority = "high", optimizable = true) =>
   ({
@@ -21,13 +20,4 @@ describe("optimization labels", () => {
     expect(actionLabel("reduce_retention")).toBe("Reduce retention");
     expect(actionLabel("Delete empty S3 bucket")).toBe("Delete empty S3 bucket");
   });
-});
-
-it("charts savings by type from the totals, which are never masked", () => {
-  const stats = { by_type: { a: 3, b: 1 }, cost_by_type: { a: 5, b: 90 } };
-  expect(calculateCostByType(stats as unknown as OrphanResourceStats)).toEqual([
-    { type: "B", cost: 90, count: 1 },
-    { type: "A", cost: 5, count: 3 },
-  ]);
-  expect(calculateCostByType(null)).toEqual([]);
 });

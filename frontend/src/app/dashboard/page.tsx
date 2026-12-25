@@ -7,14 +7,13 @@ import { useResourceStore } from "@/stores/useResourceStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useInventoryStore } from "@/stores/useInventoryStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
-import { CostByType } from "@/components/dashboard/CostByType";
+import { SavingsSummary } from "@/components/findings/SavingsSummary";
 import { WasteTeaserBanner } from "@/components/dashboard/WasteTeaserBanner";
 import {
   Cloud,
   Search,
   DollarSign,
   AlertTriangle,
-  TrendingDown,
   Sparkles,
   ArrowRight,
   Clock,
@@ -129,17 +128,15 @@ export default function DashboardPage() {
 
   // Calculate provider breakdown
   const providerBreakdown = {
-    aws: { count: 0, cost: 0 },
-    azure: { count: 0, cost: 0 },
-    gcp: { count: 0, cost: 0 },
+    aws: { count: 0 },
+    azure: { count: 0 },
+    gcp: { count: 0 },
   };
 
   resources.forEach((resource) => {
     const account = accounts.find((acc) => acc.id === resource.cloud_account_id);
     if (account && account.provider in providerBreakdown) {
       providerBreakdown[account.provider as keyof typeof providerBreakdown].count++;
-      providerBreakdown[account.provider as keyof typeof providerBreakdown].cost +=
-        resource.estimated_monthly_cost ?? 0;
     }
   });
 
@@ -200,14 +197,6 @@ export default function DashboardPage() {
       bgGradient: "from-orange-50 to-amber-100",
       detail: stats?.total_resources ? `In ${Object.keys(stats.by_type || {}).length} types` : "None detected",
     },
-    {
-      title: "Possible Savings",
-      value: `$${(stats?.total_monthly_cost || 0).toFixed(2)}/mo`,
-      icon: DollarSign,
-      gradient: "from-red-500 to-pink-600",
-      bgGradient: "from-red-50 to-pink-100",
-      detail: stats?.total_monthly_cost ? `$${(stats.total_annual_cost || 0).toFixed(0)}/year` : "Track costs",
-    },
   ];
 
   if (isLoading) {
@@ -246,7 +235,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Stats cards */}
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {statCards.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -280,11 +269,12 @@ export default function DashboardPage() {
         })}
       </div>
 
+      <SavingsSummary />
+
       {/* Paywall teaser banner for free users with waste */}
       {isPaywalled && stats && stats.total_resources > 0 && (
         <WasteTeaserBanner
           resourceCount={stats.total_resources}
-          monthlyCost={stats.total_monthly_cost}
           byType={stats.by_type || {}}
         />
       )}
@@ -352,7 +342,7 @@ export default function DashboardPage() {
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg">
             <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-orange-600" />
-              Top Offenders (Orphans)
+              Resources to Check (estimates)
             </h2>
             <div className="space-y-3">
               {topOffenders.length > 0 ? (
@@ -445,7 +435,7 @@ export default function DashboardPage() {
                             {provider.toUpperCase()}
                           </p>
                           <p className="text-xs text-gray-600">
-                            {data.count} resources • ${data.cost.toFixed(2)}
+                            {data.count} resources
                           </p>
                         </div>
                       </div>
@@ -459,27 +449,6 @@ export default function DashboardPage() {
               </p>
             )}
           </div>
-        </div>
-      )}
-
-      {/* Resources by Type - Improved */}
-      {stats && stats.by_type && Object.keys(stats.by_type).length > 0 && (
-        <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-lg">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Possible Savings by Type</h2>
-            <a
-              href="/dashboard/resources"
-              className="text-sm font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
-            >
-              View All <ArrowRight className="h-4 w-4" />
-            </a>
-          </div>
-          <CostByType
-            countByType={stats.by_type}
-            costByType={stats.cost_by_type}
-            icons={resourceIcons}
-            formatType={formatResourceType}
-          />
         </div>
       )}
 
@@ -590,29 +559,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Annual savings estimate (hidden for paywalled users — already shown in teaser) */}
-      {!isPaywalled && stats && stats.total_monthly_cost > 0 && (
-        <div className="relative overflow-hidden rounded-2xl border-2 border-green-300 bg-gradient-to-br from-green-50 to-emerald-100 p-8 shadow-xl">
-          <div className="absolute top-0 right-0 h-40 w-40 bg-green-300 rounded-full blur-3xl opacity-20"></div>
-
-          <div className="relative z-10 flex items-center gap-6">
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-green-600 to-emerald-600 shadow-lg">
-              <TrendingDown className="h-10 w-10 text-white" />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-green-900 mb-2">
-                Potential Annual Savings
-              </h3>
-              <p className="text-5xl font-extrabold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
-                ${(stats.total_annual_cost || 0).toFixed(2)}
-              </p>
-              <p className="mt-2 text-green-700 font-medium">
-                💰 By acting on every resource detected
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
