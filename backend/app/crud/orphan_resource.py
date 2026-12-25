@@ -220,10 +220,13 @@ async def get_orphan_resource_statistics(
     resources = result.scalars().all()
 
     by_type: dict[str, int] = {}
+    cost_by_type: dict[str, float] = {}
     by_region: dict[str, int] = {}
     by_status: dict[str, int] = {}
     for resource in resources:
-        by_type[resource.resource_type] = by_type.get(resource.resource_type, 0) + 1
+        kind = resource.resource_type
+        by_type[kind] = by_type.get(kind, 0) + 1
+        cost_by_type[kind] = cost_by_type.get(kind, 0.0) + resource.estimated_monthly_cost
         by_region[resource.region] = by_region.get(resource.region, 0) + 1
         by_status[resource.status] = by_status.get(resource.status, 0) + 1
 
@@ -233,6 +236,7 @@ async def get_orphan_resource_statistics(
     return {
         "total_resources": len(resources),
         "by_type": by_type,
+        "cost_by_type": {kind: round(cost, 2) for kind, cost in cost_by_type.items()},
         "by_region": by_region,
         "by_status": by_status,
         "total_monthly_cost": round(total_monthly_cost, 2),

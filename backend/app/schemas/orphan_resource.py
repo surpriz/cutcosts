@@ -84,6 +84,8 @@ class OrphanResourceStats(BaseModel):
 
     total_resources: int
     by_type: dict[str, int]
+    # Monthly amount per resource type. Free: totals by type are on every plan.
+    cost_by_type: dict[str, float]
     by_region: dict[str, int]
     by_status: dict[str, int]
     total_monthly_cost: float

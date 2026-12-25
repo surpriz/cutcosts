@@ -58,12 +58,12 @@ export function PaywallOverlay({
           {resourceCount !== undefined && monthlyCost !== undefined && (
             <div className="rounded-xl bg-orange-50 border border-orange-200 px-4 py-2">
               <p className="text-sm font-bold text-orange-900">
-                {resourceCount} wasteful resource
-                {resourceCount !== 1 ? "s" : ""} detected
+                {resourceCount} resource
+                {resourceCount !== 1 ? "s" : ""} to review
               </p>
               <p className="text-xs text-orange-700 mt-0.5 flex items-center justify-center gap-1">
                 <TrendingDown className="h-3 w-3" />~{formatCost(monthlyCost)}
-                /month in waste
+                /month you could save
               </p>
             </div>
           )}
@@ -71,7 +71,7 @@ export function PaywallOverlay({
           <div>
             <p className="font-semibold text-gray-900 text-sm">{title}</p>
             <p className="text-xs text-gray-500 mt-1">
-              Upgrade to Pro to see resource IDs, names, costs, and take action
+              Upgrade to a paid plan to see resource IDs, names, costs, and take action
             </p>
           </div>
 
