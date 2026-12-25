@@ -6,7 +6,8 @@ import en from "../../../../messages/en.json";
 import fr from "../../../../messages/fr.json";
 import FindingsPage from "@/app/dashboard/findings/page";
 import { FindingCard } from "../FindingCard";
-import { findingsAPI, scansAPI } from "@/lib/api";
+import { PriorityActions } from "../PriorityActions";
+import { demoAPI, findingsAPI, scansAPI } from "@/lib/api";
 import type { ActionPage, PriorityAction } from "@/types/actions";
 import type { Finding, FindingDetail, FindingPreview } from "@/types/findings";
 
@@ -17,6 +18,7 @@ jest.mock("@/lib/api", () => ({
     changeFindingStatus: jest.fn(),
     correctResource: jest.fn(),
   },
+  demoAPI: { listFindings: jest.fn(), listPriorityActions: jest.fn() },
   scansAPI: { list: jest.fn().mockResolvedValue([]) },
 }));
 
@@ -390,5 +392,30 @@ describe("Priority actions page", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(screen.queryByText("Unattached EBS volume")).not.toBeInTheDocument();
+  });
+});
+
+describe("Public demo", () => {
+  const demoActions = demoAPI.listPriorityActions as jest.Mock;
+
+  it("shows the details, changes nothing and never reads the visitor's account", async () => {
+    actions.mockClear();
+    (scansAPI.list as jest.Mock).mockClear();
+    demoActions.mockResolvedValue(actionPage([action({ ...paid, fix_guidance: guidance })]));
+    show(<PriorityActions demo />);
+
+    expect(await screen.findByText("aws ec2 delete-volume --volume-id vol-0abc")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Acknowledge" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(screen.getByRole("textbox")).toBeDisabled();
+    expect(actions).not.toHaveBeenCalled();
+    expect(scansAPI.list).not.toHaveBeenCalled();
+  });
+
+  it("says so when no demo was seeded", async () => {
+    demoActions.mockRejectedValue(new Error("404"));
+    show(<PriorityActions demo />, "fr");
+    expect(await screen.findByText(fr.demo.unavailable)).toBeInTheDocument();
   });
 });

@@ -17,6 +17,7 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Noms de plans restants | `subscription_dependencies.py` (scans illimités si plan `free`) et les messages « Pro or Enterprise » de `subscription_service.py` : hors frontière des constats, à passer sur des capacités | V1-11 |
 | Interface sur `findings` | « Actions prioritaires » lit `findings`. Restent sur `orphan_resources` : tableau de bord, « Waste Detection », « Impact ». Les basculer, puis arrêter l'écriture legacy | V0-13 |
 | Compteur public et garantie | Pas encore codés. Ils doivent lire `services/savings.py` (`identified_savings`), qui exclut la démo, et jamais sommer `savings_ledger` directement | V1-11 pour la garantie |
+| Démo publique limitée aux actions | `/demo` ne montre que « Actions prioritaires ». Ajouter les autres écrans quand ils sont traduits et en euros. Les types de ressources s'y affichent encore bruts (« ebs volume ») | V1-12 |
 | Prérequis de correction en anglais seulement | `fix_guidance.prerequisites` n'a pas de version française, elle s'affiche en anglais sur l'écran « Actions prioritaires » | V1-12 |
 | Score après une modification | Changer un statut ou un environnement reclasse la liste tout de suite, mais le score attend le prochain scan complet | V1-02 |
 | Devise d'affichage | `organizations.display_currency` (EUR par défaut) n'est modifiable dans aucun écran | V1-11 |

@@ -53,6 +53,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.wake_expired_snoozes",
         "schedule": crontab(minute="*/15"),  # Every 15 minutes
     },
+    "refresh-demo-data": {
+        "task": "app.workers.tasks.refresh_demo_data",
+        "schedule": crontab(hour=3, minute=30),  # Every day at 3:30 AM UTC
+    },
     "update-pricing-cache": {
         "task": "app.workers.tasks.update_pricing_cache",
         "schedule": crontab(hour=2, minute=0),  # Every day at 2:00 AM UTC

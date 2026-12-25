@@ -10,6 +10,7 @@ from app.api.v1 import (
     admin_pricing,
     auth,
     chat,
+    demo,
     detection_rules,
     findings,
     gdpr,
@@ -32,6 +33,7 @@ api_router.include_router(aws_connection.router, prefix="/accounts", tags=["clou
 api_router.include_router(accounts.router, prefix="/accounts", tags=["cloud-accounts"])
 api_router.include_router(scans.router, prefix="/scans", tags=["scans"])
 api_router.include_router(actions.router, prefix="/actions", tags=["actions"])
+api_router.include_router(demo.router, prefix="/demo", tags=["demo"])
 api_router.include_router(findings.router, prefix="/findings", tags=["findings"])
 api_router.include_router(findings.assets_router, prefix="/assets", tags=["findings"])
 api_router.include_router(resources.router, prefix="/resources", tags=["resources"])

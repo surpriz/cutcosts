@@ -9,7 +9,11 @@ the AWS account, its resources and its bill are made up.
     python scripts/seed_demo.py              # create; refuses if it exists
     python scripts/seed_demo.py --reset      # delete, then create again
     python scripts/seed_demo.py --paid       # show the paid view (no Stripe)
+    python scripts/seed_demo.py --refresh    # rebuild with today's dates, same sign-in
     python scripts/seed_demo.py --delete
+
+``--refresh`` runs every night. It needs no password and does nothing when
+there is no demo organization, so it never creates the first one.
 
 It writes to the database of ``DATABASE_URL``.
 """
@@ -260,12 +264,12 @@ def _flaws() -> list[tuple[ControlSpec, FindingDraft]]:
 
 
 async def _create_tenant(
-    db: AsyncSession, email: str, password: str, now: datetime
+    db: AsyncSession, email: str, hashed_password: str, now: datetime
 ) -> tuple[User, ManagedClient, CloudAccount]:
     user = User(
         id=uuid.uuid4(),
         email=email,
-        hashed_password=get_password_hash(password),
+        hashed_password=hashed_password,
         full_name="Demo",
         is_active=True,
         email_verified=True,
@@ -383,12 +387,26 @@ async def seed_demo(
     """Create the demo organization and everything in it. Flushes."""
     if len(password) < MIN_PASSWORD_LENGTH:
         raise DemoSeedError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters")
+    return await _build(
+        db, email=email, hashed_password=get_password_hash(password), fx=fx, paid=paid, now=now
+    )
+
+
+async def _build(
+    db: AsyncSession,
+    *,
+    email: str,
+    hashed_password: str,
+    fx: FxRates,
+    paid: bool,
+    now: datetime | None,
+) -> Organization:
     if (await db.execute(select(User.id).where(User.email == email))).first():
         raise DemoSeedError(f"A user already has the address {email}")
 
     current = now or utcnow()
     earlier = current - timedelta(days=30)
-    user, client, account = await _create_tenant(db, email, password, current)
+    user, client, account = await _create_tenant(db, email, hashed_password, current)
     if paid:
         await _subscribe(db, user, current)
 
@@ -478,6 +496,43 @@ async def delete_demo(db: AsyncSession) -> int:
     return count
 
 
+async def refresh_demo(
+    db: AsyncSession, *, fx: FxRates, now: datetime | None = None
+) -> Organization | None:
+    """Rebuild the demo with today's dates. Same address, password and plan. Flushes.
+
+    Returns None, and changes nothing, when there is no demo organization.
+    """
+    owner = (
+        await db.execute(
+            select(User.id, User.email, User.hashed_password)
+            .join(Member, Member.user_id == User.id)
+            .join(Organization, Organization.id == Member.organization_id)
+            .where(Organization.is_demo.is_(True), Member.role == MemberRole.OWNER.value)
+            .order_by(Organization.created_at.desc())
+            .limit(1)
+        )
+    ).one_or_none()
+    if owner is None:
+        return None
+    paid = (
+        await db.execute(
+            select(UserSubscription.id)
+            .join(SubscriptionPlan, SubscriptionPlan.id == UserSubscription.plan_id)
+            .where(
+                UserSubscription.user_id == owner.id,
+                UserSubscription.status == "active",
+                SubscriptionPlan.has_finding_details.is_(True),
+            )
+            .limit(1)
+        )
+    ).first() is not None
+    await delete_demo(db)
+    return await _build(
+        db, email=owner.email, hashed_password=owner.hashed_password, fx=fx, paid=paid, now=now
+    )
+
+
 async def _run(args: argparse.Namespace) -> None:
     from app.core.database import AsyncSessionLocal, engine
     from app.services.fx_rates import current_fx_rates
@@ -487,6 +542,10 @@ async def _run(args: argparse.Namespace) -> None:
     try:
         # One transaction: a failed run leaves nothing behind.
         async with AsyncSessionLocal() as db, db.begin():
+            if args.refresh:
+                refreshed = await refresh_demo(db, fx=await current_fx_rates(db))
+                print(f"Demo refreshed: {refreshed.id if refreshed else 'none to refresh'}")
+                return
             if args.delete or args.reset:
                 print(f"Demo organizations deleted: {await delete_demo(db)}")
             if not args.delete:
@@ -508,6 +567,7 @@ def main() -> None:
     parser.add_argument("--paid", action="store_true", help="show the paid view, without Stripe")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--reset", action="store_true", help="delete, then create again")
+    group.add_argument("--refresh", action="store_true", help="rebuild with today's dates")
     group.add_argument("--delete", action="store_true", help="delete only")
     try:
         asyncio.run(_run(parser.parse_args()))

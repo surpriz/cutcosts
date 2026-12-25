@@ -26,6 +26,7 @@ from app.core.tenancy import scoped
 from app.domain.enums import ACTIVE_FINDING_STATUSES, RISK_ACTION_TYPES, ActionType, Severity
 from app.domain.money import DatedFxRates, Money, UnknownCurrencyError, convert
 from app.models.finding import Finding, Resource
+from app.models.organization import Organization
 from app.schemas.action import (
     ActionOut,
     ActionPage,
@@ -124,19 +125,12 @@ def _displayed(saving: Money, currency: str, fx: DatedFxRates) -> Money:
         return saving.rounded()
 
 
-@router.get("", response_model=ActionPage)
-async def list_actions(
-    db: DbSession,
-    organization: CurrentOrg,
-    user: CurrentUser,
-    paywall: Paywall,
-    limit: Annotated[int, Query(ge=1, le=100)] = 25,
-    offset: Annotated[int, Query(ge=0)] = 0,
+async def build_action_page(
+    db: AsyncSession, organization: Organization, *, details: bool, limit: int, offset: int
 ) -> ActionPage:
-    """What to do first, what it brings, and the latest health score."""
-    await wake_snoozes(db, organization.id)
+    """The ranked actions of one organization. Reads only, writes nothing."""
     actions = await list_priority_actions(db, organization.id)
-    if not paywall.can_view_details:
+    if not details:
         limit, offset = FREE_PREVIEW_ACTIONS, 0
     page = actions[offset : offset + limit]
 
@@ -157,7 +151,7 @@ async def list_actions(
         flaws = [rows[flaw.id] for flaw in action.closes]
         items.append(
             ActionOut(
-                finding=to_finding_out(finding, resource, control, paywall.can_view_details),
+                finding=to_finding_out(finding, resource, control, details),
                 closes=[
                     ClosedFlawOut(
                         control_id=flaw.control_id,
@@ -182,27 +176,13 @@ async def list_actions(
     client = await get_default_client(db, organization.id)
     score = await latest_health_score(db, client) if client else None
 
-    await audit.record(
-        db,
-        organization_id=organization.id,
-        actor=str(user.id),
-        action=audit.ACTIONS_LISTED,
-        details={
-            "limit": limit,
-            "offset": offset,
-            "returned": len(items),
-            "redacted": not paywall.can_view_details,
-        },
-    )
-    await db.commit()
-
     return ActionPage(
         items=items,
         total=len(actions),
         limit=limit,
         offset=offset,
-        redacted=not paywall.can_view_details,
-        hidden=0 if paywall.can_view_details else len(actions) - len(items),
+        redacted=not details,
+        hidden=0 if details else len(actions) - len(items),
         health_score=(
             HealthScoreOut(
                 score=score.score,
@@ -221,3 +201,33 @@ async def list_actions(
         flaws_by_severity=await _flaws_by_severity(db, organization.id),
         fx_date=fx.as_of if converted else None,
     )
+
+
+@router.get("", response_model=ActionPage)
+async def list_actions(
+    db: DbSession,
+    organization: CurrentOrg,
+    user: CurrentUser,
+    paywall: Paywall,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ActionPage:
+    """What to do first, what it brings, and the latest health score."""
+    await wake_snoozes(db, organization.id)
+    page = await build_action_page(
+        db, organization, details=paywall.can_view_details, limit=limit, offset=offset
+    )
+    await audit.record(
+        db,
+        organization_id=organization.id,
+        actor=str(user.id),
+        action=audit.ACTIONS_LISTED,
+        details={
+            "limit": page.limit,
+            "offset": page.offset,
+            "returned": len(page.items),
+            "redacted": page.redacted,
+        },
+    )
+    await db.commit()
+    return page

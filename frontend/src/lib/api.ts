@@ -810,6 +810,22 @@ export const findingsAPI = {
   },
 };
 
+/** Public demo (V0-19): the same lists on made-up data. No account, read only. */
+export const demoAPI = {
+  async listPriorityActions(
+    limit: number,
+    offset: number
+  ): Promise<import("@/types/actions").ActionPage> {
+    return fetchAPI(`/api/v1/demo/actions?limit=${limit}&offset=${offset}`);
+  },
+
+  async listFindings(
+    filters: import("@/types/findings").FindingFilters = {}
+  ): Promise<import("@/types/findings").FindingPage> {
+    return fetchAPI(`/api/v1/demo/findings${findingsQuery(filters)}`);
+  },
+};
+
 const api = {
   ...authAPI,
   ...accountsAPI,
