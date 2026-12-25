@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.findings import (
@@ -51,7 +51,13 @@ class _Saving:
     amount: Money
 
 
-async def _open_savings(db: AsyncSession, organization_id: uuid.UUID) -> list[_Saving]:
+def _of_account(cloud_account_id: uuid.UUID | None) -> list[ColumnElement[bool]]:
+    return [] if cloud_account_id is None else [Finding.cloud_account_id == cloud_account_id]
+
+
+async def _open_savings(
+    db: AsyncSession, organization_id: uuid.UUID, cloud_account_id: uuid.UUID | None
+) -> list[_Saving]:
     """Savings of the active findings, by resource type, kind of action and currency."""
     keys = (Resource.resource_type, Finding.action_type, Finding.currency)
     statement = (
@@ -66,6 +72,7 @@ async def _open_savings(db: AsyncSession, organization_id: uuid.UUID) -> list[_S
         .where(
             Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
             Finding.monthly_saving > 0,
+            *_of_account(cloud_account_id),
         )
         .group_by(*keys)
     )
@@ -95,12 +102,15 @@ def _by_resource_type(
     return sorted(lines, key=lambda x: (-(x.monthly_saving or Decimal("0")), x.resource_type))
 
 
-async def _flaws_by_severity(db: AsyncSession, organization_id: uuid.UUID) -> dict[str, int]:
+async def _flaws_by_severity(
+    db: AsyncSession, organization_id: uuid.UUID, cloud_account_id: uuid.UUID | None
+) -> dict[str, int]:
     statement = (
         scoped(select(Finding.severity, func.count()), Finding, organization_id)
         .where(
             Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
             Finding.action_type.in_([a.value for a in RISK_ACTION_TYPES]),
+            *_of_account(cloud_account_id),
         )
         .group_by(Finding.severity)
     )
@@ -126,12 +136,19 @@ def _displayed(saving: Money, currency: str, fx: DatedFxRates) -> Money:
 
 
 async def build_action_page(
-    db: AsyncSession, organization: Organization, *, details: bool, limit: int, offset: int
+    db: AsyncSession,
+    organization: Organization,
+    *,
+    details: bool,
+    limit: int,
+    offset: int,
+    cloud_account_id: uuid.UUID | None = None,
 ) -> ActionPage:
     """The ranked actions of one organization. Reads only, writes nothing."""
-    actions = await list_priority_actions(db, organization.id)
     if not details:
-        limit, offset = FREE_PREVIEW_ACTIONS, 0
+        # No filter on the preview: account by account, it would show more than 3 actions.
+        limit, offset, cloud_account_id = FREE_PREVIEW_ACTIONS, 0, None
+    actions = await list_priority_actions(db, organization.id, cloud_account_id)
     page = actions[offset : offset + limit]
 
     ids = [finding.id for action in page for finding in (action.lead, *action.closes)]
@@ -167,7 +184,7 @@ async def build_action_page(
             )
         )
 
-    savings = await _open_savings(db, organization.id)
+    savings = await _open_savings(db, organization.id, cloud_account_id)
     total_saving = _total([s.amount for s in savings], currency, fx)
     total_waste = _total(
         [s.amount for s in savings if s.action_type == ActionType.DELETE.value], currency, fx
@@ -198,7 +215,7 @@ async def build_action_page(
         total_monthly_saving=total_saving.amount if total_saving else None,
         total_monthly_waste=total_waste.amount if total_waste else None,
         saving_by_resource_type=_by_resource_type(savings, currency, fx),
-        flaws_by_severity=await _flaws_by_severity(db, organization.id),
+        flaws_by_severity=await _flaws_by_severity(db, organization.id, cloud_account_id),
         fx_date=fx.as_of if converted else None,
     )
 
@@ -211,11 +228,20 @@ async def list_actions(
     paywall: Paywall,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     offset: Annotated[int, Query(ge=0)] = 0,
+    cloud_account_id: uuid.UUID | None = None,
 ) -> ActionPage:
-    """What to do first, what it brings, and the latest health score."""
+    """What to do first, what it brings, and the latest health score.
+
+    The score always covers every account of the organization.
+    """
     await wake_snoozes(db, organization.id)
     page = await build_action_page(
-        db, organization, details=paywall.can_view_details, limit=limit, offset=offset
+        db,
+        organization,
+        details=paywall.can_view_details,
+        limit=limit,
+        offset=offset,
+        cloud_account_id=cloud_account_id,
     )
     await audit.record(
         db,
@@ -223,6 +249,7 @@ async def list_actions(
         actor=str(user.id),
         action=audit.ACTIONS_LISTED,
         details={
+            "cloud_account_id": str(cloud_account_id) if cloud_account_id else None,
             "limit": page.limit,
             "offset": page.offset,
             "returned": len(page.items),

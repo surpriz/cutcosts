@@ -9,6 +9,7 @@ import { FindingCard } from "@/components/findings/FindingCard";
 import { SavingsByType } from "@/components/findings/SavingsByType";
 import { demoAPI, findingsAPI } from "@/lib/api";
 import { STATUS_VIEWS, type StatusView } from "@/lib/findings";
+import { useAccountStore } from "@/stores/useAccountStore";
 import { useScanStore } from "@/stores/useScanStore";
 import type { ActionPage, PriorityAction } from "@/types/actions";
 import type { Finding, FindingPage } from "@/types/findings";
@@ -45,6 +46,10 @@ export function PriorityActions({ demo = false }: { demo?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
+  const { accounts, fetchAccounts } = useAccountStore();
+  const [accountId, setAccountId] = useState("");
+  const severalAccounts = !demo && accounts.length > 1;
+
   const { scans, fetchScans } = useScanStore();
   // The store may hold the scans of a signed-in visitor: not those of the demo.
   const scanning =
@@ -59,11 +64,18 @@ export function PriorityActions({ demo = false }: { demo?: boolean }) {
     setFailed(false);
     try {
       const api = demo ? demoAPI : findingsAPI;
-      const actions = view === "active" ? await api.listPriorityActions(PAGE_SIZE, offset) : null;
+      const account = accountId || undefined;
+      const actions =
+        view !== "active"
+          ? null
+          : demo
+            ? await demoAPI.listPriorityActions(PAGE_SIZE, offset)
+            : await findingsAPI.listPriorityActions(PAGE_SIZE, offset, account);
       const result =
         actions ??
         (await api.listFindings({
           status: [...STATUS_VIEWS[view]],
+          ...(account && { cloud_account_id: account }),
           limit: PAGE_SIZE,
           offset,
         }));
@@ -80,15 +92,17 @@ export function PriorityActions({ demo = false }: { demo?: boolean }) {
     } finally {
       if (request === lastRequest.current) setLoading(false);
     }
-  }, [demo, view, offset]);
+  }, [demo, view, offset, accountId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   useEffect(() => {
-    if (!demo) void fetchScans();
-  }, [demo, fetchScans]);
+    if (demo) return;
+    void fetchScans();
+    void fetchAccounts();
+  }, [demo, fetchScans, fetchAccounts]);
 
   // A running scan stores findings as it goes: show them without waiting for
   // its end, then reload once more for the last ones and the new score.
@@ -122,6 +136,32 @@ export function PriorityActions({ demo = false }: { demo?: boolean }) {
           <RefreshCw className="h-4 w-4 animate-spin" />
           {tActions("scanning")}
         </p>
+      )}
+
+      {/* The free preview covers the whole organization: no filter there. */}
+      {severalAccounts && page && !page.redacted && (
+        <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-700">
+          {tActions("account.label")}
+          <select
+            value={accountId}
+            onChange={(event) => {
+              setAccountId(event.target.value);
+              setOffset(0);
+              setView("active"); // the totals above follow the actions tab
+            }}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 font-normal"
+          >
+            <option value="">{tActions("account.all")}</option>
+            {accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.account_name}
+              </option>
+            ))}
+          </select>
+          {accountId && (
+            <span className="font-normal text-gray-600">{tActions("account.scoreNote")}</span>
+          )}
+        </label>
       )}
 
       {summary && <ActionsSummary page={summary} />}
@@ -199,6 +239,11 @@ export function PriorityActions({ demo = false }: { demo?: boolean }) {
                 key={`${finding.id}:${finding.redacted ? "" : finding.owner}:${finding.environment}:${finding.status}`}
                 finding={finding}
                 action={action}
+                accountName={
+                  severalAccounts
+                    ? accounts.find((a) => a.id === finding.cloud_account_id)?.account_name
+                    : undefined
+                }
                 readOnly={demo}
                 onStatusChanged={() => void load()}
                 onResourceCorrected={() => void load()}

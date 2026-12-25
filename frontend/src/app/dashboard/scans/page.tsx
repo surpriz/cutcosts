@@ -5,6 +5,7 @@ import { useAccountStore } from "@/stores/useAccountStore";
 import { useScanStore } from "@/stores/useScanStore";
 import { ScanProgressModal } from "@/components/dashboard/ScanProgressModal";
 import { NoWasteNotice } from "@/components/scans/NoWasteNotice";
+import { ScanIssueNotice } from "@/components/scans/ScanIssueNotice";
 import { scansAPI } from "@/lib/api";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import Link from "next/link";
@@ -653,16 +654,7 @@ function ScanRow({ scan, onViewProgress }: any) {
         </div>
       )}
 
-      {/* Error message */}
-      {scan.error_message && (
-        <div className="mt-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-600">
-          <div className="flex items-center gap-2">
-            <XCircle className="h-4 w-4" />
-            <span className="font-semibold">Scan failed</span>
-          </div>
-          <p className="ml-6 mt-1">{scan.error_message}</p>
-        </div>
-      )}
+      <ScanIssueNotice scan={scan} />
     </div>
   );
 }

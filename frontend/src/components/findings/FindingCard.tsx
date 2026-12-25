@@ -39,6 +39,8 @@ const STATUS_STYLE: Record<Finding["status"], string> = {
 };
 
 interface FindingCardProps {
+  /** Set when the user has several accounts. */
+  accountName?: string;
   finding: Finding;
   /** Set in the action list: amount in the organization's currency, flaws closed. */
   action?: PriorityAction;
@@ -58,6 +60,7 @@ export function FindingCard({
   onStatusChanged,
   onResourceCorrected,
   readOnly = false,
+  accountName,
 }: FindingCardProps) {
   const t = useTranslations("findings");
   const tAction = useTranslations("priorityActions");
@@ -143,6 +146,7 @@ export function FindingCard({
             </span>
             <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
               {t(`actionType.${finding.action_type}`)} · {finding.control_id}
+              {accountName && ` · ${accountName}`}
             </span>
             <span
               className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[finding.status]}`}

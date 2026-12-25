@@ -229,47 +229,23 @@ const resourceIcons: Record<ResourceType, any> = {
   cloud_sql_idle: Database,
 };
 
-// Confidence level badge component
-const ConfidenceLevelBadge = ({ level }: { level?: string }) => {
-  if (!level) return null;
+// The scanner derives this level from the age of the resource alone.
+const AGE_LABELS: Record<string, string> = {
+  critical: "Very old",
+  high: "Old",
+  medium: "Recent",
+  low: "New",
+};
 
-  const config = {
-    critical: {
-      emoji: '🔴',
-      label: 'Critical',
-      bgColor: 'bg-red-100',
-      textColor: 'text-red-800',
-      borderColor: 'border-red-300',
-    },
-    high: {
-      emoji: '🟠',
-      label: 'High',
-      bgColor: 'bg-orange-100',
-      textColor: 'text-orange-800',
-      borderColor: 'border-orange-300',
-    },
-    medium: {
-      emoji: '🟡',
-      label: 'Medium',
-      bgColor: 'bg-yellow-100',
-      textColor: 'text-yellow-800',
-      borderColor: 'border-yellow-300',
-    },
-    low: {
-      emoji: '🟢',
-      label: 'Low',
-      bgColor: 'bg-green-100',
-      textColor: 'text-green-800',
-      borderColor: 'border-green-300',
-    },
-  };
-
-  const conf = config[level as keyof typeof config] || config.low;
-
+const AgeBadge = ({ level }: { level?: string }) => {
+  const label = level && AGE_LABELS[level];
+  if (!label) return null;
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${conf.bgColor} ${conf.textColor} ${conf.borderColor}`}>
-      <span>{conf.emoji}</span>
-      <span>{conf.label}</span>
+    <span
+      title="Based on the age of the resource, not on its cost or risk"
+      className="inline-flex items-center rounded-full border border-gray-300 bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700"
+    >
+      {label}
     </span>
   );
 };
@@ -645,8 +621,8 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
             <div className="mt-2 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 text-sm text-gray-500">
                 <span>ID: {resource.resource_id}</span>
-                {/* Confidence Level Badge */}
-                <ConfidenceLevelBadge level={resource.resource_metadata?.confidence_level} />
+                {/* Age badge */}
+                <AgeBadge level={resource.resource_metadata?.confidence_level} />
               </div>
 
               {/* Orphan reason - why is this resource orphaned? */}
@@ -1273,18 +1249,18 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
                       {/* Confidence level */}
                       {resource.resource_metadata?.confidence_level && (
                         <div className={`flex items-center gap-2 ${
-                          resource.resource_metadata.confidence_level === 'critical' ? 'text-red-900 font-bold' :
+                          resource.resource_metadata.confidence_level === 'critical' ? 'text-green-700' :
                           resource.resource_metadata.confidence_level === 'high' ? 'text-green-700' :
                           resource.resource_metadata.confidence_level === 'medium' ? 'text-yellow-700' :
                           'text-gray-700'
                         }`}>
                           <span className="font-semibold">
-                            {resource.resource_metadata.confidence_level === 'critical' ? '🚨' :
+                            {resource.resource_metadata.confidence_level === 'critical' ? '✓' :
                              resource.resource_metadata.confidence_level === 'high' ? '✓' :
                              resource.resource_metadata.confidence_level === 'medium' ? '◐' : '○'}
                           </span>
                           <span className="capitalize">
-                            {resource.resource_metadata.confidence_level === 'critical' ? '🔥 CRITICAL' : resource.resource_metadata.confidence_level} confidence level
+                            {resource.resource_metadata.confidence_level === 'critical' ? 'very high' : resource.resource_metadata.confidence_level} confidence level
                           </span>
                         </div>
                       )}
