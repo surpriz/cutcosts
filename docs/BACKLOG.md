@@ -16,6 +16,7 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Détections AWS legacy hors AWS-14 à AWS-19 | ~50 types (gp2→gp3, NAT, RDS, S3, Lambda…) restent dans `orphan_resources` seulement. À rattacher contrôle par contrôle, avec un `ControlSpec` et un `fix_guidance` | V1-01 |
 | Noms de plans restants | `subscription_dependencies.py` (scans illimités si plan `free`) et les messages « Pro or Enterprise » de `subscription_service.py` : hors frontière des constats, à passer sur des capacités | V1-11 |
 | Interface sur `findings` | « Actions prioritaires » lit `findings`. Restent sur `orphan_resources` : tableau de bord, « Waste Detection », « Impact ». Les basculer, puis arrêter l'écriture legacy | V0-13 |
+| Compteur public et garantie | Pas encore codés. Ils doivent lire `services/savings.py` (`identified_savings`), qui exclut la démo, et jamais sommer `savings_ledger` directement | V1-11 pour la garantie |
 | Prérequis de correction en anglais seulement | `fix_guidance.prerequisites` n'a pas de version française, elle s'affiche en anglais sur l'écran « Actions prioritaires » | V1-12 |
 | Score après une modification | Changer un statut ou un environnement reclasse la liste tout de suite, mais le score attend le prochain scan complet | V1-02 |
 | Devise d'affichage | `organizations.display_currency` (EUR par défaut) n'est modifiable dans aucun écran | V1-11 |

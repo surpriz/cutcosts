@@ -88,7 +88,6 @@ async def store_health_score(
             Finding.organization_id == client.organization_id,
             Finding.cloud_account_id.in_(_scored_accounts(client)),
             Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
-            Finding.is_demo.is_(False),
         )
     )
     scored = [

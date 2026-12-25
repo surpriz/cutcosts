@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import MemberRole, OrganizationType
@@ -29,6 +29,15 @@ async def get_organization_for_user(db: AsyncSession, user_id: uuid.UUID) -> Org
         .limit(1)
     )
     return result.scalar_one_or_none()
+
+
+def demo_user_ids() -> Select[tuple[uuid.UUID]]:
+    """Ids of the users of demo organizations, to leave out of real statistics."""
+    return (
+        select(Member.user_id)
+        .join(Organization, Organization.id == Member.organization_id)
+        .where(Organization.is_demo.is_(True))
+    )
 
 
 async def get_membership(

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_org, get_db
+from app.api.deps import get_current_org, get_real_org, get_db
 from app.core.rate_limit import scan_limit
 from app.core.paywall_dependencies import get_paywall_context
 from app.core.tenancy import get_owned_or_404
@@ -103,7 +103,7 @@ async def create_scan(
     response: Response,
     scan_in: ScanCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    organization: Annotated[Organization, Depends(get_current_org)],
+    organization: Annotated[Organization, Depends(get_real_org)],
 ) -> Scan:
     """
     Create a new scan job for a cloud account.
@@ -207,7 +207,7 @@ async def create_inventory_scan(
     response: Response,
     scan_request: InventoryScanRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    organization: Annotated[Organization, Depends(get_current_org)],
+    organization: Annotated[Organization, Depends(get_real_org)],
 ) -> Scan:
     """
     Create a new inventory scan job for Cost Optimization Hub.

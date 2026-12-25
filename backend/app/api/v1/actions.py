@@ -64,7 +64,6 @@ async def _open_savings(db: AsyncSession, organization_id: uuid.UUID) -> list[_S
         )
         .where(
             Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
-            Finding.is_demo.is_(False),
             Finding.monthly_saving > 0,
         )
         .group_by(*keys)
@@ -101,7 +100,6 @@ async def _flaws_by_severity(db: AsyncSession, organization_id: uuid.UUID) -> di
         .where(
             Finding.status.in_([s.value for s in ACTIVE_FINDING_STATUSES]),
             Finding.action_type.in_([a.value for a in RISK_ACTION_TYPES]),
-            Finding.is_demo.is_(False),
         )
         .group_by(Finding.severity)
     )

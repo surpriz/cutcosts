@@ -23,15 +23,14 @@ OFF = ("scan_unattached_volumes", REGION)
 
 
 @pytest.mark.parametrize(
-    ("failed_control", "incomplete", "disabled", "is_demo", "stored"),
+    ("failed_control", "incomplete", "disabled", "stored"),
     [
-        (False, set(), set(), False, True),
-        (False, {OFF}, {OFF}, False, True),
-        (True, set(), set(), False, False),
-        (False, {DENIED}, set(), False, False),
-        (False, set(), set(), True, False),
+        (False, set(), set(), True),
+        (False, {OFF}, {OFF}, True),
+        (True, set(), set(), False),
+        (False, {DENIED}, set(), False),
     ],
-    ids=["complete", "detection-turned-off", "control-failed", "legacy-denied", "demo"],
+    ids=["complete", "detection-turned-off", "control-failed", "legacy-denied"],
 )
 async def test_score_only_after_a_complete_scan(
     db_session: AsyncSession,
@@ -39,12 +38,11 @@ async def test_score_only_after_a_complete_scan(
     failed_control: bool,
     incomplete: set[tuple[str, str]],
     disabled: set[tuple[str, str]],
-    is_demo: bool,
     stored: bool,
 ) -> None:
     tenant = await make_tenant(db_session, "a@example.com")
     tenant.account.regions = [REGION]
-    scan = Scan(cloud_account_id=tenant.account.id, is_demo=is_demo)
+    scan = Scan(cloud_account_id=tenant.account.id)
     db_session.add(scan)
     await db_session.commit()
 

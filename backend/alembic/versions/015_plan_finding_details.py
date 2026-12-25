@@ -1,7 +1,7 @@
 """Free / paid boundary carried by the plan
 
-Revision ID: 014_plan_finding_details
-Revises: 013_fx_rates_and_cloud_bills
+Revision ID: 015_plan_finding_details
+Revises: 014_separate_demo_data
 Create Date: 2026-12-25
 
 Adds ``subscription_plans.has_finding_details``: the plan shows resource names,
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "014_plan_finding_details"
-down_revision: Union[str, None] = "013_fx_rates_and_cloud_bills"
+revision: str = "015_plan_finding_details"
+down_revision: Union[str, None] = "014_separate_demo_data"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { BackToTop } from "@/components/layout/BackToTop";
+import { DemoBanner } from "@/components/layout/DemoBanner";
 
 export default function DashboardRoutesLayout({
   children,
@@ -9,6 +10,7 @@ export default function DashboardRoutesLayout({
 }) {
   return (
     <>
+      <DemoBanner />
       {children}
       <BackToTop />
     </>
