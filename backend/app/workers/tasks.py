@@ -866,7 +866,6 @@ async def _run_scan(
                         completed_at=scan.completed_at.strftime("%d/%m/%Y %H:%M") if scan.completed_at else "N/A",
                         total_resources_scanned=total_resources,
                         orphan_resources_found=len(all_orphans),
-                        estimated_monthly_waste=total_waste,
                         regions_scanned=regions_to_scan,
                     )
 
@@ -1692,7 +1691,6 @@ async def _run_scan(
                         completed_at=scan.completed_at.strftime("%d/%m/%Y %H:%M") if scan.completed_at else "N/A",
                         total_resources_scanned=total_resources,
                         orphan_resources_found=len(all_orphans),
-                        estimated_monthly_waste=total_waste,
                         regions_scanned=regions_to_scan,
                     )
 
@@ -1750,7 +1748,6 @@ async def _run_scan(
                         completed_at=scan.completed_at.strftime("%d/%m/%Y %H:%M") if scan.completed_at else "N/A",
                         total_resources_scanned=0,
                         orphan_resources_found=0,
-                        estimated_monthly_waste=0.0,
                         regions_scanned=regions_to_scan,
                     )
 
@@ -1825,7 +1822,6 @@ async def _run_scan(
                         completed_at=scan.completed_at.strftime("%d/%m/%Y %H:%M") if scan.completed_at else "N/A",
                         total_resources_scanned=total_resources,
                         orphan_resources_found=len(all_orphans),
-                        estimated_monthly_waste=total_waste,
                         regions_scanned=["global"],
                     )
 

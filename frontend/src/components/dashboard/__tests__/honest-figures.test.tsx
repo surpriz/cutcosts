@@ -1,47 +1,41 @@
 import "@testing-library/jest-dom";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { render, screen } from "@testing-library/react";
-import { CostByType } from "../CostByType";
+import { render } from "@testing-library/react";
 import { WasteTeaserBanner } from "../WasteTeaserBanner";
 import { PaywallOverlay } from "@/components/subscription/PaywallOverlay";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 describe("dashboard figures", () => {
-  it("ranks types by money, with their amount, not by number of resources", () => {
-    render(
-      <CostByType
-        countByType={{ snapshot: 3, volume: 1 }}
-        costByType={{ snapshot: 25, volume: 75 }}
-        icons={{}}
-        formatType={(type) => type}
-      />
-    );
-    const [first, second] = screen.getAllByRole("listitem");
-    expect(first).toHaveTextContent("volume1 resource$75.00/mo75.0% of possible savings");
-    expect(second).toHaveTextContent("snapshot3 resources$25.00/mo25.0% of possible savings");
-  });
-
-  it("does not divide by zero when nothing can be saved", () => {
-    render(<CostByType countByType={{ a: 1 }} costByType={{ a: 0 }} icons={{}} formatType={String} />);
-    expect(screen.getByRole("listitem")).toHaveTextContent("0.0% of possible savings");
-  });
-
   it("draws no made-up trend", () => {
     const page = readFileSync(join(process.cwd(), "src/app/dashboard/page.tsx"), "utf8");
     expect(page).not.toMatch(/Math\.random|sparkline|\+1 this week/i);
   });
 
+  it("leaves every savings total to the priority actions", () => {
+    const pages = ["page", "resources/page", "cost-intelligence/page", "scans/page", "impact/page"]
+      .map((name) => `src/app/dashboard/${name}.tsx`)
+      .concat("src/components/onboarding/ReviewResultsStep.tsx");
+    for (const path of pages) {
+      const source = readFileSync(join(process.cwd(), path), "utf8");
+      expect([path, source.match(/(stats|summary|scan)\??\.(potential_\w*savings|\w*monthly_waste)/)]).toEqual([path, null]);
+    }
+    const legacyTotals = ["page", "resources/page"].map((name) =>
+      readFileSync(join(process.cwd(), `src/app/dashboard/${name}.tsx`), "utf8")
+    );
+    expect(legacyTotals.join()).not.toMatch(/stats\??\.total_(monthly|annual)_cost/);
+  });
+
   it("names no retired plan and does not call every saving waste", () => {
     const { container } = render(
       <>
-        <PaywallOverlay isLocked resourceCount={6} monthlyCost={508}>
+        <PaywallOverlay isLocked resourceCount={6}>
           <p />
         </PaywallOverlay>
-        <WasteTeaserBanner resourceCount={6} monthlyCost={508} byType={{ volume: 6 }} />
+        <WasteTeaserBanner resourceCount={6} byType={{ volume: 6 }} />
       </>
     );
-    expect(container).not.toHaveTextContent(/\bPro\b|waste|orphan/i);
+    expect(container).not.toHaveTextContent(/\bPro\b|waste|orphan|\$/i);
   });
 });

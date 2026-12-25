@@ -7,13 +7,13 @@ import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { useDialog } from "@/hooks/useDialog";
 import { PaywallOverlay } from "@/components/subscription";
+import { EstimateNotice } from "@/components/findings/EstimateNotice";
 import {
   Filter,
   RefreshCw,
   Eye,
   EyeOff,
   Trash2,
-  DollarSign,
   HardDrive,
   Wifi,
   Camera,
@@ -362,7 +362,7 @@ export default function ResourcesPage() {
             <span className="text-3xl">💸</span> Waste Detection
           </h1>
           <p className="mt-1 md:mt-2 text-sm md:text-base text-gray-600">
-            Resources wasting money unnecessarily - take immediate action to delete or ignore them
+            Everything the last scan suggests checking, with rough estimates
           </p>
         </div>
         <button
@@ -376,7 +376,7 @@ export default function ResourcesPage() {
 
       {/* Stats */}
       {stats && (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 sm:grid-cols-2">
           <StatCard
             title="Total Resources"
             value={stats.total_resources}
@@ -389,20 +389,10 @@ export default function ResourcesPage() {
             icon={Eye}
             color="green"
           />
-          <StatCard
-            title="Possible Savings / Month"
-            value={`$${stats.total_monthly_cost.toFixed(2)}`}
-            icon={DollarSign}
-            color="orange"
-          />
-          <StatCard
-            title="Possible Savings / Year"
-            value={`$${stats.total_annual_cost.toFixed(2)}`}
-            icon={DollarSign}
-            color="red"
-          />
         </div>
       )}
+
+      <EstimateNotice />
 
       {/* Visual Overview Charts */}
       <ResourceChartsSection
@@ -533,7 +523,6 @@ export default function ResourcesPage() {
         <PaywallOverlay
           isLocked={isPaywalled}
           resourceCount={stats?.total_resources}
-          monthlyCost={stats?.total_monthly_cost}
           title="Upgrade to see individual resource details"
         >
           <div className="space-y-4">

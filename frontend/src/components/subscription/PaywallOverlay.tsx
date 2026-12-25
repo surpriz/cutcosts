@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, ArrowRight, TrendingDown } from "lucide-react";
+import { Lock, ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
@@ -8,21 +8,14 @@ interface PaywallOverlayProps {
   children: React.ReactNode;
   isLocked: boolean;
   resourceCount?: number;
-  monthlyCost?: number;
   title?: string;
   compact?: boolean;
-}
-
-function formatCost(amount: number): string {
-  if (amount >= 1000) return `$${(amount / 1000).toFixed(1)}k`;
-  return `$${amount.toFixed(0)}`;
 }
 
 export function PaywallOverlay({
   children,
   isLocked,
   resourceCount,
-  monthlyCost,
   title = "Upgrade to see full details",
   compact = false,
 }: PaywallOverlayProps) {
@@ -55,15 +48,11 @@ export function PaywallOverlay({
             <Lock className="h-5 w-5 text-white" />
           </div>
 
-          {resourceCount !== undefined && monthlyCost !== undefined && (
+          {resourceCount !== undefined && (
             <div className="rounded-xl bg-orange-50 border border-orange-200 px-4 py-2">
               <p className="text-sm font-bold text-orange-900">
                 {resourceCount} resource
                 {resourceCount !== 1 ? "s" : ""} to review
-              </p>
-              <p className="text-xs text-orange-700 mt-0.5 flex items-center justify-center gap-1">
-                <TrendingDown className="h-3 w-3" />~{formatCost(monthlyCost)}
-                /month you could save
               </p>
             </div>
           )}

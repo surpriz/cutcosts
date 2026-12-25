@@ -29,23 +29,6 @@ export const CONFIDENCE_COLORS = {
 };
 
 /**
- * Calculate cost by resource type
- */
-export function calculateCostByType(
-  stats: OrphanResourceStats | null
-): Array<{ type: string; cost: number; count: number }> {
-  // From the totals, which every plan gets: single costs are masked when free.
-  return Object.entries(stats?.cost_by_type ?? {})
-    .map(([type, cost]) => ({
-      type: formatResourceType(type),
-      cost,
-      count: stats?.by_type[type] ?? 0,
-    }))
-    .sort((a, b) => b.cost - a.cost)
-    .slice(0, 10); // Top 10
-}
-
-/**
  * Calculate confidence level distribution
  */
 export function calculateConfidenceLevelDistribution(
