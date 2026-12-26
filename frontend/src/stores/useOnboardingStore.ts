@@ -3,7 +3,7 @@
  */
 
 import { create } from "zustand";
-import { persist, StateStorage } from "zustand/middleware";
+import { createJSONStorage, persist, StateStorage } from "zustand/middleware";
 import {
   OnboardingStep,
   OnboardingProgress,
@@ -186,7 +186,7 @@ export const useOnboardingStore = create<OnboardingState>()(
     }),
     {
       name: "cloudwaste-onboarding", // Base key (will be scoped by user ID)
-      storage: createUserScopedStorage("cloudwaste-onboarding"),
+      storage: createJSONStorage(() => createUserScopedStorage("cloudwaste-onboarding")),
       version: 1,
     }
   )
