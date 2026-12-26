@@ -1,4 +1,4 @@
-import { adviceFor, looksUnused } from "../advice";
+import { adviceFor, isMinor, looksUnused } from "../advice";
 import type { OrphanResource } from "@/types";
 
 const resource = (resource_type: string, resource_metadata: object | null) =>
@@ -31,5 +31,16 @@ describe("advice", () => {
       expect(looksUnused(unused)).toBe(true);
       expect(adviceFor(unused)).toMatch(/Check with its owner.*back up.*then delete it/);
     }
+  });
+
+  it("does not contradict itself about a function nobody called", () => {
+    const advice = adviceFor(resource("lambda_function", { orphan_type: "zero_invocations" }));
+    expect(advice).toMatch(/Ask its owner/);
+    expect(advice).not.toMatch(/Nothing shows|delete/);
+  });
+
+  it("never takes a hidden amount for a small one", () => {
+    const saving = (estimated_monthly_cost: number | null) => isMinor({ estimated_monthly_cost });
+    expect([0, 0.99, 1, 154, null].map(saving)).toEqual([true, true, false, false, false]);
   });
 });

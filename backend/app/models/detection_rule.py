@@ -356,23 +356,7 @@ DEFAULT_DETECTION_RULES = {
         "detect_missing_s3_endpoint": True,  # Flag if S3 VPC Endpoint missing
         "detect_missing_dynamodb_endpoint": True,  # Flag if DynamoDB VPC Endpoint missing
 
-        # Scenario 9: Dev/Test unused hours (CloudWatch hourly pattern)
-        "detect_dev_test_unused_hours": True,  # Analyze hourly traffic patterns for dev/test NAT GW
-        "business_hours_start": 8,  # 8 AM
-        "business_hours_end": 18,  # 6 PM
-        "business_days": [0, 1, 2, 3, 4],  # Monday-Friday (0=Monday)
-        "business_hours_traffic_threshold": 90.0,  # >90% traffic during business hours = scheduling candidate
-        "dev_test_pattern_lookback_days": 7,  # Analyze last 7 days of hourly patterns
-        "nonprod_env_tags": ["Environment", "Env", "Stage"],  # Tags to check
-        "nonprod_env_values": ["dev", "development", "test", "testing", "staging", "qa"],  # Non-prod values
-
-        # Scenario 10: Obsolete after migration (CloudWatch trend analysis)
-        "detect_obsolete_migration": True,  # Detect NAT GW with traffic drop >90%
-        "traffic_drop_threshold_percent": 90.0,  # >90% traffic drop = likely obsolete
-        "migration_baseline_days": 90,  # Compare J-90 to J-60 (baseline) vs J-7 to J-0 (current)
-        "migration_min_age_days": 90,  # Only analyze NAT GW older than 90 days
-
-        "description": "AWS NAT Gateways - 10 waste scenarios (100% coverage): no routes, zero traffic, unassociated routes, no IGW, public subnet, redundant same AZ, low traffic, VPC Endpoint candidates, dev/test business hours, obsolete after migration",
+        "description": "AWS NAT Gateways - 7 waste scenarios: no routes, zero traffic, unassociated routes, no IGW, redundant same AZ, low traffic, VPC Endpoint candidates",
     },
     # Azure Load Balancer & Application Gateway - 10 Waste Detection Scenarios
     "load_balancer_no_backend_instances": {

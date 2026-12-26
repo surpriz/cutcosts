@@ -5222,20 +5222,19 @@ class AWSProvider(CloudProviderBase):
 
                         if not tags and age_days >= min_age_days:
                             state = instance['State']['Name']
-                            monthly_cost = self._estimate_ec2_instance_cost(instance_type) if state == 'running' else 0
 
                             orphans.append(OrphanResourceData(
                                 resource_type="ec2_instance_untagged",
                                 resource_id=instance_id,
                                 resource_name=instance_id,
                                 region=region,
-                                estimated_monthly_cost=round(monthly_cost, 2),
+                                estimated_monthly_cost=0.0,  # a tag saves nothing by itself
                                 resource_metadata={
                                     'instance_type': instance_type,
                                     'state': state,
                                     'age_days': age_days,
                                     'has_tags': False,
-                                    'recommendation': 'Add cost allocation tags or review for deletion',
+                                    'recommendation': 'Add an owner tag, so that someone can say what this instance is for',
                                     'confidence': 'high',
                                     'scenario': 'ec2_instance_untagged'
                                 }
@@ -6878,321 +6877,21 @@ class AWSProvider(CloudProviderBase):
     async def scan_nat_gateway_dev_test_unused_hours(
         self, region: str, detection_rules: dict | None = None
     ) -> list[OrphanResourceData]:
+        """Nothing to report: a NAT gateway cannot be stopped at night.
+
+        Deleting and recreating it every day changes its routes and its address.
         """
-        Scan for dev/test NAT Gateways with traffic only during business hours (Scenario 9).
-
-        Analyzes hourly traffic patterns to detect NAT GW that could be scheduled:
-        - Checks for Environment=dev/test/staging tags
-        - Analyzes CloudWatch hourly metrics over 7 days
-        - Calculates % of traffic during business hours (8AM-6PM Mon-Fri)
-        - Flags if >90% traffic during business hours (scheduling opportunity)
-
-        Args:
-            region: AWS region to scan
-            detection_rules: Optional detection configuration
-
-        Returns:
-            List of dev/test NAT gateways with business-hours-only traffic
-        """
-        orphans: list[OrphanResourceData] = []
-
-        # Use provided rules or defaults
-        if detection_rules is None:
-            from app.models.detection_rule import DEFAULT_DETECTION_RULES
-
-            detection_rules = DEFAULT_DETECTION_RULES.get("nat_gateway", {})
-
-        # Check if detection is enabled
-        if not detection_rules.get("detect_dev_test_unused_hours", True):
-            return orphans
-
-        min_age_days = detection_rules.get("min_age_days", 7)
-        business_hours_start = detection_rules.get("business_hours_start", 8)
-        business_hours_end = detection_rules.get("business_hours_end", 18)
-        business_days = detection_rules.get("business_days", [0, 1, 2, 3, 4])  # Mon-Fri
-        business_hours_traffic_threshold = detection_rules.get("business_hours_traffic_threshold", 90.0)
-        dev_test_pattern_lookback_days = detection_rules.get("dev_test_pattern_lookback_days", 7)
-        nonprod_env_tags = detection_rules.get("nonprod_env_tags", ["Environment", "Env", "Stage"])
-        nonprod_env_values = detection_rules.get("nonprod_env_values", ["dev", "development", "test", "testing", "staging", "qa"])
-
-        try:
-            async with self.session.client("ec2", region_name=region) as ec2:
-                # Get all NAT Gateways
-                nat_response = await ec2.describe_nat_gateways(
-                    Filters=[{"Name": "state", "Values": ["available"]}]
-                )
-
-                async with self.session.client("cloudwatch", region_name=region) as cw:
-                    end_time = datetime.now(timezone.utc)
-                    start_time = end_time - timedelta(days=dev_test_pattern_lookback_days)
-
-                    for nat_gw in nat_response.get("NatGateways", []):
-                        nat_gw_id = nat_gw["NatGatewayId"]
-                        vpc_id = nat_gw.get("VpcId", "Unknown")
-                        created_at = nat_gw["CreateTime"]
-                        age_days = (end_time - created_at).days
-
-                        # Skip if too young
-                        if age_days < min_age_days:
-                            continue
-
-                        # Check if this is a dev/test environment
-                        tags = {tag["Key"]: tag["Value"] for tag in nat_gw.get("Tags", [])}
-                        is_nonprod = False
-                        environment_value = None
-
-                        for tag_key in nonprod_env_tags:
-                            if tag_key in tags:
-                                env_value = tags[tag_key].lower()
-                                if env_value in [v.lower() for v in nonprod_env_values]:
-                                    is_nonprod = True
-                                    environment_value = env_value
-                                    break
-
-                        # Skip if not non-prod
-                        if not is_nonprod:
-                            continue
-
-                        # Get hourly metrics (Period=3600 seconds = 1 hour)
-                        metrics_response = await cw.get_metric_statistics(
-                            Namespace="AWS/NATGateway",
-                            MetricName="BytesOutToDestination",
-                            Dimensions=[{"Name": "NatGatewayId", "Value": nat_gw_id}],
-                            StartTime=start_time,
-                            EndTime=end_time,
-                            Period=3600,  # 1 hour periods
-                            Statistics=["Sum"],
-                        )
-
-                        # Group traffic by hour of day and day of week
-                        from collections import defaultdict
-                        traffic_by_hour = defaultdict(list)
-                        business_hours_traffic = 0
-                        total_traffic = 0
-
-                        for dp in metrics_response.get("Datapoints", []):
-                            timestamp = dp["Timestamp"]
-                            bytes_value = dp["Sum"]
-                            total_traffic += bytes_value
-
-                            hour = timestamp.hour
-                            day_of_week = timestamp.weekday()  # 0=Monday, 6=Sunday
-
-                            traffic_by_hour[hour].append(bytes_value)
-
-                            # Check if this is business hours
-                            if day_of_week in business_days and business_hours_start <= hour < business_hours_end:
-                                business_hours_traffic += bytes_value
-
-                        # Skip if no traffic
-                        if total_traffic == 0:
-                            continue
-
-                        # Calculate business hours percentage
-                        business_hours_percent = (business_hours_traffic / total_traffic) * 100
-
-                        # Skip if not concentrated in business hours
-                        if business_hours_percent < business_hours_traffic_threshold:
-                            continue
-
-                        # Calculate potential savings
-                        # NAT GW charged 24/7 ($32.40/month)
-                        # Business hours only: 50 hours/week = ~30% of time
-                        monthly_cost_current = self.PRICING["nat_gateway"]
-                        business_hours_per_week = (business_hours_end - business_hours_start) * len(business_days)
-                        hours_per_week = 168
-                        business_hours_ratio = business_hours_per_week / hours_per_week
-                        monthly_cost_if_scheduled = monthly_cost_current * business_hours_ratio
-                        monthly_savings = monthly_cost_current - monthly_cost_if_scheduled
-
-                        # Extract name from tags
-                        name = tags.get("Name", None)
-
-                        orphan_reason = f"Dev/Test NAT Gateway with {business_hours_percent:.1f}% traffic during business hours - scheduling opportunity"
-
-                        orphans.append(
-                            OrphanResourceData(
-                                resource_type="nat_gateway",
-                                resource_id=nat_gw_id,
-                                resource_name=name,
-                                region=region,
-                                estimated_monthly_cost=monthly_savings,
-                                resource_metadata={
-                                    "vpc_id": vpc_id,
-                                    "subnet_id": nat_gw.get("SubnetId", "Unknown"),
-                                    "created_at": created_at.isoformat(),
-                                    "age_days": age_days,
-                                    "environment": environment_value,
-                                    "confidence_level": "medium",
-                                    "orphan_reason": orphan_reason,
-                                    "orphan_type": "dev_test_unused_hours",
-                                    "scenario_id": "nat_gateway_dev_test_unused_hours",
-                                    # Business hours pattern metadata
-                                    "business_hours_percent": round(business_hours_percent, 1),
-                                    "total_traffic_7d_gb": round(total_traffic / (1024 ** 3), 2),
-                                    "business_hours_traffic_gb": round(business_hours_traffic / (1024 ** 3), 2),
-                                    "business_hours_definition": f"{business_hours_start}h-{business_hours_end}h Mon-Fri",
-                                    "monthly_cost_current": round(monthly_cost_current, 2),
-                                    "monthly_savings_if_scheduled": round(monthly_savings, 2),
-                                    "annual_savings": round(monthly_savings * 12, 2),
-                                    "recommendation": f"Dev/Test NAT Gateway with {business_hours_percent:.1f}% traffic during business hours. Options: 1) Delete/recreate via Lambda (save ${monthly_savings:.2f}/month), 2) Migrate to NAT Instance (can be stopped), 3) Accept 24/7 cost. Annual savings potential: ${monthly_savings * 12:.2f}/year.",
-                                },
-                            )
-                        )
-
-        except ClientError as e:
-            print(f"Error scanning NAT Gateway dev/test unused hours in {region}: {e}")
-
-        return orphans
+        return []
 
     async def scan_nat_gateway_obsolete_migration(
         self, region: str, detection_rules: dict | None = None
     ) -> list[OrphanResourceData]:
+        """Nothing to report: less traffic is still traffic.
+
+        Deleting the gateway would cut whatever still uses it. Once nothing does,
+        ``scan_unused_nat_gateways`` reports it on 30 days without traffic.
         """
-        Scan for obsolete NAT Gateways after architecture migration (Scenario 10).
-
-        Detects NAT GW with dramatic traffic drop (>90%) over 90 days:
-        - Compares baseline traffic (J-90 to J-60) vs current (J-7 to J-0)
-        - Flags NAT GW with >90% traffic drop
-        - Indicates likely obsolescence due to migration to serverless, containers, or VPC Endpoints
-
-        Args:
-            region: AWS region to scan
-            detection_rules: Optional detection configuration
-
-        Returns:
-            List of NAT gateways likely obsolete after migration
-        """
-        orphans: list[OrphanResourceData] = []
-
-        # Use provided rules or defaults
-        if detection_rules is None:
-            from app.models.detection_rule import DEFAULT_DETECTION_RULES
-
-            detection_rules = DEFAULT_DETECTION_RULES.get("nat_gateway", {})
-
-        # Check if detection is enabled
-        if not detection_rules.get("detect_obsolete_migration", True):
-            return orphans
-
-        migration_min_age_days = detection_rules.get("migration_min_age_days", 90)
-        traffic_drop_threshold_percent = detection_rules.get("traffic_drop_threshold_percent", 90.0)
-
-        try:
-            async with self.session.client("ec2", region_name=region) as ec2:
-                # Get all NAT Gateways
-                nat_response = await ec2.describe_nat_gateways(
-                    Filters=[{"Name": "state", "Values": ["available"]}]
-                )
-
-                async with self.session.client("cloudwatch", region_name=region) as cw:
-                    now = datetime.now(timezone.utc)
-
-                    for nat_gw in nat_response.get("NatGateways", []):
-                        nat_gw_id = nat_gw["NatGatewayId"]
-                        vpc_id = nat_gw.get("VpcId", "Unknown")
-                        created_at = nat_gw["CreateTime"]
-                        age_days = (now - created_at).days
-
-                        # Skip if not old enough
-                        if age_days < migration_min_age_days:
-                            continue
-
-                        # Define 4 comparison periods
-                        periods = {
-                            "baseline_90_60d": (now - timedelta(days=90), now - timedelta(days=60)),
-                            "period_60_30d": (now - timedelta(days=60), now - timedelta(days=30)),
-                            "period_30_7d": (now - timedelta(days=30), now - timedelta(days=7)),
-                            "current_7d": (now - timedelta(days=7), now),
-                        }
-
-                        traffic_by_period = {}
-
-                        # Query CloudWatch for each period
-                        for period_name, (start, end) in periods.items():
-                            period_seconds = int((end - start).total_seconds())
-
-                            metrics_response = await cw.get_metric_statistics(
-                                Namespace="AWS/NATGateway",
-                                MetricName="BytesOutToDestination",
-                                Dimensions=[{"Name": "NatGatewayId", "Value": nat_gw_id}],
-                                StartTime=start,
-                                EndTime=end,
-                                Period=period_seconds,  # Single period covering entire range
-                                Statistics=["Sum"],
-                            )
-
-                            total_bytes = sum(dp["Sum"] for dp in metrics_response.get("Datapoints", []))
-                            traffic_by_period[period_name] = total_bytes
-
-                        baseline = traffic_by_period["baseline_90_60d"]
-                        current = traffic_by_period["current_7d"]
-
-                        # Skip if baseline is zero (can't calculate drop %)
-                        if baseline == 0:
-                            continue
-
-                        # Normalize to same time period (30 days for baseline, 7 days for current)
-                        # Multiply current by (30/7) to extrapolate to 30-day equivalent
-                        current_30d_equivalent = current * (30 / 7)
-
-                        # Calculate traffic drop percentage
-                        drop_percent = ((baseline - current_30d_equivalent) / baseline) * 100
-
-                        # Skip if drop is not significant
-                        if drop_percent < traffic_drop_threshold_percent:
-                            continue
-
-                        # Calculate savings
-                        monthly_cost = self.PRICING["nat_gateway"]
-
-                        # Extract name from tags
-                        name = None
-                        for tag in nat_gw.get("Tags", []):
-                            if tag["Key"] == "Name":
-                                name = tag["Value"]
-                                break
-
-                        baseline_gb = baseline / (1024 ** 3)
-                        current_gb = current / (1024 ** 3)
-                        current_30d_gb = current_30d_equivalent / (1024 ** 3)
-
-                        orphan_reason = f"Traffic dropped {drop_percent:.1f}% in 90 days (from {baseline_gb:.2f} GB to {current_30d_gb:.2f} GB/month) - likely obsolete after migration"
-
-                        orphans.append(
-                            OrphanResourceData(
-                                resource_type="nat_gateway",
-                                resource_id=nat_gw_id,
-                                resource_name=name,
-                                region=region,
-                                estimated_monthly_cost=monthly_cost,
-                                resource_metadata={
-                                    "vpc_id": vpc_id,
-                                    "subnet_id": nat_gw.get("SubnetId", "Unknown"),
-                                    "created_at": created_at.isoformat(),
-                                    "age_days": age_days,
-                                    "confidence_level": "high",
-                                    "orphan_reason": orphan_reason,
-                                    "orphan_type": "obsolete_migration",
-                                    "scenario_id": "nat_gateway_obsolete_migration",
-                                    # Traffic trend metadata
-                                    "baseline_traffic_gb_30d": round(baseline_gb, 2),
-                                    "period_60_30d_gb": round(traffic_by_period["period_60_30d"] / (1024 ** 3), 2),
-                                    "period_30_7d_gb": round(traffic_by_period["period_30_7d"] / (1024 ** 3), 2),
-                                    "current_traffic_gb_7d": round(current_gb, 2),
-                                    "current_traffic_gb_30d_projected": round(current_30d_gb, 2),
-                                    "traffic_drop_percent": round(drop_percent, 1),
-                                    "monthly_savings": round(monthly_cost, 2),
-                                    "annual_savings": round(monthly_cost * 12, 2),
-                                    "recommendation": f"Traffic dropped {drop_percent:.1f}% in 90 days (from {baseline_gb:.2f} GB to {current_30d_gb:.2f} GB/month). NAT Gateway likely obsolete after architecture migration (serverless, containers, or VPC Endpoints). Delete to save ${monthly_cost:.2f}/month (${monthly_cost * 12:.2f}/year).",
-                                },
-                            )
-                        )
-
-        except ClientError as e:
-            print(f"Error scanning NAT Gateway obsolete migration in {region}: {e}")
-
-        return orphans
+        return []
 
     async def scan_unused_fsx_file_systems(
         self, region: str, detection_rules: dict | None = None

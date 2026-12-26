@@ -587,6 +587,8 @@
     "link": "See priority actions"
   },
   "savingsNotice": {
+    "showMinor": "Show {count, plural, one {# finding that saves} other {# findings that save}} less than {amount} a month",
+    "hideMinor": "Hide {count, plural, one {# finding that saves} other {# findings that save}} less than {amount} a month",
     "estimates": "The amounts on this screen are rough estimates, to check before acting. The savings to act on are in",
     "open": "See the priority actions",
     "link": "the priority actions",

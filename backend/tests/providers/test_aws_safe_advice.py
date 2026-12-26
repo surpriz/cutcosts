@@ -83,3 +83,10 @@ async def test_load_balancers_are_not_told_to_sleep_at_night() -> None:
     provider = AWSProvider(session=FakeAws(), regions=[REGION])  # type: ignore[arg-type]
     assert await provider.scan_load_balancer_idle_patterns(REGION) == []
     assert await provider.scan_load_balancer_cross_zone_disabled(REGION) == []
+
+
+async def test_a_nat_gateway_with_less_traffic_is_not_obsolete() -> None:
+    # No answer is faked: any AWS call would fail the test.
+    provider = AWSProvider(session=FakeAws(), regions=[REGION])  # type: ignore[arg-type]
+    assert await provider.scan_nat_gateway_obsolete_migration(REGION) == []
+    assert await provider.scan_nat_gateway_dev_test_unused_hours(REGION) == []

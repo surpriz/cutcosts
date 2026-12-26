@@ -315,11 +315,6 @@ export default function DashboardPage() {
                     </p>
                     <p className="text-xs text-gray-600">
                       {resource.region}
-                      {resource.is_optimizable && (
-                        <span className="ml-2 text-orange-600 font-medium">
-                          • Can save ${resource.potential_monthly_savings.toFixed(2)}/mo
-                        </span>
-                      )}
                     </p>
                   </div>
                   <div className="text-right flex-shrink-0">
