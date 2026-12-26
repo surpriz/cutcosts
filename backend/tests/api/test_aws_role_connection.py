@@ -25,6 +25,10 @@ def verify_url(account_id: str) -> str:
     return f"/api/v1/accounts/{account_id}/aws/role/verify"
 
 
+def update_url(account_id: str) -> str:
+    return f"/api/v1/accounts/{account_id}/aws/role/update"
+
+
 async def start(client: AsyncClient, aws_id: str = AWS_ID) -> dict:
     response = await client.post(INIT_URL, json={"aws_account_id": aws_id, "account_name": "Prod"})
     assert response.status_code == 201, response.text
@@ -315,3 +319,37 @@ class TestUniqueness:
         with pytest.raises(IntegrityError):
             await db_session.commit()
         await db_session.rollback()
+
+
+class TestRoleUpdate:
+    """A role deployed from an older template: AWS-20 is refused until it is updated."""
+
+    TEMPLATE = "https://templates.example/cutcosts-readonly-role-v2.yaml"
+
+    async def test_shows_the_stack_and_the_current_template(
+        self, authenticated_async_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(settings, "AWS_ROLE_TEMPLATE_URL", self.TEMPLATE)
+        monkeypatch.setattr(settings, "AWS_ROLE_LAUNCH_REGION", "eu-north-1")
+        account_id = (await start(authenticated_async_client))["account"]["id"]
+
+        response = await authenticated_async_client.get(update_url(account_id))
+
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["template_url"] == self.TEMPLATE
+        assert body["stack_name"] == settings.AWS_ROLE_STACK_NAME
+        assert body["console_url"].startswith("https://eu-north-1.console.aws.amazon.com/")
+        assert body["console_url"].endswith(f"filteringText={settings.AWS_ROLE_STACK_NAME}")
+
+    async def test_another_tenant_gets_nothing(
+        self,
+        authenticated_async_client: AsyncClient,
+        db_session: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(settings, "AWS_ROLE_TEMPLATE_URL", self.TEMPLATE)
+        account_id = (await start(authenticated_async_client))["account"]["id"]
+        headers = await other_user_headers(db_session)
+        response = await authenticated_async_client.get(update_url(account_id), headers=headers)
+        assert response.status_code == 404
