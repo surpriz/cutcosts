@@ -5,9 +5,11 @@ import uuid
 from pathlib import Path
 
 import pytest
+from limits import parse
 from starlette.requests import Request
 
 import app.api.v1.auth  # noqa: F401 - registers the limits of its routes
+from app.core.config import settings
 from app.core.rate_limit import get_address_identifier, get_user_identifier, limiter
 from app.core.security import create_access_token, create_refresh_token
 
@@ -61,12 +63,13 @@ def test_passwords_cannot_be_guessed_through_the_other_routes() -> None:
     user_id = str(uuid.uuid4())
     bearer = f"Bearer {create_access_token({'sub': user_id})}"
     caller = request(X_Real_IP="203.0.113.7", Authorization=bearer)
+    allowed = parse(settings.RATE_LIMIT_AUTH_LOGIN)
     for route, counted in (
         ("change_password", f"user:{user_id}"),
         ("reset_password", "ip:203.0.113.7"),
     ):
         [rule] = limiter._route_limits[f"app.api.v1.auth.{route}"]
-        assert (rule.limit.amount, rule.key_func(caller)) == (5, counted)
+        assert (rule.limit, rule.key_func(caller)) == (allowed, counted)
 
 
 @pytest.mark.parametrize("name", ["nginx.conf", "nginx/staging.conf"])
