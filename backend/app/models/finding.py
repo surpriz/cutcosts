@@ -24,6 +24,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -233,6 +234,11 @@ class HealthScore(Base):
     waste_penalty: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
     # True when the monthly bill was unknown and the waste penalty left at 0.
     partial: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # True when some checks could not run on one of the accounts: the flaws they
+    # look for are unknown, so the real score may be lower.
+    checks_incomplete: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
 
 
 class Report(Base):

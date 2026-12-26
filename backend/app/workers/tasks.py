@@ -381,14 +381,18 @@ async def _run_scan(
 
                 await db.commit()
 
-                # Health score of the client (V0-12), only when everything it
-                # rests on ran to the end. Never fails the scan either.
+                # Health score of the client (V0-12), flagged when a part of the
+                # scan is missing. Never fails the scan either.
                 with timer.step("health_score"):
                     await refresh_health_score_safely(
                         db,
                         account=account,
                         session=provider.session,
                         fx=fx,
+                        # Without the findings, or with no control at all, the
+                        # score would look perfect for lack of information.
+                        scan_usable=waste_stored
+                        and len(engine_result.failed) < len(engine_result.runs),
                         scan_complete=(
                             engine_result.complete
                             and waste_stored

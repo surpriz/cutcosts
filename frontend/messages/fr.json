@@ -552,7 +552,8 @@
       "label": "Score de santé",
       "none": "Pas encore de score. Il apparaît après le premier scan complet.",
       "outOf": "sur 100",
-      "date": "Scan complet du {date}",
+      "date": "Scan du {date}",
+      "checksIncomplete": "Des contrôles n'ont pas pu tourner : le vrai score peut être plus bas. Voir le détail du scan.",
       "partial": "Partiel : la facture cloud mensuelle est inconnue, le gaspillage n'est pas compté dans ce score.",
       "breakdown": "Risque : -{risk} · Gaspillage : -{waste}"
     },

@@ -206,6 +206,7 @@ async def build_action_page(
                 risk_penalty=score.risk_penalty,
                 waste_penalty=score.waste_penalty,
                 partial=score.partial,
+                checks_incomplete=score.checks_incomplete,
                 date=score.date,
             )
             if score

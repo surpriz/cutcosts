@@ -7,6 +7,8 @@ export interface HealthScore {
   waste_penalty: string;
   /** The monthly bill is unknown: the score only reflects risk. */
   partial: boolean;
+  /** Some checks could not run: the real score may be lower. */
+  checks_incomplete: boolean;
   date: string;
 }
 

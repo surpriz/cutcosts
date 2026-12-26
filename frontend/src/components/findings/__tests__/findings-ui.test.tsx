@@ -228,6 +228,7 @@ const actionPage = (items: PriorityAction[], extra: Partial<ActionPage> = {}): A
     risk_penalty: "10.00",
     waste_penalty: "18.00",
     partial: false,
+    checks_incomplete: false,
     date: "2027-01-11",
   },
   currency: "EUR",
@@ -297,11 +298,12 @@ describe("Priority actions page", () => {
     const page = actionPage([]);
     actions.mockResolvedValue({
       ...page,
-      health_score: { ...page.health_score, partial: true },
+      health_score: { ...page.health_score, partial: true, checks_incomplete: true },
       total_monthly_saving: null,
     });
     const { unmount } = show(<FindingsPage />);
     expect(await screen.findByText(en.priorityActions.score.partial)).toBeInTheDocument();
+    expect(screen.getByText(en.priorityActions.score.checksIncomplete)).toBeInTheDocument();
     expect(screen.getByText(en.priorityActions.savings.unknown)).toBeInTheDocument();
     unmount();
 

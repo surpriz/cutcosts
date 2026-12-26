@@ -552,7 +552,8 @@
       "label": "Health score",
       "none": "No score yet. It appears after the first complete scan.",
       "outOf": "out of 100",
-      "date": "Complete scan of {date}",
+      "date": "Scan of {date}",
+      "checksIncomplete": "Some checks could not run: the real score may be lower. See the scan for details.",
       "partial": "Partial: the monthly cloud bill is unknown, so waste is not counted in this score.",
       "breakdown": "Risk: -{risk} · Waste: -{waste}"
     },

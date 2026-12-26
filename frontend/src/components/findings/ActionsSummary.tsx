@@ -36,6 +36,9 @@ export function ActionsSummary({ page }: { page: ActionPage }) {
               })}
             </p>
             {score.partial && <p className="text-sm text-orange-800">{t("score.partial")}</p>}
+            {score.checks_incomplete && (
+              <p className="text-sm text-orange-800">{t("score.checksIncomplete")}</p>
+            )}
             <p className="text-sm text-gray-600">
               {t("score.date", { date: formatDay(score.date, locale) })}
             </p>
