@@ -529,7 +529,18 @@
     "failed": "Scan failed",
     "incomplete": "{count, plural, one {Scan complete, except for # check} other {Scan complete, except for # checks}}",
     "resultsStand": "The other results are valid. Nothing is concluded from what could not be checked.",
-    "denied": "AWS refused a read. Either the CutCosts role is out of date, or the data is encrypted with your own key, which CutCosts never decrypts."
+    "denied": "AWS refused a read. Either the CutCosts role is out of date, or the data is encrypted with your own key, which CutCosts never decrypts.",
+    "roleUpdate": {
+      "title": "Update the CutCosts role to run {controls}",
+      "why": "This check needs a permission added to our template after you connected. It found nothing because it did not run.",
+      "step1": "Open the {stack} stack in AWS. If the list is empty, pick the region where you created it.",
+      "step2": "Choose Update, then replace the existing template and paste this URL:",
+      "step3": "Keep every parameter as it is, confirm, then start a new scan.",
+      "open": "Open my stack in AWS",
+      "copy": "Copy",
+      "copied": "Copied",
+      "unavailable": "The update link could not be loaded. Write to support@cutcosts.tech."
+    }
   },
   "priorityActions": {
     "account": {

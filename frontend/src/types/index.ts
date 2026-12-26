@@ -72,6 +72,13 @@ export interface CloudAccount {
   updated_at: string;
 }
 
+/** How to bring the role of a connected account up to date. */
+export interface AWSRoleUpdate {
+  console_url: string;
+  template_url: string;
+  stack_name: string;
+}
+
 export interface AWSRoleConnectionStart {
   account: CloudAccount;
   external_id: string;

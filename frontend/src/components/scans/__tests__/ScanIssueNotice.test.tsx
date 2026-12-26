@@ -2,12 +2,25 @@ import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import fr from "../../../../messages/fr.json";
+import { accountsAPI } from "@/lib/api";
 import { ScanIssueNotice } from "../ScanIssueNotice";
+
+jest.mock("@/lib/api", () => ({ accountsAPI: { awsRoleUpdate: jest.fn() } }));
+const awsRoleUpdate = accountsAPI.awsRoleUpdate as jest.Mock;
+const TEMPLATE = "https://templates.example/cutcosts-readonly-role-v2.yaml";
+
+beforeEach(() => {
+  awsRoleUpdate.mockReset().mockResolvedValue({
+    console_url: "https://eu-north-1.console.aws.amazon.com/cloudformation/home",
+    template_url: TEMPLATE,
+    stack_name: "CutCostsReadOnly",
+  });
+});
 
 const show = (status: string, error_message: string | null) =>
   render(
     <NextIntlClientProvider locale="fr" messages={fr}>
-      <ScanIssueNotice scan={{ status, error_message } as never} />
+      <ScanIssueNotice scan={{ status, error_message, cloud_account_id: "acc-1" } as never} />
     </NextIntlClientProvider>
   );
 
@@ -25,4 +38,23 @@ it("still reports a scan that failed", () => {
 
 it("shows nothing when all went well", () => {
   expect(show("completed", null).container).toBeEmptyDOMElement();
+});
+
+it("shows how to update a role that is out of date", async () => {
+  show("completed", "Controls that could not run: AWS-20 (AccessDeniedException)");
+  expect(screen.getByText("Scan terminé, sauf 1 contrôle")).toBeInTheDocument();
+  expect(await screen.findByText(TEMPLATE)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: fr.scanIssue.roleUpdate.open })).toHaveAttribute(
+    "href",
+    expect.stringContaining("console.aws.amazon.com/cloudformation")
+  );
+  expect(awsRoleUpdate).toHaveBeenCalledWith("acc-1");
+});
+
+it.each([
+  "Controls that could not run: AWS-12 (AccessDeniedException)",
+  "Controls that could not run: AWS-20 (Throttling), AWS-12 (AccessDeniedException)",
+])("does not blame the role for something else: %s", (message) => {
+  show("completed", message);
+  expect(awsRoleUpdate).not.toHaveBeenCalled();
 });

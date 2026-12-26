@@ -18,36 +18,8 @@ logger = logging.getLogger(__name__)
 
 
 # Clusters that run nothing: all of their cost is saved by deleting them.
+# Anything else (outdated version) is advice without an amount.
 _EKS_UNUSED = frozenset({"no_worker_nodes", "fargate_no_profiles", "all_nodes_unhealthy"})
-_OFF_HOURS_SHARE = 123 / 168
-_SPOT_DISCOUNT = 0.70
-# Low end of the 30 to 50 % usually saved by moving to smaller nodes.
-_EKS_RIGHTSIZING_SHARE = 0.30
-
-
-def _eks_saving(
-    orphan_type: str | None,
-    total_cost: float,
-    node_cost: float,
-    *,
-    old_generation_percent: float,
-    spot_percent: float,
-) -> float:
-    """Monthly amount saved by the advice given for a cluster.
-
-    The cluster keeps running in most cases, so its control plane stays billed.
-    """
-    if orphan_type in _EKS_UNUSED:
-        return total_cost
-    share = {
-        "low_utilization": _EKS_RIGHTSIZING_SHARE,
-        "over_provisioned_nodes": _EKS_RIGHTSIZING_SHARE,
-        "old_generation_nodes": old_generation_percent / 100,
-        "dev_test_24_7": _OFF_HOURS_SHARE,
-        "spot_not_used": spot_percent / 100 * _SPOT_DISCOUNT,
-    }
-    # Anything else (outdated version, Fargate vs EC2) is advice without a measured amount.
-    return node_cost * share.get(orphan_type or "", 0.0)
 
 
 class AWSProvider(CloudProviderBase):
@@ -5946,20 +5918,12 @@ class AWSProvider(CloudProviderBase):
         """
         Scan for RDS instances with comprehensive orphan detection.
 
-        Detection scenarios (10/10 = 100% coverage):
-        Phase 1 - Basic detection:
+        Detection scenarios:
         1. Stopped long-term - RDS stopped > min_stopped_days
         2. Idle running - Running with 0 database connections
         3. Zero I/O - Running with 0 read/write operations
         4. Never connected - Created but never connected since creation
         5. No backups - Automated backups disabled (BackupRetentionPeriod = 0)
-
-        Phase 2 - Advanced detection:
-        6. Over-provisioned - CPU utilization <20% over 30 days
-        7. Old generation - db.t2/m4/r4 instance types (recommend upgrade)
-        8. Storage over-provisioned - >80% storage free space
-        9. Multi-AZ waste - dev/test databases with Multi-AZ enabled
-        10. Dev/Test 24/7 - dev/test databases running 24/7 instead of business hours
 
         Args:
             region: AWS region to scan
@@ -5993,35 +5957,6 @@ class AWSProvider(CloudProviderBase):
         never_connected_min_age_days = detection_rules.get("never_connected_min_age_days", 7)
         detect_no_backups = detection_rules.get("detect_no_backups", True)
         no_backups_min_age_days = detection_rules.get("no_backups_min_age_days", 30)
-
-        # Load configuration - Phase 2 (Scenarios 6-10)
-        detect_over_provisioned = detection_rules.get("detect_over_provisioned", True)
-        cpu_threshold_percent = detection_rules.get("cpu_threshold_percent", 20.0)
-        cpu_lookback_days = detection_rules.get("cpu_lookback_days", 30)
-        min_age_for_cpu_analysis = detection_rules.get("min_age_for_cpu_analysis", 7)
-
-        detect_old_generation = detection_rules.get("detect_old_generation", True)
-        old_generation_types = detection_rules.get("old_generation_types", ["t2", "m4", "r4"])
-        old_generation_savings_percent = detection_rules.get("old_generation_savings_percent", 15.0)
-
-        detect_storage_over_provisioned = detection_rules.get("detect_storage_over_provisioned", True)
-        free_storage_threshold_percent = detection_rules.get("free_storage_threshold_percent", 80.0)
-        storage_lookback_days = detection_rules.get("storage_lookback_days", 7)
-        min_allocated_storage_gb = detection_rules.get("min_allocated_storage_gb", 100)
-
-        detect_multi_az_waste = detection_rules.get("detect_multi_az_waste", True)
-        multi_az_waste_tag_key = detection_rules.get("multi_az_waste_tag_key", "Environment")
-        multi_az_waste_tag_values = detection_rules.get("multi_az_waste_tag_values", ["dev", "test", "staging", "development"])
-        multi_az_waste_connections_threshold = detection_rules.get("multi_az_waste_connections_threshold", 5.0)
-
-        detect_dev_test_24_7 = detection_rules.get("detect_dev_test_24_7", True)
-        dev_test_tag_key = detection_rules.get("dev_test_tag_key", "Environment")
-        dev_test_tag_values = detection_rules.get("dev_test_tag_values", ["dev", "test", "staging", "development"])
-        dev_test_name_patterns = detection_rules.get("dev_test_name_patterns", ["dev-", "test-", "staging-", "dev_", "test_", "staging_"])
-        business_hours_start = detection_rules.get("business_hours_start", 9)
-        business_hours_end = detection_rules.get("business_hours_end", 18)
-        business_days = detection_rules.get("business_days", [0, 1, 2, 3, 4])
-        dev_test_connections_lookback_days = detection_rules.get("dev_test_connections_lookback_days", 7)
 
         try:
             async with self.session.client("rds", region_name=region) as rds, self.session.client(
@@ -6077,9 +6012,7 @@ class AWSProvider(CloudProviderBase):
                                 compute_cost = self.PRICING["rds_db_m5_xlarge"]
                             elif "m5.2xlarge" in db_class:
                                 compute_cost = self.PRICING["rds_db_m5_2xlarge"]
-                            else:
-                                # Fallback: assume t3.small equivalent
-                                compute_cost = self.PRICING["rds_db_t3_small"]
+                            # An unknown class is left out: never a made-up price.
 
                         # Multi-AZ doubles the compute cost
                         if multi_az:
@@ -6214,185 +6147,14 @@ class AWSProvider(CloudProviderBase):
                         if not is_orphaned:
                             is_orphaned = True
                             orphan_type = "no_backups"
+                            monthly_cost = 0.0  # a risk, not a saving
                             confidence_level = "medium"
                         orphan_reasons.append("No automated backups configured (BackupRetentionPeriod = 0)")
                         orphan_reasons.append("Indicates abandoned or non-production database")
 
-                    # ========== PHASE 2 - Advanced Detection (Scenarios 6-10) ==========
-
-                    # Scenario #6: Over-provisioned (CPU <20% for 30 days)
-                    if detect_over_provisioned and status == "available" and age_days >= min_age_for_cpu_analysis and orphan_type is None:
-                        try:
-                            cpu_end_time = now
-                            cpu_start_time = now - timedelta(days=cpu_lookback_days)
-
-                            cpu_response = await cloudwatch.get_metric_statistics(
-                                Namespace="AWS/RDS",
-                                MetricName="CPUUtilization",
-                                Dimensions=[{"Name": "DBInstanceIdentifier", "Value": db_id}],
-                                StartTime=cpu_start_time,
-                                EndTime=cpu_end_time,
-                                Period=86400,  # 1 day
-                                Statistics=["Average"],
-                            )
-
-                            cpu_datapoints = cpu_response.get("Datapoints", [])
-                            if cpu_datapoints and len(cpu_datapoints) >= 7:  # At least 7 days of data
-                                avg_cpu = sum(dp["Average"] for dp in cpu_datapoints) / len(cpu_datapoints)
-
-                                if avg_cpu < cpu_threshold_percent:
-                                    is_orphaned = True
-                                    orphan_type = "over_provisioned"
-                                    orphan_reasons.append(f"CPU utilization {avg_cpu:.1f}% over {cpu_lookback_days} days (threshold: {cpu_threshold_percent}%)")
-                                    orphan_reasons.append(f"Right-sizing recommended - downsize instance type to reduce cost")
-                                    confidence_level = "high" if avg_cpu < 10.0 else "medium"
-                                    monthly_cost = compute_cost * 0.5  # Estimate 50% savings with right-sizing
-                        except Exception as e:
-                            print(f"Warning: Could not get CPU metrics for {db_id}: {e}")
-
-                    # Scenario #7: Old generation instance types (t2/m4/r4)
-                    if detect_old_generation and status == "available" and orphan_type is None:
-                        # Check if instance type is old generation
-                        is_old_gen = any(f".{gen_type}." in db_class for gen_type in old_generation_types)
-
-                        if is_old_gen:
-                            is_orphaned = True
-                            orphan_type = "old_generation"
-
-                            # Determine new generation recommendation
-                            new_generation = db_class
-                            if ".t2." in db_class:
-                                new_generation = db_class.replace(".t2.", ".t3.")
-                            elif ".m4." in db_class:
-                                new_generation = db_class.replace(".m4.", ".m5.")
-                            elif ".r4." in db_class:
-                                new_generation = db_class.replace(".r4.", ".r5.")
-
-                            estimated_savings = compute_cost * (old_generation_savings_percent / 100)
-                            orphan_reasons.append(f"Old generation instance type: {db_class}")
-                            orphan_reasons.append(f"Recommended upgrade: {new_generation} (~{old_generation_savings_percent}% cost savings)")
-                            orphan_reasons.append("Modern instances offer better performance at lower cost")
-                            confidence_level = "medium"
-                            monthly_cost = estimated_savings  # Show potential savings
-
-                    # Scenario #8: Storage over-provisioned (>80% free space)
-                    if detect_storage_over_provisioned and status == "available" and storage_gb >= min_allocated_storage_gb and orphan_type is None:
-                        try:
-                            storage_end_time = now
-                            storage_start_time = now - timedelta(days=storage_lookback_days)
-
-                            free_storage_response = await cloudwatch.get_metric_statistics(
-                                Namespace="AWS/RDS",
-                                MetricName="FreeStorageSpace",
-                                Dimensions=[{"Name": "DBInstanceIdentifier", "Value": db_id}],
-                                StartTime=storage_start_time,
-                                EndTime=storage_end_time,
-                                Period=86400,  # 1 day
-                                Statistics=["Average"],
-                            )
-
-                            storage_datapoints = free_storage_response.get("Datapoints", [])
-                            if storage_datapoints:
-                                avg_free_storage_bytes = sum(dp["Average"] for dp in storage_datapoints) / len(storage_datapoints)
-                                avg_free_storage_gb = avg_free_storage_bytes / (1024**3)  # Convert to GB
-                                free_storage_percent = (avg_free_storage_gb / storage_gb) * 100
-
-                                if free_storage_percent >= free_storage_threshold_percent:
-                                    is_orphaned = True
-                                    orphan_type = "storage_over_provisioned"
-                                    used_storage_gb = storage_gb - avg_free_storage_gb
-                                    wasted_storage_gb = storage_gb - (used_storage_gb * 1.2)  # 20% safety margin
-                                    wasted_storage_cost = wasted_storage_gb * storage_cost_per_gb
-
-                                    orphan_reasons.append(f"Storage {free_storage_percent:.1f}% free ({avg_free_storage_gb:.1f}GB / {storage_gb}GB)")
-                                    orphan_reasons.append(f"Allocated: {storage_gb}GB, Used: {used_storage_gb:.1f}GB")
-                                    orphan_reasons.append("Note: RDS storage cannot be reduced - requires Blue/Green deployment or migration")
-                                    confidence_level = "medium"
-                                    monthly_cost = wasted_storage_cost if wasted_storage_cost > 0 else storage_cost * 0.5
-                        except Exception as e:
-                            print(f"Warning: Could not get storage metrics for {db_id}: {e}")
-
-                    # Scenario #9: Multi-AZ waste (dev/test with Multi-AZ enabled)
-                    if detect_multi_az_waste and multi_az and status == "available" and orphan_type is None:
-                        # Get tags to check if this is dev/test
-                        try:
-                            tags_response = await rds.list_tags_for_resource(
-                                ResourceName=db.get("DBInstanceArn", f"arn:aws:rds:{region}:*:db:{db_id}")
-                            )
-                            tags = {tag["Key"]: tag["Value"] for tag in tags_response.get("TagList", [])}
-                            env_tag = tags.get(multi_az_waste_tag_key, "").lower()
-
-                            is_dev_test = env_tag in [v.lower() for v in multi_az_waste_tag_values]
-                            low_connections = avg_connections < multi_az_waste_connections_threshold
-
-                            if is_dev_test or (low_connections and avg_connections > 0):
-                                is_orphaned = True
-                                orphan_type = "multi_az_waste"
-                                multi_az_cost = compute_cost  # Multi-AZ doubles compute cost
-                                single_az_cost = compute_cost / 2
-                                savings = single_az_cost
-
-                                orphan_reasons.append(f"Multi-AZ enabled on non-production database")
-                                if is_dev_test:
-                                    orphan_reasons.append(f"Environment tag: {env_tag} (dev/test detected)")
-                                if low_connections:
-                                    orphan_reasons.append(f"Low connection count: {avg_connections:.1f} avg (threshold: {multi_az_waste_connections_threshold})")
-                                orphan_reasons.append(f"Multi-AZ cost: ${multi_az_cost:.2f}/month → Single-AZ: ${single_az_cost:.2f}/month")
-                                confidence_level = "high" if is_dev_test else "medium"
-                                monthly_cost = savings
-                        except Exception as e:
-                            print(f"Warning: Could not get tags for {db_id}: {e}")
-
-                    # Scenario #10: Dev/Test database running 24/7
-                    if detect_dev_test_24_7 and status == "available" and orphan_type is None:
-                        # Check if this is a dev/test database by tags or naming pattern
-                        is_dev_test_db = False
-                        detection_method = ""
-
-                        try:
-                            # Check tags
-                            tags_response = await rds.list_tags_for_resource(
-                                ResourceName=db.get("DBInstanceArn", f"arn:aws:rds:{region}:*:db:{db_id}")
-                            )
-                            tags = {tag["Key"]: tag["Value"] for tag in tags_response.get("TagList", [])}
-                            env_tag = tags.get(dev_test_tag_key, "").lower()
-
-                            if env_tag in [v.lower() for v in dev_test_tag_values]:
-                                is_dev_test_db = True
-                                detection_method = f"Environment tag: {env_tag}"
-                        except Exception:
-                            pass
-
-                        # Check naming patterns
-                        if not is_dev_test_db:
-                            for pattern in dev_test_name_patterns:
-                                if db_id.lower().startswith(pattern.lower()):
-                                    is_dev_test_db = True
-                                    detection_method = f"Name pattern: {pattern}"
-                                    break
-
-                        # Check if no backups (often indicates dev/test)
-                        if not is_dev_test_db and backup_retention_period == 0:
-                            is_dev_test_db = True
-                            detection_method = "No backups configured"
-
-                        if is_dev_test_db:
-                            is_orphaned = True
-                            orphan_type = "dev_test_24_7"
-
-                            # Calculate business hours savings
-                            # Business hours: 9h/day * 5 days = 45h/week
-                            # Total hours: 168h/week
-                            # Off-hours: 168 - 45 = 123h/week = 73.2%
-                            off_hours_percentage = 123 / 168
-                            potential_savings = compute_cost * off_hours_percentage
-
-                            orphan_reasons.append(f"Dev/test database running 24/7 ({detection_method})")
-                            orphan_reasons.append(f"Business hours only: {business_hours_start}:00-{business_hours_end}:00, Mon-Fri")
-                            orphan_reasons.append(f"Off-hours waste: {off_hours_percentage*100:.1f}% of time ({123}h/{168}h per week)")
-                            orphan_reasons.append("Recommendation: Implement scheduled start/stop or Aurora Serverless v2")
-                            confidence_level = "high" if "tag" in detection_method.lower() else "medium"
-                            monthly_cost = potential_savings
+                    # No scenario on size, generation, storage, Multi-AZ or office hours:
+                    # their savings were fixed shares of an estimated price. Checked on a
+                    # real account, none held: the database was already at its minimum.
 
                     # Add to orphans list if detected
                     if is_orphaned:
@@ -7720,20 +7482,11 @@ class AWSProvider(CloudProviderBase):
         """
         Scan for idle/orphaned EKS clusters with comprehensive detection scenarios.
 
-        Detection scenarios (10/10 = 100% coverage):
-        Phase 1 - Basic detection:
+        Detection scenarios:
         1. No worker nodes - Cluster with 0 nodes (paying control plane only)
         2. All nodes unhealthy - All nodes in degraded/failed state
-        3. Low CPU utilization - All nodes with <5% CPU average (abandoned)
-        4. Fargate no profiles - Fargate-only cluster with no profiles configured
-        5. Outdated K8s version - Very old Kubernetes version (security risk)
-
-        Phase 2 - Advanced detection:
-        6. Over-provisioned nodes - Nodes with CPU <20% (right-sizing opportunity)
-        7. Old generation nodes - t2/m4/c4/r4 instance types (upgrade recommendation)
-        8. Dev/Test 24/7 - Dev/test clusters running 24/7 instead of business hours
-        9. Spot not used - 100% On-Demand nodes (Spot instances 70% cheaper)
-        10. Fargate cost vs EC2 - Fargate when EC2 would be cheaper
+        3. Fargate no profiles - Fargate-only cluster with no profiles configured
+        4. Outdated K8s version - Very old Kubernetes version (security risk)
 
         Args:
             region: AWS region to scan
@@ -7761,10 +7514,6 @@ class AWSProvider(CloudProviderBase):
         detect_no_nodes = detection_rules.get("detect_no_nodes", True)
         detect_unhealthy_nodes = detection_rules.get("detect_unhealthy_nodes", True)
         min_unhealthy_days = detection_rules.get("min_unhealthy_days", 7)
-        detect_low_utilization = detection_rules.get("detect_low_utilization", True)
-        cpu_threshold_percent = detection_rules.get("cpu_threshold_percent", 5.0)
-        min_idle_days = detection_rules.get("min_idle_days", 7)
-        idle_lookback_days = detection_rules.get("idle_lookback_days", 7)
         detect_fargate_no_profiles = detection_rules.get(
             "detect_fargate_no_profiles", True
         )
@@ -7773,560 +7522,272 @@ class AWSProvider(CloudProviderBase):
             "min_supported_minor_versions", 3
         )
 
-        # Load configuration - Phase 2 (Scenarios 6-10)
-        detect_over_provisioned_nodes = detection_rules.get("detect_over_provisioned_nodes", True)
-        cpu_over_provisioned_threshold = detection_rules.get("cpu_over_provisioned_threshold", 20.0)
-        cpu_lookback_days = detection_rules.get("cpu_lookback_days", 30)
-        min_age_for_cpu_analysis = detection_rules.get("min_age_for_cpu_analysis", 7)
-
-        detect_old_generation_nodes = detection_rules.get("detect_old_generation_nodes", True)
-        old_generation_types = detection_rules.get("old_generation_types", ["t2", "m4", "c4", "r4"])
-        old_generation_savings_percent = detection_rules.get("old_generation_savings_percent", 15.0)
-
-        detect_dev_test_24_7 = detection_rules.get("detect_dev_test_24_7", True)
-        dev_test_tag_key = detection_rules.get("dev_test_tag_key", "Environment")
-        dev_test_tag_values = detection_rules.get("dev_test_tag_values", ["dev", "test", "staging", "development"])
-        dev_test_name_patterns = detection_rules.get("dev_test_name_patterns", ["dev-", "test-", "staging-", "dev_", "test_", "staging_"])
-        business_hours_start = detection_rules.get("business_hours_start", 9)
-        business_hours_end = detection_rules.get("business_hours_end", 18)
-        business_days = detection_rules.get("business_days", [0, 1, 2, 3, 4])
-
-        detect_spot_not_used = detection_rules.get("detect_spot_not_used", True)
-        spot_mix_percentage_recommended = detection_rules.get("spot_mix_percentage_recommended", 60.0)
-        min_nodes_for_spot = detection_rules.get("min_nodes_for_spot", 3)
-
-        detect_fargate_cost_vs_ec2 = detection_rules.get("detect_fargate_cost_vs_ec2", True)
-        fargate_pod_count_threshold = detection_rules.get("fargate_pod_count_threshold", 15)
-        fargate_break_even_pods = detection_rules.get("fargate_break_even_pods", 10)
-
         # AWS supports last 3-4 minor versions (adjust as AWS updates support)
         # As of 2025, latest is 1.28, so minimum supported would be 1.25
         LATEST_K8S_VERSION = "1.28"
 
         try:
             async with self.session.client("eks", region_name=region) as eks:
-                async with self.session.client("ec2", region_name=region) as ec2:
-                    async with self.session.client(
-                        "cloudwatch", region_name=region
-                    ) as cloudwatch:
-                        response = await eks.list_clusters()
+                response = await eks.list_clusters()
 
-                        for cluster_name in response.get("clusters", []):
-                            cluster_info = await eks.describe_cluster(name=cluster_name)
-                            cluster = cluster_info["cluster"]
+                for cluster_name in response.get("clusters", []):
+                    cluster_info = await eks.describe_cluster(name=cluster_name)
+                    cluster = cluster_info["cluster"]
 
-                            # Basic metadata
-                            created_at = cluster["createdAt"]
-                            age_days = self._safe_datetime_age(created_at)
-                            k8s_version = cluster.get("version", "Unknown")
-                            cluster_status = cluster.get("status", "Unknown")
+                    # Basic metadata
+                    created_at = cluster["createdAt"]
+                    age_days = self._safe_datetime_age(created_at)
+                    k8s_version = cluster.get("version", "Unknown")
+                    cluster_status = cluster.get("status", "Unknown")
 
-                            # Skip if too young
-                            if age_days < min_age_days:
-                                continue
+                    # Skip if too young
+                    if age_days < min_age_days:
+                        continue
 
-                            # Get node groups
-                            nodegroups_response = await eks.list_nodegroups(
-                                clusterName=cluster_name
+                    # Get node groups
+                    nodegroups_response = await eks.list_nodegroups(
+                        clusterName=cluster_name
+                    )
+                    nodegroups = nodegroups_response.get("nodegroups", [])
+
+                    # Get Fargate profiles (graceful failure if permission denied)
+                    fargate_profiles = []
+                    try:
+                        fargate_response = await eks.list_fargate_profiles(
+                            clusterName=cluster_name
+                        )
+                        fargate_profiles = fargate_response.get(
+                            "fargateProfileNames", []
+                        )
+                    except ClientError as fargate_error:
+                        # Silently continue if Fargate permissions are missing
+                        # This allows detection to work even without Fargate access
+                        if fargate_error.response.get("Error", {}).get(
+                            "Code"
+                        ) != "AccessDeniedException":
+                            # Log only non-permission errors
+                            print(
+                                f"Error listing Fargate profiles for {cluster_name}: {fargate_error}"
                             )
-                            nodegroups = nodegroups_response.get("nodegroups", [])
 
-                            # Get Fargate profiles (graceful failure if permission denied)
-                            fargate_profiles = []
-                            try:
-                                fargate_response = await eks.list_fargate_profiles(
-                                    clusterName=cluster_name
-                                )
-                                fargate_profiles = fargate_response.get(
-                                    "fargateProfileNames", []
-                                )
-                            except ClientError as fargate_error:
-                                # Silently continue if Fargate permissions are missing
-                                # This allows detection to work even without Fargate access
-                                if fargate_error.response.get("Error", {}).get(
-                                    "Code"
-                                ) != "AccessDeniedException":
-                                    # Log only non-permission errors
-                                    print(
-                                        f"Error listing Fargate profiles for {cluster_name}: {fargate_error}"
-                                    )
+                    # Collect node information
+                    total_nodes = 0
+                    unhealthy_nodes = 0
+                    node_details = []
 
-                            # Collect node information
-                            total_nodes = 0
-                            unhealthy_nodes = 0
-                            node_instance_ids = []
-                            node_details = []
+                    for ng_name in nodegroups:
+                        ng_info = await eks.describe_nodegroup(
+                            clusterName=cluster_name, nodegroupName=ng_name
+                        )
+                        ng = ng_info["nodegroup"]
 
-                            for ng_name in nodegroups:
-                                ng_info = await eks.describe_nodegroup(
-                                    clusterName=cluster_name, nodegroupName=ng_name
-                                )
-                                ng = ng_info["nodegroup"]
+                        desired_size = (
+                            ng.get("scalingConfig", {}).get("desiredSize", 0)
+                        )
+                        total_nodes += desired_size
 
-                                desired_size = (
-                                    ng.get("scalingConfig", {}).get("desiredSize", 0)
-                                )
-                                total_nodes += desired_size
+                        # Check health
+                        ng_status = ng.get("status", "UNKNOWN")
+                        ng_health = ng.get("health", {})
+                        health_issues = ng_health.get("issues", [])
 
-                                # Check health
-                                ng_status = ng.get("status", "UNKNOWN")
-                                ng_health = ng.get("health", {})
-                                health_issues = ng_health.get("issues", [])
+                        if (
+                            ng_status
+                            not in ["ACTIVE", "CREATING", "UPDATING"]
+                            or health_issues
+                        ):
+                            unhealthy_nodes += desired_size
 
-                                if (
-                                    ng_status
-                                    not in ["ACTIVE", "CREATING", "UPDATING"]
-                                    or health_issues
-                                ):
-                                    unhealthy_nodes += desired_size
+                        node_details.append(
+                            {
+                                "name": ng_name,
+                                "status": ng_status,
+                                "desired_size": desired_size,
+                                "instance_type": ng.get("instanceTypes", [
+                                    "unknown"
+                                ])[0],
+                                "health_issues": len(health_issues),
+                            }
+                        )
 
-                                node_details.append(
-                                    {
-                                        "name": ng_name,
-                                        "status": ng_status,
-                                        "desired_size": desired_size,
-                                        "instance_type": ng.get("instanceTypes", [
-                                            "unknown"
-                                        ])[0],
-                                        "health_issues": len(health_issues),
-                                    }
-                                )
+                    # Detection logic
+                    is_orphaned = False
+                    orphan_type = None
+                    orphan_reasons = []
+                    confidence_level = "medium"
 
-                            # Try to find EC2 instances by EKS cluster tag for CPU metrics
-                            try:
-                                instances_response = await ec2.describe_instances(
-                                    Filters=[
-                                        {
-                                            "Name": "tag:eks:cluster-name",
-                                            "Values": [cluster_name],
-                                        },
-                                        {
-                                            "Name": "instance-state-name",
-                                            "Values": ["running"],
-                                        },
-                                    ]
-                                )
-                                for reservation in instances_response.get(
-                                    "Reservations", []
-                                ):
-                                    for instance in reservation.get("Instances", []):
-                                        node_instance_ids.append(instance["InstanceId"])
-                            except Exception:
-                                pass
+                    # Scenario #1: No worker nodes
+                    if (
+                        detect_no_nodes
+                        and total_nodes == 0
+                        and len(fargate_profiles) == 0
+                    ):
+                        is_orphaned = True
+                        orphan_type = "no_worker_nodes"
+                        orphan_reasons.append(
+                            f"No worker nodes and no Fargate profiles (age: {age_days} days)"
+                        )
+                        orphan_reasons.append(
+                            "Paying $73/month for unused control plane"
+                        )
 
-                            # Detection logic
-                            is_orphaned = False
-                            orphan_type = None
-                            orphan_reasons = []
+                        if age_days >= critical_age_days:
+                            confidence_level = "critical"
+                            orphan_reasons.append(
+                                f"CRITICAL: Unused for {age_days}+ days"
+                            )
+                        elif age_days >= confidence_threshold_days:
+                            confidence_level = "high"
+                        else:
                             confidence_level = "medium"
 
-                            # Scenario #1: No worker nodes
-                            if (
-                                detect_no_nodes
-                                and total_nodes == 0
-                                and len(fargate_profiles) == 0
-                            ):
-                                is_orphaned = True
-                                orphan_type = "no_worker_nodes"
-                                orphan_reasons.append(
-                                    f"No worker nodes and no Fargate profiles (age: {age_days} days)"
-                                )
-                                orphan_reasons.append(
-                                    "Paying $73/month for unused control plane"
-                                )
+                    # Scenario #4: Fargate no profiles
+                    elif (
+                        detect_fargate_no_profiles
+                        and total_nodes == 0
+                        and len(nodegroups) == 0
+                        and len(fargate_profiles) == 0
+                    ):
+                        is_orphaned = True
+                        orphan_type = "fargate_no_profiles"
+                        orphan_reasons.append(
+                            "Fargate-configured but no profiles created"
+                        )
+                        orphan_reasons.append(
+                            "Cannot deploy pods without Fargate profiles or node groups"
+                        )
+                        confidence_level = (
+                            "high"
+                            if age_days >= confidence_threshold_days
+                            else "medium"
+                        )
 
-                                if age_days >= critical_age_days:
-                                    confidence_level = "critical"
-                                    orphan_reasons.append(
-                                        f"CRITICAL: Unused for {age_days}+ days"
-                                    )
-                                elif age_days >= confidence_threshold_days:
-                                    confidence_level = "high"
-                                else:
+                    # Scenario #2: All nodes unhealthy
+                    elif (
+                        detect_unhealthy_nodes
+                        and total_nodes > 0
+                        and unhealthy_nodes == total_nodes
+                        and age_days >= min_unhealthy_days
+                    ):
+                        is_orphaned = True
+                        orphan_type = "all_nodes_unhealthy"
+                        orphan_reasons.append(
+                            f"All {total_nodes} nodes are unhealthy/degraded"
+                        )
+                        orphan_reasons.append("Cluster unable to run workloads")
+                        confidence_level = (
+                            "high"
+                            if age_days >= confidence_threshold_days
+                            else "medium"
+                        )
+
+                    # Scenario #5: Outdated Kubernetes version
+                    if detect_outdated_version and k8s_version != "Unknown":
+                        try:
+                            latest_major, latest_minor = map(
+                                int, LATEST_K8S_VERSION.split(".")[:2]
+                            )
+                            current_major, current_minor = map(
+                                int, k8s_version.split(".")[:2]
+                            )
+
+                            version_diff = (
+                                latest_major - current_major
+                            ) * 100 + (latest_minor - current_minor)
+
+                            if version_diff >= min_supported_minor_versions:
+                                if not is_orphaned:
+                                    is_orphaned = True
+                                    orphan_type = "outdated_version"
                                     confidence_level = "medium"
 
-                            # Scenario #4: Fargate no profiles
-                            elif (
-                                detect_fargate_no_profiles
-                                and total_nodes == 0
-                                and len(nodegroups) == 0
-                                and len(fargate_profiles) == 0
-                            ):
-                                is_orphaned = True
-                                orphan_type = "fargate_no_profiles"
                                 orphan_reasons.append(
-                                    "Fargate-configured but no profiles created"
+                                    f"Kubernetes version {k8s_version} is {version_diff} versions behind latest ({LATEST_K8S_VERSION})"
                                 )
                                 orphan_reasons.append(
-                                    "Cannot deploy pods without Fargate profiles or node groups"
+                                    "Likely abandoned cluster (security risk)"
                                 )
-                                confidence_level = (
-                                    "high"
-                                    if age_days >= confidence_threshold_days
-                                    else "medium"
+                        except Exception:
+                            pass
+
+                    # No scenario on node size, generation, office hours or Spot: their
+                    # savings were fixed shares of an estimated price. On a real account
+                    # a cluster at 12% CPU was using 94% of its memory. Spot outside
+                    # production is measured by AWS-22 (checks/aws/eks_spot.py).
+
+                    if is_orphaned:
+                        # Calculate costs
+                        control_plane_cost = self.PRICING["eks_control_plane"]
+                        node_cost = 0.0
+
+                        for node in node_details:
+                            instance_type = node["instance_type"]
+                            desired_size = node["desired_size"]
+
+                            # Map instance type to pricing
+                            instance_type_lower = instance_type.lower()
+                            price_key = (
+                                f"eks_{instance_type_lower.replace('.', '_')}"
+                            )
+
+                            if price_key in self.PRICING:
+                                node_cost += (
+                                    self.PRICING[price_key] * desired_size
                                 )
-
-                            # Scenario #2: All nodes unhealthy
-                            elif (
-                                detect_unhealthy_nodes
-                                and total_nodes > 0
-                                and unhealthy_nodes == total_nodes
-                                and age_days >= min_unhealthy_days
-                            ):
-                                is_orphaned = True
-                                orphan_type = "all_nodes_unhealthy"
-                                orphan_reasons.append(
-                                    f"All {total_nodes} nodes are unhealthy/degraded"
+                            elif "t3.small" in instance_type_lower:
+                                node_cost += (
+                                    self.PRICING["eks_t3_small"] * desired_size
                                 )
-                                orphan_reasons.append("Cluster unable to run workloads")
-                                confidence_level = (
-                                    "high"
-                                    if age_days >= confidence_threshold_days
-                                    else "medium"
+                            elif "t3.medium" in instance_type_lower:
+                                node_cost += (
+                                    self.PRICING["eks_t3_medium"] * desired_size
                                 )
-
-                            # Scenario #3: Low CPU utilization on all nodes
-                            elif (
-                                detect_low_utilization
-                                and total_nodes > 0
-                                and len(node_instance_ids) > 0
-                                and age_days >= min_idle_days
-                            ):
-                                # Check CloudWatch CPU for nodes
-                                low_cpu_nodes = 0
-                                total_checked_nodes = 0
-                                avg_cpu_overall = 0.0
-
-                                now = datetime.now(timezone.utc)
-                                start_time = now - timedelta(days=idle_lookback_days)
-
-                                # Limit to 10 instances to avoid API throttling
-                                for instance_id in node_instance_ids[:10]:
-                                    try:
-                                        cpu_response = (
-                                            await cloudwatch.get_metric_statistics(
-                                                Namespace="AWS/EC2",
-                                                MetricName="CPUUtilization",
-                                                Dimensions=[
-                                                    {
-                                                        "Name": "InstanceId",
-                                                        "Value": instance_id,
-                                                    }
-                                                ],
-                                                StartTime=start_time,
-                                                EndTime=now,
-                                                Period=86400,  # 1 day
-                                                Statistics=["Average"],
-                                            )
-                                        )
-                                        datapoints = cpu_response.get("Datapoints", [])
-                                        if datapoints:
-                                            avg_cpu = sum(
-                                                dp["Average"] for dp in datapoints
-                                            ) / len(datapoints)
-                                            avg_cpu_overall += avg_cpu
-                                            total_checked_nodes += 1
-                                            if avg_cpu < cpu_threshold_percent:
-                                                low_cpu_nodes += 1
-                                    except Exception:
-                                        pass
-
-                                if total_checked_nodes > 0:
-                                    avg_cpu_overall /= total_checked_nodes
-
-                                    # If all checked nodes have low CPU
-                                    if (
-                                        low_cpu_nodes == total_checked_nodes
-                                        and avg_cpu_overall < cpu_threshold_percent
-                                    ):
-                                        is_orphaned = True
-                                        orphan_type = "low_utilization"
-                                        orphan_reasons.append(
-                                            f"All nodes have <{cpu_threshold_percent}% CPU utilization (avg: {avg_cpu_overall:.2f}%)"
-                                        )
-                                        orphan_reasons.append(
-                                            "Over-provisioned or abandoned cluster"
-                                        )
-                                        confidence_level = (
-                                            "high"
-                                            if age_days >= critical_age_days
-                                            else "medium"
-                                        )
-
-                            # Scenario #5: Outdated Kubernetes version
-                            if detect_outdated_version and k8s_version != "Unknown":
-                                try:
-                                    latest_major, latest_minor = map(
-                                        int, LATEST_K8S_VERSION.split(".")[:2]
-                                    )
-                                    current_major, current_minor = map(
-                                        int, k8s_version.split(".")[:2]
-                                    )
-
-                                    version_diff = (
-                                        latest_major - current_major
-                                    ) * 100 + (latest_minor - current_minor)
-
-                                    if version_diff >= min_supported_minor_versions:
-                                        if not is_orphaned:
-                                            is_orphaned = True
-                                            orphan_type = "outdated_version"
-                                            confidence_level = "medium"
-
-                                        orphan_reasons.append(
-                                            f"Kubernetes version {k8s_version} is {version_diff} versions behind latest ({LATEST_K8S_VERSION})"
-                                        )
-                                        orphan_reasons.append(
-                                            "Likely abandoned cluster (security risk)"
-                                        )
-                                except Exception:
-                                    pass
-
-                            # ========== PHASE 2 - Advanced Detection (Scenarios 6-10) ==========
-
-                            # Scenario #6: Over-provisioned nodes (CPU <20%)
-                            if detect_over_provisioned_nodes and total_nodes > 0 and len(node_instance_ids) > 0 and age_days >= min_age_for_cpu_analysis and orphan_type is None:
-                                try:
-                                    start_time_cpu = datetime.now(timezone.utc) - timedelta(days=cpu_lookback_days)
-                                    over_prov_low_cpu_nodes = 0
-                                    over_prov_total_checked = 0
-                                    over_prov_avg_cpu = 0.0
-
-                                    for instance_id in node_instance_ids:
-                                        try:
-                                            cpu_response = await cloudwatch.get_metric_statistics(
-                                                Namespace="AWS/EC2",
-                                                MetricName="CPUUtilization",
-                                                Dimensions=[{"Name": "InstanceId", "Value": instance_id}],
-                                                StartTime=start_time_cpu,
-                                                EndTime=datetime.now(timezone.utc),
-                                                Period=86400,
-                                                Statistics=["Average"],
-                                            )
-                                            datapoints = cpu_response.get("Datapoints", [])
-                                            if datapoints and len(datapoints) >= 7:
-                                                avg_cpu = sum(dp["Average"] for dp in datapoints) / len(datapoints)
-                                                over_prov_avg_cpu += avg_cpu
-                                                over_prov_total_checked += 1
-                                                if avg_cpu < cpu_over_provisioned_threshold:
-                                                    over_prov_low_cpu_nodes += 1
-                                        except Exception:
-                                            pass
-
-                                    if over_prov_total_checked > 0:
-                                        over_prov_avg_cpu /= over_prov_total_checked
-
-                                        if over_prov_low_cpu_nodes == over_prov_total_checked and over_prov_avg_cpu < cpu_over_provisioned_threshold:
-                                            is_orphaned = True
-                                            orphan_type = "over_provisioned_nodes"
-                                            orphan_reasons.append(f"All nodes have <{cpu_over_provisioned_threshold}% CPU utilization (avg: {over_prov_avg_cpu:.2f}%)")
-                                            orphan_reasons.append("Right-sizing recommended - downsize instance types to reduce cost 30-50%")
-                                            confidence_level = "high" if over_prov_avg_cpu < 10.0 else "medium"
-                                except Exception as e:
-                                    print(f"Warning: Could not analyze CPU for over-provisioning on {cluster_name}: {e}")
-
-                            # Scenario #7: Old generation instance types
-                            if detect_old_generation_nodes and total_nodes > 0 and orphan_type is None:
-                                old_gen_node_groups = []
-                                for node in node_details:
-                                    instance_type = node["instance_type"]
-                                    # Check if instance type is old generation
-                                    is_old_gen = any(f".{gen_type}." in instance_type for gen_type in old_generation_types)
-                                    if is_old_gen:
-                                        old_gen_node_groups.append(node)
-
-                                if old_gen_node_groups:
-                                    is_orphaned = True
-                                    orphan_type = "old_generation_nodes"
-
-                                    # Determine new generation recommendations
-                                    recommendations = []
-                                    for node in old_gen_node_groups:
-                                        instance_type = node["instance_type"]
-                                        new_generation = instance_type
-                                        if ".t2." in instance_type:
-                                            new_generation = instance_type.replace(".t2.", ".t3.")
-                                        elif ".m4." in instance_type:
-                                            new_generation = instance_type.replace(".m4.", ".m5.")
-                                        elif ".c4." in instance_type:
-                                            new_generation = instance_type.replace(".c4.", ".c5.")
-                                        elif ".r4." in instance_type:
-                                            new_generation = instance_type.replace(".r4.", ".r5.")
-                                        recommendations.append(f"{instance_type} → {new_generation}")
-
-                                    orphan_reasons.append(f"Old generation instance types detected: {len(old_gen_node_groups)} node groups")
-                                    orphan_reasons.append(f"Recommended upgrades: {', '.join(recommendations[:3])}")
-                                    orphan_reasons.append(f"Modern instances offer ~{old_generation_savings_percent}% cost savings + better performance")
-                                    confidence_level = "medium"
-
-                            # Scenario #8: Dev/Test clusters running 24/7
-                            if detect_dev_test_24_7 and total_nodes > 0 and orphan_type is None:
-                                is_dev_test_cluster = False
-                                detection_method = ""
-
-                                # Check tags
-                                try:
-                                    tags_response = await eks.list_tags_for_resource(
-                                        resourceArn=cluster.get("arn", "")
-                                    )
-                                    tags_dict = tags_response.get("tags", {})
-                                    env_tag = tags_dict.get(dev_test_tag_key, "").lower()
-
-                                    if env_tag in [v.lower() for v in dev_test_tag_values]:
-                                        is_dev_test_cluster = True
-                                        detection_method = f"Environment tag: {env_tag}"
-                                except Exception:
-                                    pass
-
-                                # Check naming patterns
-                                if not is_dev_test_cluster:
-                                    for pattern in dev_test_name_patterns:
-                                        if cluster_name.lower().startswith(pattern.lower()):
-                                            is_dev_test_cluster = True
-                                            detection_method = f"Name pattern: {pattern}"
-                                            break
-
-                                if is_dev_test_cluster:
-                                    is_orphaned = True
-                                    orphan_type = "dev_test_24_7"
-
-                                    # Calculate business hours savings
-                                    off_hours_percentage = 123 / 168  # 73.2%
-                                    orphan_reasons.append(f"Dev/test cluster running 24/7 ({detection_method})")
-                                    orphan_reasons.append(f"Business hours only: {business_hours_start}:00-{business_hours_end}:00, Mon-Fri")
-                                    orphan_reasons.append(f"Off-hours waste: {off_hours_percentage*100:.1f}% of time ({123}h/{168}h per week)")
-                                    orphan_reasons.append("Recommendation: Scale to zero nights/weekends or use Karpenter auto-scaling")
-                                    confidence_level = "high" if "tag" in detection_method.lower() else "medium"
-
-                            # Scenario #9: 100% On-Demand nodes (Spot instances not used)
-                            if detect_spot_not_used and total_nodes >= min_nodes_for_spot and orphan_type is None:
-                                on_demand_nodes_count = 0
-                                spot_nodes_count = 0
-
-                                for ng_name in nodegroups:
-                                    ng_info = await eks.describe_nodegroup(
-                                        clusterName=cluster_name, nodegroupName=ng_name
-                                    )
-                                    ng = ng_info["nodegroup"]
-                                    capacity_type = ng.get("capacityType", "ON_DEMAND")
-                                    desired_size = ng.get("scalingConfig", {}).get("desiredSize", 0)
-
-                                    if capacity_type == "SPOT":
-                                        spot_nodes_count += desired_size
-                                    else:
-                                        on_demand_nodes_count += desired_size
-
-                                # Flag if 100% on-demand (no spot instances)
-                                if on_demand_nodes_count > 0 and spot_nodes_count == 0:
-                                    is_orphaned = True
-                                    orphan_type = "spot_not_used"
-                                    spot_percentage = spot_mix_percentage_recommended
-
-                                    orphan_reasons.append(f"100% On-Demand nodes ({on_demand_nodes_count} nodes, 0 Spot)")
-                                    orphan_reasons.append(f"Spot instances are 70% cheaper than On-Demand")
-                                    orphan_reasons.append(f"Recommendation: Migrate {spot_percentage:.0f}% to Spot for 42% cost savings")
-                                    orphan_reasons.append("Use managed node groups with Spot capacity for fault-tolerant workloads")
-                                    confidence_level = "medium"
-
-                            # Scenario #10: Fargate cost vs EC2 analysis
-                            if detect_fargate_cost_vs_ec2 and len(fargate_profiles) > 0 and total_nodes == 0 and orphan_type is None:
-                                # This is a Fargate-only cluster
-                                # Estimate if EC2 would be cheaper based on pod count (simplified)
-                                # Note: In production, would query Kubernetes API for actual pod count
-                                # For now, we'll flag Fargate-only clusters with many profiles as potential candidates
-                                if len(fargate_profiles) >= fargate_break_even_pods // 2:  # Heuristic: profiles suggest many pods
-                                    is_orphaned = True
-                                    orphan_type = "fargate_cost_vs_ec2"
-
-                                    orphan_reasons.append(f"Fargate-only cluster with {len(fargate_profiles)} profiles")
-                                    orphan_reasons.append("Fargate is more expensive than EC2 for high-utilization steady workloads")
-                                    orphan_reasons.append(f"If >15 pods running 24/7, EC2 nodes would be ~40% cheaper")
-                                    orphan_reasons.append("Recommendation: Analyze pod count and consider migrating to EC2 node groups")
-                                    confidence_level = "low"  # Low confidence without actual pod count
-
-                            if is_orphaned:
-                                # Calculate costs
-                                control_plane_cost = self.PRICING["eks_control_plane"]
-                                node_cost = 0.0
-
-                                for node in node_details:
-                                    instance_type = node["instance_type"]
-                                    desired_size = node["desired_size"]
-
-                                    # Map instance type to pricing
-                                    instance_type_lower = instance_type.lower()
-                                    price_key = (
-                                        f"eks_{instance_type_lower.replace('.', '_')}"
-                                    )
-
-                                    if price_key in self.PRICING:
-                                        node_cost += (
-                                            self.PRICING[price_key] * desired_size
-                                        )
-                                    elif "t3.small" in instance_type_lower:
-                                        node_cost += (
-                                            self.PRICING["eks_t3_small"] * desired_size
-                                        )
-                                    elif "t3.medium" in instance_type_lower:
-                                        node_cost += (
-                                            self.PRICING["eks_t3_medium"] * desired_size
-                                        )
-                                    elif "t3.large" in instance_type_lower:
-                                        node_cost += (
-                                            self.PRICING["eks_t3_large"] * desired_size
-                                        )
-                                    elif "m5.large" in instance_type_lower:
-                                        node_cost += (
-                                            self.PRICING["eks_m5_large"] * desired_size
-                                        )
-                                    else:
-                                        # Default fallback to t3.medium
-                                        node_cost += (
-                                            self.PRICING["eks_t3_medium"] * desired_size
-                                        )
-
-                                total_cost = control_plane_cost + node_cost
-                                # What the advice saves, not what the cluster costs.
-                                saving = _eks_saving(
-                                    orphan_type,
-                                    total_cost,
-                                    node_cost,
-                                    old_generation_percent=old_generation_savings_percent,
-                                    spot_percent=spot_mix_percentage_recommended,
+                            elif "t3.large" in instance_type_lower:
+                                node_cost += (
+                                    self.PRICING["eks_t3_large"] * desired_size
                                 )
-
-                                orphans.append(
-                                    OrphanResourceData(
-                                        resource_type="eks_cluster",
-                                        resource_id=cluster_name,
-                                        resource_name=cluster_name,
-                                        region=region,
-                                        estimated_monthly_cost=round(saving, 2),
-                                        resource_metadata={
-                                            "version": k8s_version,
-                                            "status": cluster_status,
-                                            "nodegroup_count": len(nodegroups),
-                                            "total_nodes": total_nodes,
-                                            "unhealthy_nodes": unhealthy_nodes,
-                                            "fargate_profile_count": len(
-                                                fargate_profiles
-                                            ),
-                                            "node_details": node_details,
-                                            "created_at": created_at.isoformat(),
-                                            "age_days": age_days,
-                                            "orphan_type": orphan_type,
-                                            "orphan_reason": " | ".join(orphan_reasons),
-                                            "orphan_reasons": orphan_reasons,
-                                            "confidence_level": confidence_level,
-                                            "control_plane_cost_monthly": round(
-                                                control_plane_cost, 2
-                                            ),
-                                            "node_cost_monthly": round(node_cost, 2),
-                                            "cluster_cost_monthly": round(total_cost, 2),
-                                            "wasted_amount": round(saving, 2),
-                                        },
-                                    )
+                            elif "m5.large" in instance_type_lower:
+                                node_cost += (
+                                    self.PRICING["eks_m5_large"] * desired_size
                                 )
+                            # An unknown type is left out: never a made-up price.
+
+                        total_cost = control_plane_cost + node_cost
+                        # What the advice saves, not what the cluster costs.
+                        saving = total_cost if orphan_type in _EKS_UNUSED else 0.0
+
+                        orphans.append(
+                            OrphanResourceData(
+                                resource_type="eks_cluster",
+                                resource_id=cluster_name,
+                                resource_name=cluster_name,
+                                region=region,
+                                estimated_monthly_cost=round(saving, 2),
+                                resource_metadata={
+                                    "version": k8s_version,
+                                    "status": cluster_status,
+                                    "nodegroup_count": len(nodegroups),
+                                    "total_nodes": total_nodes,
+                                    "unhealthy_nodes": unhealthy_nodes,
+                                    "fargate_profile_count": len(
+                                        fargate_profiles
+                                    ),
+                                    "node_details": node_details,
+                                    "created_at": created_at.isoformat(),
+                                    "age_days": age_days,
+                                    "orphan_type": orphan_type,
+                                    "orphan_reason": " | ".join(orphan_reasons),
+                                    "orphan_reasons": orphan_reasons,
+                                    "confidence_level": confidence_level,
+                                    "control_plane_cost_monthly": round(
+                                        control_plane_cost, 2
+                                    ),
+                                    "node_cost_monthly": round(node_cost, 2),
+                                    "cluster_cost_monthly": round(total_cost, 2),
+                                    "wasted_amount": round(saving, 2),
+                                },
+                            )
+                        )
 
         except ClientError as e:
             print(f"Error scanning EKS clusters in {region}: {e}")
@@ -11334,20 +10795,14 @@ class AWSProvider(CloudProviderBase):
         """
         Scan for idle/wasted Fargate tasks in a specific region.
 
-        Detection scenarios (10/10 = 100% coverage):
-        Phase 1 - Basic detection:
+        Detection scenarios:
         1. Stopped tasks never cleaned (>30 days in STOPPED state)
         2. Idle tasks (RUNNING but 0 network traffic >7 days)
-        3. Over-provisioned CPU/Memory (<10% utilization >30 days)
-        4. Inactive ECS services (desired count = 0 >90 days)
-        5. No Fargate Spot usage (100% On-Demand = 70% overpay)
+        3. Inactive ECS services (desired count = 0 >90 days)
+        4. Excessive CloudWatch Logs retention (>90 days)
+        5. Standalone orphaned tasks (RunTask without service >14 days)
 
-        Phase 2 - Advanced detection:
-        6. Excessive CloudWatch Logs retention (>90 days)
-        7. EC2 opportunity (24/7 workloads >95% uptime)
-        8. Standalone orphaned tasks (RunTask without service >14 days)
-        9. Bad autoscaling config (target <30% or >70%)
-        10. Outdated platform version (>2 versions behind LATEST)
+        Oversized services are measured by AWS-21 (checks/aws/fargate.py).
 
         Args:
             region: AWS region to scan
@@ -11371,25 +10826,12 @@ class AWSProvider(CloudProviderBase):
         idle_traffic_lookback_days = detection_rules.get("idle_traffic_lookback_days", 7) if detection_rules else 7
         network_bytes_threshold = detection_rules.get("network_bytes_threshold", 1000) if detection_rules else 1000
 
-        detect_over_provisioned = detection_rules.get("detect_over_provisioned", True) if detection_rules else True
-        cpu_threshold_pct = detection_rules.get("cpu_threshold_pct", 10.0) if detection_rules else 10.0
-        memory_threshold_pct = detection_rules.get("memory_threshold_pct", 10.0) if detection_rules else 10.0
-        utilization_lookback_days = detection_rules.get("utilization_lookback_days", 30) if detection_rules else 30
-
         detect_inactive_services = detection_rules.get("detect_inactive_services", True) if detection_rules else True
         inactive_min_age_days = detection_rules.get("inactive_min_age_days", 90) if detection_rules else 90
-
-        detect_no_spot = detection_rules.get("detect_no_spot", True) if detection_rules else True
-        spot_usage_threshold_pct = detection_rules.get("spot_usage_threshold_pct", 0.0) if detection_rules else 0.0
-        recommend_spot_pct = detection_rules.get("recommend_spot_pct", 70.0) if detection_rules else 70.0
 
         # Phase 2 rules
         detect_excessive_logs = detection_rules.get("detect_excessive_logs", True) if detection_rules else True
         log_retention_threshold_days = detection_rules.get("log_retention_threshold_days", 90) if detection_rules else 90
-
-        detect_ec2_opportunity = detection_rules.get("detect_ec2_opportunity", True) if detection_rules else True
-        uptime_threshold_pct = detection_rules.get("uptime_threshold_pct", 95.0) if detection_rules else 95.0
-        min_running_days = detection_rules.get("min_running_days", 30) if detection_rules else 30
 
         detect_standalone_orphaned = detection_rules.get("detect_standalone_orphaned", True) if detection_rules else True
         standalone_min_age_days = detection_rules.get("standalone_min_age_days", 14) if detection_rules else 14
@@ -11434,7 +10876,6 @@ class AWSProvider(CloudProviderBase):
                                 last_status = task.get("lastStatus", "")
                                 desired_status = task.get("desiredStatus", "")
                                 created_at = task.get("createdAt")
-                                started_at = task.get("startedAt")
                                 stopped_at = task.get("stoppedAt")
                                 platform_version = task.get("platformVersion", "")
                                 group = task.get("group", "")  # service:service-name or empty for standalone
@@ -11508,39 +10949,7 @@ class AWSProvider(CloudProviderBase):
                                         except ClientError:
                                             pass  # Metrics not available
 
-                                # SCENARIO 3: Over-provisioned CPU/Memory
-                                if orphan_type is None and detect_over_provisioned and last_status == "RUNNING":
-                                    if age_days >= utilization_lookback_days:
-                                        try:
-                                            # Check CPU utilization
-                                            end_time = now
-                                            start_time = now - timedelta(days=utilization_lookback_days)
-
-                                            cpu_metrics = await cloudwatch_client.get_metric_statistics(
-                                                Namespace="ECS/ContainerInsights",
-                                                MetricName="CpuUtilized",
-                                                Dimensions=[
-                                                    {"Name": "ClusterName", "Value": cluster_name},
-                                                    {"Name": "TaskId", "Value": task_id}
-                                                ],
-                                                StartTime=start_time,
-                                                EndTime=end_time,
-                                                Period=86400,
-                                                Statistics=["Average"],
-                                            )
-
-                                            if cpu_metrics.get("Datapoints"):
-                                                avg_cpu_pct = sum(dp.get("Average", 0) for dp in cpu_metrics["Datapoints"]) / len(cpu_metrics["Datapoints"])
-
-                                                if avg_cpu_pct < cpu_threshold_pct:
-                                                    orphan_type = "over_provisioned_resources"
-                                                    orphan_reason = f"CPU avg {avg_cpu_pct:.1f}% (<{cpu_threshold_pct}%) over {utilization_lookback_days}d - right-size to save 50-70%"
-                                                    confidence = "high"
-                                                    # Estimate 50% savings if right-sized
-                                                    monthly_cost = monthly_cost * 0.5
-                                                    print(f"📦 [DEBUG] ✅ {task_id} detected as ORPHAN: type={orphan_type}, cpu={avg_cpu_pct:.1f}%")
-                                        except ClientError:
-                                            pass  # Metrics not available
+                                # No scenario on size: AWS-21 measures it (checks/aws/fargate.py).
 
                                 # SCENARIO 4: Inactive services (desired count = 0)
                                 # This requires checking ECS services separately
@@ -11564,19 +10973,8 @@ class AWSProvider(CloudProviderBase):
                                         except ClientError:
                                             pass
 
-                                # SCENARIO 5: No Fargate Spot usage (100% On-Demand)
-                                # This requires checking capacity provider strategy at service level
-                                # For MVP, we flag all On-Demand tasks as potential Spot candidates
-                                if orphan_type is None and detect_no_spot and last_status == "RUNNING":
-                                    capacity_provider = task.get("capacityProviderName", "")
-                                    if capacity_provider == "FARGATE" or not capacity_provider:  # FARGATE = On-Demand
-                                        if age_days >= min_age_days:
-                                            orphan_type = "no_fargate_spot_usage"
-                                            orphan_reason = f"Task running on Fargate On-Demand - migrate {recommend_spot_pct:.0f}% to Fargate Spot for 70% savings"
-                                            confidence = "medium"
-                                            # Calculate potential savings with 70% Spot
-                                            monthly_cost = monthly_cost * 0.70 * (recommend_spot_pct / 100)
-                                            print(f"📦 [DEBUG] ✅ {task_id} detected as ORPHAN: type={orphan_type}, potential_savings=${monthly_cost:.2f}/mo")
+                                # No scenario on Fargate Spot: AWS publishes no price for it, and
+                                # nothing tells whether the task survives being interrupted.
 
                                 # SCENARIO 6: Excessive CloudWatch Logs retention
                                 if orphan_type is None and detect_excessive_logs:
@@ -11598,20 +10996,7 @@ class AWSProvider(CloudProviderBase):
                                     except ClientError:
                                         pass
 
-                                # SCENARIO 7: EC2 opportunity (24/7 workloads)
-                                if orphan_type is None and detect_ec2_opportunity and last_status == "RUNNING":
-                                    if age_days >= min_running_days:
-                                        # Check if task has been running continuously (>95% uptime)
-                                        if started_at:
-                                            running_days = (now - started_at).days
-                                            uptime_pct = (running_days / age_days * 100) if age_days > 0 else 0
-
-                                            if uptime_pct >= uptime_threshold_pct:
-                                                orphan_type = "ec2_opportunity_24_7"
-                                                orphan_reason = f"Task running 24/7 ({uptime_pct:.1f}% uptime, {running_days}d) - migrate to EC2 Spot for 30-50% savings"
-                                                confidence = "medium"
-                                                monthly_cost = monthly_cost * 0.30  # Estimate 30% savings on EC2
-                                                print(f"📦 [DEBUG] ✅ {task_id} detected as ORPHAN: type={orphan_type}, uptime={uptime_pct:.1f}%")
+                                # No scenario on moving to EC2: its 30% was a guess.
 
                                 # SCENARIO 8: Standalone orphaned tasks
                                 if orphan_type is None and detect_standalone_orphaned and not group.startswith("service:"):

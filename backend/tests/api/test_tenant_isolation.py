@@ -11,8 +11,10 @@ from datetime import datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.core.security import create_access_token
 from app.models.all_cloud_resource import AllCloudResource
@@ -524,3 +526,56 @@ class TestChat:
         assert foreign.total_orphan_resources == 0
         assert foreign.top_resources == []
         assert foreign.last_scan_date is None
+
+
+class TestOnboarding:
+    URL = "/api/v1/preferences/me/onboarding-status"
+
+    async def test_counts_only_the_accounts_of_the_organization(
+        self, pair: Pair, db_session: AsyncSession
+    ) -> None:
+        await db_session.delete(pair.intruder.account)
+        await db_session.commit()
+
+        assert (await pair.as_owner("GET", self.URL)).json()["account_count"] == 1
+        body = (await pair.as_intruder("GET", self.URL)).json()
+        assert (body["account_count"], body["should_show_onboarding"]) == (0, True)
+
+    async def test_a_colleague_sees_the_accounts_of_the_organization(
+        self, pair: Pair, db_session: AsyncSession
+    ) -> None:
+        colleague = await make_tenant(db_session, "colleague@example.com", "unused")
+        await db_session.execute(delete(Member).where(Member.user_id == colleague.user.id))
+        db_session.add(
+            Member(
+                organization_id=pair.owner.organization.id,
+                user_id=colleague.user.id,
+                role="viewer",
+            )
+        )
+        await db_session.commit()
+
+        response = await pair.client.get(self.URL, headers=auth(colleague))
+        assert response.json()["account_count"] == 1
+
+
+class TestDetectionDebug:
+    """Superusers in development only, and still inside their own organization."""
+
+    async def test_foreign_account_is_not_found(
+        self, pair: Pair, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(settings, "DEBUG", True)
+        pair.intruder.user.is_superuser = True
+        await db_session.commit()
+
+        response = await pair.as_intruder(
+            "POST",
+            "/api/v1/test/detect-resources",
+            json={
+                "account_id": str(pair.owner.account.id),
+                "region": "eu-west-3",
+                "resource_types": ["elastic_ip"],
+            },
+        )
+        assert response.status_code == 404

@@ -153,3 +153,18 @@ def quick_create_url(external_id: str, role_name: str | None = None) -> str | No
         f"https://{region}.console.aws.amazon.com/cloudformation/home"
         f"?region={region}#/stacks/quickcreate?{query}"
     )
+
+
+def stack_console_url() -> str:
+    """The customer's CutCosts stack in the CloudFormation console.
+
+    AWS documents no link that pre-fills an update, so this one only finds the
+    stack: the customer pastes the template URL in the update form.
+    """
+    from urllib.parse import quote
+
+    region = settings.AWS_ROLE_LAUNCH_REGION
+    return (
+        f"https://{region}.console.aws.amazon.com/cloudformation/home"
+        f"?region={region}#/stacks?filteringText={quote(settings.AWS_ROLE_STACK_NAME, safe='')}"
+    )

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from app.providers.aws import AWSProvider, _eks_saving
+from app.providers.aws import AWSProvider
 from tests.checks.aws_fakes import FakeAws
 
 REGION = "eu-west-3"
@@ -101,10 +101,8 @@ def fargate() -> FakeAws:
 
 
 async def test_a_running_task_without_container_insights_is_not_idle() -> None:
-    rules = {"detect_ec2_opportunity": False}
-
-    unmeasured = await provider(metrics(fargate())).scan_fargate_tasks(REGION, rules)
-    idle = await provider(metrics(fargate(), 0.0)).scan_fargate_tasks(REGION, rules)
+    unmeasured = await provider(metrics(fargate())).scan_fargate_tasks(REGION)
+    idle = await provider(metrics(fargate(), 0.0)).scan_fargate_tasks(REGION)
 
     assert unmeasured == []
     assert [o.resource_metadata["orphan_type"] for o in idle] == ["idle_task_no_traffic"]
@@ -154,17 +152,55 @@ async def test_traffic_helpers_tell_unknown_from_zero(helper: str) -> None:
     ] == 0
 
 
-@pytest.mark.parametrize(
-    ("orphan_type", "expected"),
-    [
-        ("no_worker_nodes", 300.0),
-        ("over_provisioned_nodes", 60.0),
-        ("old_generation_nodes", 30.0),
-        ("spot_not_used", 84.0),
-        ("outdated_version", 0.0),
-        ("fargate_cost_vs_ec2", 0.0),
-    ],
-)
-def test_an_eks_cluster_counts_for_what_the_advice_saves(orphan_type: str, expected: float) -> None:
-    saving = _eks_saving(orphan_type, 300.0, 200.0, old_generation_percent=15.0, spot_percent=60.0)
-    assert saving == pytest.approx(expected)
+async def test_a_price_we_cannot_prove_is_not_a_saving() -> None:
+    """Spot, sizing and office hours were fixed shares of an estimated price."""
+    group = {
+        "instanceTypes": ["t2.medium"],
+        "scalingConfig": {"desiredSize": 5},
+        "status": "ACTIVE",
+    }
+    eks = (
+        FakeAws()
+        .on("eks", "list_clusters", {"clusters": ["dev-1"]})
+        .on(
+            "eks",
+            "describe_cluster",
+            {"cluster": {"createdAt": OLD, "version": "1.36", "status": "ACTIVE"}},
+        )
+        .on("eks", "list_nodegroups", {"nodegroups": ["ng"]})
+        .on("eks", "list_fargate_profiles", {"fargateProfileNames": []})
+        .on("eks", "describe_nodegroup", {"nodegroup": group})
+    )
+    task = fargate()
+    [running] = task.resolve("ecs", REGION, "describe_tasks")["tasks"]  # type: ignore[index]
+    running["capacityProviderName"] = "FARGATE"
+    database = {
+        "DBInstanceIdentifier": "dev-db",
+        "DBInstanceStatus": "available",
+        "DBInstanceClass": "db.serverless",
+        "Engine": "aurora-postgresql",
+        "AllocatedStorage": 1,
+        "BackupRetentionPeriod": 7,
+        "InstanceCreateTime": OLD,
+    }
+    rds = metrics(FakeAws(), 3.0).on("rds", "describe_db_instances", {"DBInstances": [database]})
+
+    assert await provider(eks).scan_idle_eks_clusters(REGION) == []
+    assert await provider(metrics(task, 5000.0)).scan_fargate_tasks(REGION) == []
+    assert await provider(rds).scan_stopped_databases(REGION) == []
+
+
+async def test_missing_backups_are_a_risk_not_a_saving() -> None:
+    database = {
+        "DBInstanceIdentifier": "db",
+        "DBInstanceStatus": "available",
+        "DBInstanceClass": "db.t3.micro",
+        "Engine": "postgres",
+        "AllocatedStorage": 100,
+        "BackupRetentionPeriod": 0,
+        "InstanceCreateTime": OLD,
+    }
+    rds = metrics(FakeAws(), 3.0).on("rds", "describe_db_instances", {"DBInstances": [database]})
+    [found] = await provider(rds).scan_stopped_databases(REGION)
+    assert found.resource_metadata["orphan_type"] == "no_backups"
+    assert found.estimated_monthly_cost == 0

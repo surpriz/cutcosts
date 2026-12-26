@@ -529,7 +529,18 @@
     "failed": "Le scan a échoué",
     "incomplete": "{count, plural, one {Scan terminé, sauf # contrôle} other {Scan terminé, sauf # contrôles}}",
     "resultsStand": "Les autres résultats sont valables. Rien n'est conclu de ce qui n'a pas pu être vérifié.",
-    "denied": "AWS a refusé une lecture. Soit le rôle CutCosts n'est pas à jour, soit la donnée est chiffrée avec votre propre clé, que CutCosts ne déchiffre jamais."
+    "denied": "AWS a refusé une lecture. Soit le rôle CutCosts n'est pas à jour, soit la donnée est chiffrée avec votre propre clé, que CutCosts ne déchiffre jamais.",
+    "roleUpdate": {
+      "title": "Mettez à jour le rôle CutCosts pour exécuter {controls}",
+      "why": "Ce contrôle a besoin d'une permission ajoutée à notre modèle après votre connexion. S'il n'a rien trouvé, c'est qu'il n'a pas tourné.",
+      "step1": "Ouvrez la stack {stack} dans AWS. Si la liste est vide, choisissez la région où vous l'avez créée.",
+      "step2": "Choisissez « Mettre à jour », puis remplacez le modèle existant et collez cette URL :",
+      "step3": "Gardez tous les paramètres tels quels, validez, puis lancez un nouveau scan.",
+      "open": "Ouvrir ma stack dans AWS",
+      "copy": "Copier",
+      "copied": "Copié",
+      "unavailable": "Le lien de mise à jour n'a pas pu être chargé. Écrivez à support@cutcosts.tech."
+    }
   },
   "priorityActions": {
     "account": {

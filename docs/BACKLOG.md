@@ -6,19 +6,17 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 
 | Sujet | Détail | Livrable |
 | --- | --- | --- |
-| `cloud_accounts.organization_id` obligatoire | Colonne nullable aujourd'hui. À passer en `NOT NULL` quand toutes les routes écrivent par l'organisation | V0-06 |
-| Bascule des routes sur `get_current_org` | Les routes filtrent encore par `user_id`, avec vérification à la main. Remplacer par `core/tenancy.py`, un test d'isolation par route | V0-06 |
-| CRUD de statistiques avec `user_id` optionnel | `crud/orphan_resource.py`, `crud/scan.py` : sans l'argument, aucune restriction | V0-06 |
 | Montants legacy en `Float` | `orphan_resources`, `scans.estimated_monthly_waste`, tables ML : à convertir au moment du rattachement | V0-07 |
 | `$` et `€` écrits en dur | ~47 endroits dans le frontend, à remplacer par `formatMoney` écran par écran | au fil de V0 |
 | Textes d'interface en dur | Seul l'écran de choix du fournisseur est traduit. Le reste suit, écran par écran | au fil de V0, fin en V1-12 |
-| Modèle de rôle v2 en production | `cutcosts-readonly-role-v2.yaml` est publié depuis le 26/12/2026 et AWS-20 tourne sur un compte réel. Reste à passer `AWS_ROLE_TEMPLATE_URL` en v2 dans `.env.staging` et `.env.prod`. Un compte déjà connecté doit mettre à jour sa stack, sinon AWS-20 y est signalé comme non exécuté | V0-11 |
-| Détections AWS legacy hors AWS-14 à AWS-19 | ~50 types (gp2→gp3, NAT, RDS, S3, Lambda…) restent dans `orphan_resources` seulement. À rattacher contrôle par contrôle, avec un `ControlSpec` et un `fix_guidance` | V1-01 |
+| Modèle de rôle v2 sur les serveurs | `AWS_ROLE_TEMPLATE_URL` est à passer en v2 dans `.env.staging` et `.env.prod` (les exemples le sont). Tant que ce n'est pas fait, les nouveaux comptes reçoivent la v1. Un compte en v1 voit AWS-20 « non exécuté », avec les étapes pour mettre à jour sa stack | V0-11 |
+| Détections AWS legacy hors AWS-14 à AWS-19 | ~50 types (gp2→gp3, NAT, RDS inutilisée, S3, Lambda…) restent dans `orphan_resources` seulement. À rattacher contrôle par contrôle, avec un `ControlSpec` et un `fix_guidance` | V1-01 |
+| Limites d'AWS-21 et AWS-22 | Services en autoscaling, tâches hors service et groupes de nœuds avec plusieurs types d'instance sont ignorés, sans le dire. Une réservation (RI) n'est jamais comptée comme une économie | V1-01 |
 | Noms de plans restants | `subscription_dependencies.py` (scans illimités si plan `free`) et les messages « Pro or Enterprise » de `subscription_service.py` : hors frontière des constats, à passer sur des capacités | V1-11 |
 | Interface sur `findings` | « Actions prioritaires » et les totaux du tableau de bord lisent `findings`. Restent sur `orphan_resources` : « Waste Detection », « Impact » et les listes du tableau de bord. Les basculer, puis arrêter l'écriture legacy | V1-01 |
-| Économies pas encore comptées | Sur un premier compte réel, les actions prioritaires trouvent moins que le prix de Starter. Les plus grosses pistes restent des estimations de « Waste Detection » : Fargate Spot, dimensionnement et Spot EKS, RDS. Les vérifier, puis en faire des contrôles avec `ControlSpec` et `fix_guidance` | V0-11, avant les premiers clients payants |
+| Autres pistes de coût à mesurer | AWS-21 (taille Fargate) et AWS-22 (EKS hors production sans Spot) remplacent les estimations. Sur un compte réel, les plus gros postes restants ne sont couverts par aucun contrôle : DocumentDB, Client VPN, métriques CloudWatch lues par un outil externe, services Fargate presque toujours inactifs | V1-01 |
 | Économies « réalisées » à tort | `resolve_missing` date l'économie comme réalisée dès qu'un constat disparaît, même s'il disparaît parce que la règle a été corrigée. À distinguer avant tout chiffre public ou calcul de garantie | V1-11 |
-| Prix EKS et Lambda | Un type de nœud inconnu prend le prix d'un `t3.medium`. Le coût estimé d'une Lambda est à comparer à une facture réelle | V1-01 |
+| Prix Lambda | Le coût estimé d'une Lambda est à comparer à une facture réelle | V1-01 |
 | Score marqué incomplet pour toujours | AWS-12 est refusé quand une Lambda est chiffrée avec une clé du client : le score garde alors son avertissement. Distinguer un refus normal d'un rôle pas à jour | V1-02 |
 | Page « Impact » | Affiche encore « Already Wasted (Total) », tiré des estimations | V1-02 |
 | Icônes de « Waste Detection » | « Marquer pour suppression » et « Supprimer l'enregistrement » ont la même icône | V1-12 |
@@ -30,7 +28,7 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
-| Premier résultat sur les pilotes | Mesuré seulement sur un compte de test presque vide, depuis un poste local. À relever en production avec `scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
+| Premier résultat en production | Pas encore relevé : il faut un accès au serveur. Après la mise en production et un premier scan : `docker exec cloudwaste_backend python scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
 | Inventaire limité à 3 régions | Le scan de gaspillage AWS couvre toutes les régions, l'inventaire (« All resources ») seulement les 3 premières. Il occupe encore le worker après la fin du scan | V1 |
 | Reprises des clients AWS legacy | Beaucoup de détections legacy ouvrent leurs clients sans `AWSProvider.config` (reprises adaptatives). À corriger au rattachement de chaque détection | V1-01 |
 | Abonnement affiché lu sur l'utilisateur | L'API lit la capacité `has_finding_details` sur les propriétaires de l'organisation. `/subscriptions/current`, le chat, l'impact et les quotas lisent encore l'abonnement du membre : à basculer quand on pourra inviter des membres. `Organization.tier` n'est lu nulle part | V1-11 |
@@ -89,7 +87,7 @@ La page `/security` (V0-03) affiche des faits tirés de `frontend/src/lib/securi
 | Sujet | Détail |
 | --- | --- |
 | Suppression sous 30 jours | Pas de suppression de compte en libre-service ni de purge planifiée : traitée à la main sur demande. Les sauvegardes de base, s'il y en a, ne sont pas couvertes |
-| Permissions AWS manquantes | Le scanner appelle aussi ECS, CloudWatch Logs (`DescribeLogGroups`), Backup, CloudFront, WorkSpaces, Secrets Manager (`ListSecrets`), Transfer, Kendra, CloudFormation, SageMaker notebooks : absents de la policy, ces scans échouent. Ajouter seulement des actions de métadonnées, dans `aws-scan-policy.json` |
+| Permissions AWS à vérifier | ECS et EKS sont couverts par `SecurityAudit` et `ViewOnlyAccess` (vérifié le 26/12/2026). Restent à vérifier pour le scanner legacy : CloudWatch Logs (`DescribeLogGroups`), Backup, CloudFront, WorkSpaces, Secrets Manager (`ListSecrets`), Transfer, Kendra, CloudFormation, SageMaker notebooks. Ajouter seulement des actions de métadonnées, dans le modèle de rôle |
 | `LEGACY_KEYS_IN_USE` | Passer à `false` quand le dernier compte `legacy_keys` a migré, avec un texte pour la connexion par rôle |
 | Permissions Azure, Microsoft 365, GCP | À publier sur la page avant la réouverture des connexions (V1-10, V2-13, V3-04) |
 | Données ML anonymisées | Rétention de 3 ans prévue par `cleanup_old_ml_data`, mais la tâche n'est pas planifiée. Durée non affichée tant qu'elle n'est pas appliquée (question ouverte 13) |

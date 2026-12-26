@@ -1174,19 +1174,6 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
                         </>
                       )}
 
-                      {resource.resource_metadata?.orphan_type === 'low_utilization' && (
-                        <>
-                          <div className="flex items-center gap-2 text-orange-700">
-                            <span className="font-semibold">💤</span>
-                            <span className="font-semibold">All nodes have very low CPU utilization</span>
-                          </div>
-                          <div className="flex items-center gap-2 text-gray-600">
-                            <span className="font-semibold">📊</span>
-                            <span>Over-provisioned or abandoned cluster</span>
-                          </div>
-                        </>
-                      )}
-
                       {resource.resource_metadata?.orphan_type === 'fargate_no_profiles' && (
                         <>
                           <div className="flex items-center gap-2 text-red-700">

@@ -4,6 +4,7 @@
 
 import type {
   AWSRoleConnectionStart,
+  AWSRoleUpdate,
   AuthTokens,
   CloudAccount,
   CloudAccountCreate,
@@ -355,6 +356,10 @@ export const accountsAPI = {
       method: "POST",
       body: roleArn ? JSON.stringify({ role_arn: roleArn }) : undefined,
     });
+  },
+
+  async awsRoleUpdate(id: string): Promise<AWSRoleUpdate> {
+    return fetchAPI<AWSRoleUpdate>(`/api/v1/accounts/${id}/aws/role/update`);
   },
 
   async validateCredentials(data: CloudAccountCreate): Promise<{

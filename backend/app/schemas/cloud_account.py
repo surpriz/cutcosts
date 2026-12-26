@@ -226,6 +226,14 @@ class AWSRoleConnectionStart(BaseModel):
     role_name: str
 
 
+class AWSRoleUpdate(BaseModel):
+    """What the customer needs to bring an existing role up to date."""
+
+    console_url: str
+    template_url: str
+    stack_name: str
+
+
 class AWSRoleConnectionVerify(BaseModel):
     """The role created by the stack (CloudFormation output ``RoleArn``)."""
 

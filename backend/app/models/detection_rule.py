@@ -465,41 +465,7 @@ DEFAULT_DETECTION_RULES = {
         "detect_no_backups": True,  # Detect instances without automated backups
         "no_backups_min_age_days": 30,  # Min age for no-backup detection
 
-        # Scenarios 6-10 (Phase 2 - Advanced detection)
-        # Scenario 6: Over-provisioned (CPU <20%)
-        "detect_over_provisioned": True,  # Detect instances with low CPU utilization
-        "cpu_threshold_percent": 20.0,  # CPU <20% = over-provisioned
-        "cpu_lookback_days": 30,  # Analyze last 30 days of CPU metrics
-        "min_age_for_cpu_analysis": 7,  # Min age before analyzing CPU (allow ramp-up)
-
-        # Scenario 7: Old generation instance types
-        "detect_old_generation": True,  # Detect db.t2/m4/r4 instance types
-        "old_generation_types": ["t2", "m4", "r4"],  # Generations to flag
-        "old_generation_savings_percent": 15.0,  # Estimated savings from migration
-
-        # Scenario 8: Storage over-provisioned (>80% free)
-        "detect_storage_over_provisioned": True,  # Detect storage with >80% free space
-        "free_storage_threshold_percent": 80.0,  # >80% free = over-provisioned
-        "storage_lookback_days": 7,  # Analyze last 7 days of storage metrics
-        "min_allocated_storage_gb": 100,  # Only flag if allocated >100GB (avoid small DBs)
-
-        # Scenario 9: Multi-AZ waste (dev/test with Multi-AZ)
-        "detect_multi_az_waste": True,  # Detect Multi-AZ on non-production databases
-        "multi_az_waste_tag_key": "Environment",  # Tag key to check
-        "multi_az_waste_tag_values": ["dev", "test", "staging", "development"],  # Non-prod values
-        "multi_az_waste_connections_threshold": 5.0,  # <5 avg connections = likely non-prod
-
-        # Scenario 10: Dev/Test running 24/7
-        "detect_dev_test_24_7": True,  # Detect dev/test databases running 24/7
-        "dev_test_tag_key": "Environment",  # Tag key to check
-        "dev_test_tag_values": ["dev", "test", "staging", "development"],  # Dev/test values
-        "dev_test_name_patterns": ["dev-", "test-", "staging-", "dev_", "test_", "staging_"],  # Name patterns
-        "business_hours_start": 9,  # 9 AM
-        "business_hours_end": 18,  # 6 PM
-        "business_days": [0, 1, 2, 3, 4],  # Monday-Friday (0=Monday)
-        "dev_test_connections_lookback_days": 7,  # Analyze last 7 days
-
-        "description": "RDS instances - 10 waste scenarios (100% coverage): stopped long-term, idle running, zero I/O, never connected, no backups, over-provisioned CPU, old generation, storage over-provisioned, Multi-AZ waste, dev/test 24/7",
+        "description": "RDS instances: stopped long-term, idle running, zero I/O, never connected, no backups",
     },
     # TOP 15 high-cost idle resources
     "fsx_file_system": {
@@ -563,12 +529,6 @@ DEFAULT_DETECTION_RULES = {
         "detect_unhealthy_nodes": True,  # Detect clusters with all nodes unhealthy
         "min_unhealthy_days": 7,  # Nodes unhealthy for 7+ days
 
-        # Scenario 3: Low utilization detection
-        "detect_low_utilization": True,  # Detect clusters with low CPU on all nodes
-        "cpu_threshold_percent": 5.0,  # Average CPU < 5% = idle/abandoned
-        "min_idle_days": 7,  # Low utilization for 7+ days
-        "idle_lookback_days": 7,  # CloudWatch lookback period
-
         # Scenario 4: Fargate detection
         "detect_fargate_no_profiles": True,  # Detect Fargate-only clusters with no profiles
 
@@ -576,38 +536,7 @@ DEFAULT_DETECTION_RULES = {
         "detect_outdated_version": True,  # Detect outdated Kubernetes versions
         "min_supported_minor_versions": 3,  # Min 3 versions behind latest (e.g., 1.25 if latest is 1.28)
 
-        # Scenarios 6-10 (Phase 2 - Advanced detection)
-        # Scenario 6: Over-provisioned nodes (CPU <20%)
-        "detect_over_provisioned_nodes": True,  # Detect nodes with low CPU utilization (right-sizing)
-        "cpu_over_provisioned_threshold": 20.0,  # Average CPU < 20% = over-provisioned
-        "cpu_lookback_days": 30,  # Analyze last 30 days of CPU metrics
-        "min_age_for_cpu_analysis": 7,  # Min age before analyzing CPU (allow ramp-up)
-
-        # Scenario 7: Old generation instance types
-        "detect_old_generation_nodes": True,  # Detect t2/m4/c4/r4 instance types
-        "old_generation_types": ["t2", "m4", "c4", "r4"],  # Generations to flag
-        "old_generation_savings_percent": 15.0,  # Estimated savings from migration
-
-        # Scenario 8: Dev/Test clusters running 24/7
-        "detect_dev_test_24_7": True,  # Detect dev/test clusters running 24/7
-        "dev_test_tag_key": "Environment",  # Tag key to check
-        "dev_test_tag_values": ["dev", "test", "staging", "development"],  # Dev/test values
-        "dev_test_name_patterns": ["dev-", "test-", "staging-", "dev_", "test_", "staging_"],  # Name patterns
-        "business_hours_start": 9,  # 9 AM
-        "business_hours_end": 18,  # 6 PM
-        "business_days": [0, 1, 2, 3, 4],  # Monday-Friday (0=Monday)
-
-        # Scenario 9: 100% On-Demand nodes (Spot instances not used)
-        "detect_spot_not_used": True,  # Detect clusters with 100% on-demand nodes
-        "spot_mix_percentage_recommended": 60.0,  # Recommended % of Spot instances
-        "min_nodes_for_spot": 3,  # Min nodes before recommending Spot (avoid 1-2 node clusters)
-
-        # Scenario 10: Fargate cost vs EC2 analysis
-        "detect_fargate_cost_vs_ec2": True,  # Detect Fargate when EC2 would be cheaper
-        "fargate_pod_count_threshold": 15,  # >15 constant pods → EC2 likely cheaper
-        "fargate_break_even_pods": 10,  # Break-even point for Fargate vs EC2
-
-        "description": "EKS clusters - 10 waste scenarios (100% coverage): no nodes, unhealthy nodes, low CPU (<5%), Fargate misconfigured, outdated K8s, over-provisioned (<20%), old generation, dev/test 24/7, no Spot instances, Fargate vs EC2 mismatch",
+        "description": "EKS clusters: no nodes, unhealthy nodes, Fargate misconfigured, outdated Kubernetes",
     },
     "sagemaker_endpoint": {
         "enabled": True,
@@ -903,37 +832,21 @@ DEFAULT_DETECTION_RULES = {
         "idle_traffic_lookback_days": 7,  # Check last 7 days of traffic
         "network_bytes_threshold": 1000,  # <1KB total = idle (essentially 0)
 
-        # Scenario 3: Over-provisioned CPU/Memory
-        "detect_over_provisioned": True,  # Detect low CPU/Memory utilization
-        "cpu_threshold_pct": 10.0,  # <10% CPU utilization = over-provisioned
-        "memory_threshold_pct": 10.0,  # <10% Memory utilization = over-provisioned
-        "utilization_lookback_days": 30,  # Check last 30 days
-
         # Scenario 4: Inactive services (desired count = 0)
         "detect_inactive_services": True,  # Detect ECS services with 0 desired tasks
         "inactive_min_age_days": 90,  # Inactive for 90+ days
         "desired_count_check": 0,  # Desired count = 0
-
-        # Scenario 5: No Fargate Spot usage (100% On-Demand)
-        "detect_no_spot": True,  # Detect services not using Fargate Spot
-        "spot_usage_threshold_pct": 0.0,  # 0% Spot usage = waste
-        "recommend_spot_pct": 70.0,  # Recommend 70% Spot for savings
 
         # Phase 2 - Advanced detection (5 scenarios)
         # Scenario 6: Excessive CloudWatch Logs retention
         "detect_excessive_logs": True,  # Detect log groups with excessive retention
         "log_retention_threshold_days": 90,  # >90 days retention questionable
 
-        # Scenario 7: EC2 opportunity (24/7 workloads better on EC2)
-        "detect_ec2_opportunity": True,  # Detect 24/7 workloads better suited for EC2
-        "uptime_threshold_pct": 95.0,  # >95% uptime = constant workload
-        "min_running_days": 30,  # Running constantly for 30+ days
-
         # Scenario 8: Standalone orphaned tasks (RunTask without service)
         "detect_standalone_orphaned": True,  # Detect standalone tasks never cleaned
         "standalone_min_age_days": 14,  # Standalone for 14+ days
 
-        "description": "Fargate tasks - 8 waste scenarios: stopped tasks pollution, idle tasks (0 traffic), over-provisioned CPU/Memory, inactive services, no Fargate Spot, excessive logs retention, EC2 opportunity (24/7), standalone orphaned",
+        "description": "Fargate tasks: stopped tasks pollution, idle tasks (0 traffic), inactive services, excessive logs retention, standalone orphaned",
     },
     # ===================================
     # AZURE RESOURCES (Managed by Azure)

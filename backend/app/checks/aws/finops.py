@@ -1,6 +1,6 @@
-"""AWS waste and optimization controls (AWS-14 to AWS-20).
+"""AWS waste and optimization controls (AWS-14 to AWS-22).
 
-Except AWS-20, these detections already exist in the legacy orphan scanner
+Except AWS-20 to AWS-22, these detections already exist in the legacy orphan scanner
 (``app/providers/aws.py``). They are not rewritten: ``legacy_adapter`` turns
 what the scanner reports into findings of the controls declared here.
 """
@@ -58,6 +58,26 @@ MISSING_COMMITMENT = ControlSpec(
     default_severity=Severity.LOW,
 )
 
+# Not from the legacy scanner either: see ``fargate.py`` and ``eks_spot.py``.
+OVERSIZED_FARGATE_SERVICE = ControlSpec(
+    id="AWS-21",
+    provider="aws",
+    title_en="Fargate service larger than its measured peak",
+    title_fr="Service Fargate plus grand que son pic mesuré",
+    action_type=ActionType.OPTIMIZE,
+    finding_category=FindingCategory.RIGHTSIZING,
+    default_severity=Severity.LOW,
+)
+NON_PRODUCTION_NODES_ON_DEMAND = ControlSpec(
+    id="AWS-22",
+    provider="aws",
+    title_en="Non-production EKS nodes not using Spot",
+    title_fr="Nœuds EKS hors production sans Spot",
+    action_type=ActionType.OPTIMIZE,
+    finding_category=FindingCategory.COMMITMENT,
+    default_severity=Severity.LOW,
+)
+
 AWS_FINOPS_CONTROLS: tuple[ControlSpec, ...] = (
     UNATTACHED_VOLUME,
     UNUSED_ELASTIC_IP,
@@ -66,6 +86,8 @@ AWS_FINOPS_CONTROLS: tuple[ControlSpec, ...] = (
     LONG_STOPPED_INSTANCE,
     UNDERUSED_INSTANCE,
     MISSING_COMMITMENT,
+    OVERSIZED_FARGATE_SERVICE,
+    NON_PRODUCTION_NODES_ON_DEMAND,
 )
 
 # Legacy scan methods whose complete run proves a finding is gone. A control

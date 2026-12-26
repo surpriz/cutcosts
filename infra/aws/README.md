@@ -53,7 +53,9 @@ The production server is not on AWS, so this principal is an **IAM user** in the
 Check from inside a backend container:
 `python -c "import boto3; print(boto3.client('sts').get_caller_identity()['Arn'])"` must print the `user/cutcosts-scanner` ARN.
 
-The published template is `https://cutcosts-cfn-templates.s3.eu-north-1.amazonaws.com/cutcosts-readonly-role-v1.yaml`. Only that object is public (bucket policy), listing the bucket is refused.
+The current template is `https://cutcosts-cfn-templates.s3.eu-north-1.amazonaws.com/cutcosts-readonly-role-v2.yaml`. v1 stays public for reference. Only these objects are public (bucket policy), listing the bucket is refused.
+
+An account still on v1 keeps working, but AWS-20 is refused: the scan says it could not run and shows how to update the stack (`GET /accounts/{id}/aws/role/update`).
 
 ## Checks
 

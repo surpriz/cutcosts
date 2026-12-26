@@ -1,14 +1,24 @@
 import { useTranslations } from "next-intl";
 import { AlertTriangle, XCircle } from "lucide-react";
+import { RoleUpdateSteps } from "@/components/scans/RoleUpdateSteps";
 import type { Scan } from "@/types";
 
 const DENIED = /AccessDenied|UnauthorizedOperation|Unauthorized/;
+/**
+ * Checks whose permission is written in our template and came after its first
+ * version. Refused, they mean one thing: the customer's stack is out of date.
+ */
+const OUTDATED_ROLE = /\b(AWS-20) \([^)]*(?:AccessDenied|Unauthorized)/g;
 
 /**
  * What went wrong in a scan. A completed scan can carry a message too: its
  * results stand, but some checks could not run and prove nothing.
  */
-export function ScanIssueNotice({ scan }: { scan: Pick<Scan, "status" | "error_message"> }) {
+export function ScanIssueNotice({
+  scan,
+}: {
+  scan: Pick<Scan, "status" | "error_message" | "cloud_account_id">;
+}) {
   const t = useTranslations("scanIssue");
   if (!scan.error_message) return null;
 
@@ -24,6 +34,7 @@ export function ScanIssueNotice({ scan }: { scan: Pick<Scan, "status" | "error_m
     );
   }
 
+  const outdated = Array.from(scan.error_message.matchAll(OUTDATED_ROLE), (match) => match[1]);
   const controls = scan.error_message.match(/\b[A-Z]+-\d+\b/g) ?? [];
   return (
     <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -34,6 +45,9 @@ export function ScanIssueNotice({ scan }: { scan: Pick<Scan, "status" | "error_m
       <div className="ml-6 mt-1 space-y-1">
         <p>{t("resultsStand")}</p>
         {DENIED.test(scan.error_message) && <p>{t("denied")}</p>}
+        {outdated.length > 0 && (
+          <RoleUpdateSteps accountId={scan.cloud_account_id} controls={outdated.join(", ")} />
+        )}
         <p className="text-xs">{scan.error_message}</p>
       </div>
     </div>

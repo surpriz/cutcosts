@@ -11,16 +11,17 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_superuser, get_db
+from app.api.deps import get_current_org, get_current_superuser, get_db
 from app.core.config import settings
 from app.core.security import credential_encryption
+from app.core.tenancy import get_owned_or_404
 from app.models.cloud_account import CloudAccount
+from app.models.organization import Organization
 from app.models.user import User
 from app.providers.aws import AWSProvider
 from app.providers.aws_session import build_aws_session
 from app.providers.azure import AzureProvider
 from app.services.pricing_service import PricingService
-from sqlalchemy import select
 import json
 
 router = APIRouter()
@@ -71,6 +72,7 @@ async def test_resource_detection(
     request: TestDetectionRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_superuser)],
+    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> TestDetectionResponse:
     """
     Test resource detection with custom detection rules (DEV ONLY).
@@ -114,20 +116,13 @@ async def test_resource_detection(
             detail="Test detection endpoint is only available in DEBUG mode (development)",
         )
 
-    # Get cloud account
-    result = await db.execute(
-        select(CloudAccount).where(
-            CloudAccount.id == request.account_id,
-            CloudAccount.user_id == current_user.id,
-        )
+    account = await get_owned_or_404(
+        db,
+        CloudAccount,
+        request.account_id,
+        organization.id,
+        detail="Cloud account not found or not authorized",
     )
-    account = result.scalar_one_or_none()
-
-    if not account:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Cloud account not found or not authorized",
-        )
 
     # Decrypt credentials (AWS goes through its session factory instead)
     credentials: dict = {}
