@@ -141,3 +141,20 @@ async def get_current_org(
     organization = await ensure_personal_organization(db, current_user)
     await db.commit()
     return organization
+
+
+async def get_real_org(
+    organization: Annotated[Organization, Depends(get_current_org)],
+) -> Organization:
+    """
+    Get the current organization, refusing a demo one.
+
+    For the endpoints that connect or scan a cloud account: demo data only ever
+    comes from ``scripts/seed_demo.py``.
+    """
+    if organization.is_demo:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This is a demo organization: cloud accounts cannot be connected or scanned.",
+        )
+    return organization

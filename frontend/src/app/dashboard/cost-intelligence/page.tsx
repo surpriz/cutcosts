@@ -68,6 +68,8 @@ import {
 import type { ResourceType } from "@/types";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { PaywallOverlay } from "@/components/subscription";
+import { EstimateNotice } from "@/components/findings/EstimateNotice";
+import { actionLabel, effectivePriority, hasSavings } from "@/lib/optimization";
 
 // Resource type icons
 const resourceIcons: Record<ResourceType, any> = {
@@ -286,7 +288,7 @@ export default function CostIntelligencePage() {
         bg: "from-orange-50 to-amber-50",
         border: "border-orange-200",
         badge: "bg-orange-100 text-orange-700",
-        label: "Optimizable",
+        label: "To review",
       };
     } else {
       return {
@@ -307,7 +309,7 @@ export default function CostIntelligencePage() {
     // Filter by priority
     if (priorityFilter !== "all") {
       filtered = filtered.filter(
-        (resource) => resource.optimization_priority === priorityFilter
+        (resource) => effectivePriority(resource) === priorityFilter
       );
     }
 
@@ -429,9 +431,11 @@ export default function CostIntelligencePage() {
         </div>
       )}
 
+      <EstimateNotice />
+
       {/* Stats Cards */}
       {stats && (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 sm:grid-cols-3">
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg">
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -455,7 +459,7 @@ export default function CostIntelligencePage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                  Monthly Cost
+                  Estimated Cost (resources scanned)
                 </p>
                 <p className="mt-2 text-3xl font-extrabold text-gray-900">
                   ${stats.total_monthly_cost.toFixed(2)}
@@ -467,25 +471,6 @@ export default function CostIntelligencePage() {
             </div>
             <p className="text-xs text-gray-600">
               ${stats.total_annual_cost.toFixed(2)}/year
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                  Potential Savings
-                </p>
-                <p className="mt-2 text-3xl font-extrabold text-gray-900">
-                  ${stats.potential_monthly_savings.toFixed(2)}
-                </p>
-              </div>
-              <div className="rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 p-3 shadow-md">
-                <TrendingDown className="h-6 w-6 text-white" />
-              </div>
-            </div>
-            <p className="text-xs text-gray-600">
-              ${stats.potential_annual_savings.toFixed(2)}/year
             </p>
           </div>
 
@@ -524,15 +509,7 @@ export default function CostIntelligencePage() {
                 <span className="font-bold text-orange-700">
                   {stats.total_resources} resource{stats.total_resources > 1 ? "s" : ""}
                 </span>{" "}
-                costing{" "}
-                <span className="font-bold text-red-700">
-                  ${stats.total_monthly_cost.toFixed(2)}/month
-                </span>{" "}
-                with potential savings of{" "}
-                <span className="font-bold text-green-700">
-                  ${stats.potential_monthly_savings.toFixed(2)}/month
-                </span>
-                . Upgrade to see resource names, detailed recommendations, and take action.
+                in this account. Upgrade to see resource names, detailed recommendations, and take action.
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
                 <button
@@ -553,7 +530,6 @@ export default function CostIntelligencePage() {
         <PaywallOverlay
           isLocked={isPaywalled}
           resourceCount={highCostResources.length}
-          monthlyCost={highCostResources.reduce((sum, r) => sum + r.estimated_monthly_cost, 0)}
           title="High-Cost Resources"
         >
           <div className="rounded-2xl border-2 border-orange-300 bg-gradient-to-br from-orange-50 to-amber-50 p-8 shadow-lg">
@@ -695,7 +671,6 @@ export default function CostIntelligencePage() {
         <PaywallOverlay
           isLocked={isPaywalled}
           resourceCount={filteredResources.length}
-          monthlyCost={filteredResources.reduce((sum, r) => sum + r.estimated_monthly_cost, 0)}
           title="Cost Optimization Details"
         >
         <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-lg">
@@ -766,7 +741,7 @@ export default function CostIntelligencePage() {
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 bg-gradient-to-r from-orange-50 to-amber-50 border border-orange-200 rounded"></div>
-              <span className="text-sm text-gray-600">Optimizable (potential savings)</span>
+              <span className="text-sm text-gray-600">To review</span>
             </div>
           </div>
 
@@ -775,6 +750,7 @@ export default function CostIntelligencePage() {
             {filteredResources.slice(0, 20).map((resource) => {
               const Icon = resourceIcons[resource.resource_type] || Server;
               const colors = getResourceColor(resource);
+              const priority = effectivePriority(resource);
               const savingsPercentage = resource.potential_monthly_savings > 0 && resource.estimated_monthly_cost > 0
                 ? Math.min((resource.potential_monthly_savings / resource.estimated_monthly_cost) * 100, 100)
                 : 0;
@@ -799,19 +775,19 @@ export default function CostIntelligencePage() {
                         </span>
 
                         {/* Priority Badge */}
-                        {resource.optimization_priority && resource.optimization_priority !== "none" && (
+                        {priority && priority !== "none" && (
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
-                              resource.optimization_priority === "critical"
+                              priority === "critical"
                                 ? "bg-red-100 text-red-700"
-                                : resource.optimization_priority === "high"
+                                : priority === "high"
                                 ? "bg-orange-100 text-orange-700"
-                                : resource.optimization_priority === "medium"
+                                : priority === "medium"
                                 ? "bg-yellow-100 text-yellow-700"
                                 : "bg-blue-100 text-blue-700"
                             }`}
                           >
-                            {resource.optimization_priority.toUpperCase()}
+                            {priority.toUpperCase()}
                           </span>
                         )}
                       </div>
@@ -824,7 +800,7 @@ export default function CostIntelligencePage() {
                         resource.optimization_recommendations.length > 0 && (
                           <div className="mt-2 space-y-1">
                             <p className="text-sm font-medium text-gray-700">
-                              💡 {resource.optimization_recommendations[0].action}
+                              💡 {actionLabel(resource.optimization_recommendations[0].action)}
                             </p>
                             <p className="text-xs text-gray-600">
                               {resource.optimization_recommendations[0].details}
@@ -837,7 +813,7 @@ export default function CostIntelligencePage() {
                     <p className="text-sm text-gray-600">
                       Current: ${resource.estimated_monthly_cost.toFixed(2)}/mo
                     </p>
-                    {resource.potential_monthly_savings > 0 ? (
+                    {hasSavings(resource) ? (
                       <>
                         <p className="text-lg font-bold text-green-600">
                           Save ${resource.potential_monthly_savings.toFixed(2)}/mo
@@ -846,6 +822,8 @@ export default function CostIntelligencePage() {
                           (-{savingsPercentage.toFixed(0)}%)
                         </p>
                       </>
+                    ) : resource.is_optimizable ? (
+                      <p className="text-sm font-medium text-gray-600">No savings</p>
                     ) : (
                       <p className="text-lg font-bold text-green-600">
                         ✓ Optimized

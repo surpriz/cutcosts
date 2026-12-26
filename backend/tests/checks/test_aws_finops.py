@@ -220,7 +220,7 @@ class TestAdapterPerControl:
         [draft] = drafts
         assert draft.monthly_saving.amount == Decimal("70.00")  # stopping saves more
 
-    def test_aws20_is_declared_but_never_emitted(self) -> None:
+    def test_aws20_does_not_come_from_the_legacy_scanner(self) -> None:
         assert any(spec.id == "AWS-20" for spec in AWS_FINOPS_CONTROLS)
         assert "AWS-20" not in CONTROL_SOURCES
         assert "AWS-20" not in adapt(unattached_volume())

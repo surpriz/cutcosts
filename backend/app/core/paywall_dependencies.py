@@ -1,65 +1,81 @@
-"""Paywall access control dependencies for resource visibility."""
+"""Free / paid boundary (master plan, section 11).
 
-from datetime import datetime
+The answer comes from a capability of the plan, ``has_finding_details``, never
+from a plan name, a price or a date. The plan is the one of the organization,
+read on its owners, so every member of an organization sees the same thing.
+"""
+
+import uuid
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, get_current_org
 from app.core.database import get_db
+from app.domain.enums import MemberRole
+from app.models.organization import Member, Organization
+from app.models.subscription_plan import SubscriptionPlan
 from app.models.user import User
+from app.models.user_subscription import UserSubscription
 from app.schemas.paywall import PaywallContext
-from app.services.subscription_service import SubscriptionService
+from app.services.organizations import EDITOR_ROLES, get_membership
 
-# Scans completed before this date remain fully visible to free users
-PAYWALL_EFFECTIVE_DATE = datetime(2026, 3, 9, 0, 0, 0)
+
+async def organization_has_finding_details(db: AsyncSession, organization_id: uuid.UUID) -> bool:
+    """Whether an active subscription of an owner carries the capability.
+
+    No subscription, or none active, means no: the default is always closed.
+    """
+    result = await db.execute(
+        select(UserSubscription.id)
+        .join(Member, Member.user_id == UserSubscription.user_id)
+        .join(SubscriptionPlan, SubscriptionPlan.id == UserSubscription.plan_id)
+        .where(
+            Member.organization_id == organization_id,
+            Member.role == MemberRole.OWNER.value,
+            UserSubscription.status == "active",
+            SubscriptionPlan.has_finding_details.is_(True),
+        )
+        .limit(1)
+    )
+    return result.first() is not None
 
 
 async def get_paywall_context(
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> PaywallContext:
-    """Resolve the current user's paywall state.
+    """Paywall state of the current organization.
 
-    Never raises - always returns a PaywallContext.
-    Endpoints use this to branch between full and redacted responses.
+    Never refuses: endpoints branch between the paid and the free response.
     """
-    service = SubscriptionService(db)
-    subscription = await service.get_or_create_user_subscription(current_user.id)
-    plan_name = subscription.plan.name
-    # Any plan with a price unlocks the details: no list of names to keep in sync.
-    is_paid = subscription.plan.price_monthly > 0
-
     return PaywallContext(
-        is_paid=is_paid,
-        plan_name=plan_name,
-        paywall_cutoff_date=PAYWALL_EFFECTIVE_DATE,
+        can_view_details=await organization_has_finding_details(db, organization.id)
     )
 
 
-async def require_paid_for_resource_actions(
+async def require_finding_details(
     current_user: Annotated[User, Depends(get_current_active_user)],
+    organization: Annotated[Organization, Depends(get_current_org)],
+    paywall: Annotated[PaywallContext, Depends(get_paywall_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> User:
-    """Block resource mutation actions for free-tier users.
-
-    Applies to: PATCH /resources/{id}, DELETE /resources/{id}.
-    Free users cannot ignore, mark for deletion, or delete resource records.
+    """Refuse changes to resource records on a free plan, and to viewers.
 
     Raises:
-        HTTPException: 403 if user is on free plan.
+        HTTPException: 403 without the capability, or without an editor role.
     """
-    service = SubscriptionService(db)
-    subscription = await service.get_or_create_user_subscription(current_user.id)
-
-    if subscription.plan.name == "free":
+    if not paywall.can_view_details:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "Managing resource status requires a Pro or Enterprise subscription. "
-                "Upgrade to take action on wasteful resources."
-            ),
+            detail="Managing resource status requires a paid plan.",
         )
-
+    member = await get_membership(db, organization.id, current_user.id)
+    if member is None or member.role not in EDITOR_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your role cannot change resources.",
+        )
     return current_user

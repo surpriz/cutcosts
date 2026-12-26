@@ -15,12 +15,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_active_user, get_db
 from app.core.config import settings
-from app.core.rate_limit import auth_login_limit, auth_refresh_limit, auth_register_limit, limiter
+from app.core.rate_limit import (
+    auth_login_limit,
+    auth_refresh_limit,
+    auth_register_limit,
+    limiter,
+    password_change_limit,
+)
 from app.core.security import create_access_token, create_refresh_token, decode_token, verify_password
 from app.crud import user as user_crud
 from app.models.user import User
 from app.schemas.token import RefreshTokenRequest, Token
-from app.schemas.user import User as UserSchema
+from app.schemas.user import CurrentUser, User as UserSchema
 from app.schemas.user import (
     ForgotPasswordRequest,
     PasswordChangeRequest,
@@ -29,6 +35,7 @@ from app.schemas.user import (
     UserUpdate,
 )
 from app.services import email_service
+from app.services.organizations import get_organization_for_user
 from app.services.subscription_service import SubscriptionService
 
 router = APIRouter()
@@ -659,9 +666,16 @@ async def refresh_token(
     }
 
 
+async def _with_demo_flag(db: AsyncSession, user: User) -> CurrentUser:
+    organization = await get_organization_for_user(db, user.id)
+    out = CurrentUser.model_validate(user)
+    out.is_demo = organization is not None and organization.is_demo
+    return out
+
+
 @router.get(
     "/me",
-    response_model=UserSchema,
+    response_model=CurrentUser,
     summary="Get current user profile",
     description="""
 Get information about the currently authenticated user.
@@ -700,17 +714,19 @@ Requires valid access token in Authorization header.
 )
 async def get_current_user_info(
     current_user: Annotated[User, Depends(get_current_active_user)],
-) -> User:
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> CurrentUser:
     """
     Get current user information.
 
     Args:
         current_user: Current authenticated user
+        db: Database session
 
     Returns:
         Current user
     """
-    return current_user
+    return await _with_demo_flag(db, current_user)
 
 
 @router.get(
@@ -910,7 +926,7 @@ async def resend_verification_email(
 
 @router.patch(
     "/me",
-    response_model=UserSchema,
+    response_model=CurrentUser,
     summary="Update user profile",
     description="""
 Update current user's profile information and preferences.
@@ -957,7 +973,7 @@ async def update_current_user(
     user_update: UserUpdate,
     current_user: Annotated[User, Depends(get_current_active_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> User:
+) -> CurrentUser:
     """
     Update current user information and preferences.
 
@@ -991,7 +1007,7 @@ async def update_current_user(
         email_scan_notifications=updated_user.email_scan_notifications,
     )
 
-    return updated_user
+    return await _with_demo_flag(db, updated_user)
 
 
 @router.post(
@@ -1126,7 +1142,10 @@ Users receive this token after requesting password reset via `/forgot-password`.
         }
     }
 )
+@auth_login_limit
 async def reset_password(
+    request: Request,
+    response: Response,
     reset_request: ResetPasswordRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> dict[str, str]:
@@ -1219,7 +1238,10 @@ Change password for currently authenticated user.
         }
     }
 )
+@password_change_limit
 async def change_password(
+    request: Request,
+    response: Response,
     change_request: PasswordChangeRequest,
     current_user: Annotated[User, Depends(get_current_active_user)],
     db: Annotated[AsyncSession, Depends(get_db)],

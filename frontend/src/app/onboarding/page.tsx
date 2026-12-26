@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { DemoBanner } from "@/components/layout/DemoBanner";
 import { OnboardingWizard } from "@/components/onboarding";
 
 export const metadata: Metadata = {
@@ -12,5 +13,10 @@ export const metadata: Metadata = {
  * Main onboarding wizard page that guides new users through setup
  */
 export default function OnboardingPage() {
-  return <OnboardingWizard />;
+  return (
+    <>
+      <DemoBanner />
+      <OnboardingWizard />
+    </>
+  );
 }

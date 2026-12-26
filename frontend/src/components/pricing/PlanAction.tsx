@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { HOME_PATH } from "@/lib/routes";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
@@ -32,7 +33,7 @@ export function PlanAction({ planName, isFree, highlighted }: PlanActionProps) {
       return;
     }
     if (isFree) {
-      router.push("/dashboard");
+      router.push(HOME_PATH);
       return;
     }
     setIsPending(true);

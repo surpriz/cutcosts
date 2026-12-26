@@ -347,9 +347,6 @@ DEFAULT_DETECTION_RULES = {
         # Scenario 4: VPC without Internet Gateway
         "detect_no_igw": True,  # NAT GW in VPC without IGW (broken config)
 
-        # Scenario 5: NAT Gateway in public subnet (Phase 1 - NEW)
-        "detect_public_subnet": True,  # NAT GW in subnet with route to IGW
-
         # Scenario 6: Redundant NAT Gateways in same AZ (Phase 1 - NEW)
         "detect_redundant_same_az": True,  # Multiple NAT GW in same VPC+AZ
 
@@ -359,23 +356,7 @@ DEFAULT_DETECTION_RULES = {
         "detect_missing_s3_endpoint": True,  # Flag if S3 VPC Endpoint missing
         "detect_missing_dynamodb_endpoint": True,  # Flag if DynamoDB VPC Endpoint missing
 
-        # Scenario 9: Dev/Test unused hours (CloudWatch hourly pattern)
-        "detect_dev_test_unused_hours": True,  # Analyze hourly traffic patterns for dev/test NAT GW
-        "business_hours_start": 8,  # 8 AM
-        "business_hours_end": 18,  # 6 PM
-        "business_days": [0, 1, 2, 3, 4],  # Monday-Friday (0=Monday)
-        "business_hours_traffic_threshold": 90.0,  # >90% traffic during business hours = scheduling candidate
-        "dev_test_pattern_lookback_days": 7,  # Analyze last 7 days of hourly patterns
-        "nonprod_env_tags": ["Environment", "Env", "Stage"],  # Tags to check
-        "nonprod_env_values": ["dev", "development", "test", "testing", "staging", "qa"],  # Non-prod values
-
-        # Scenario 10: Obsolete after migration (CloudWatch trend analysis)
-        "detect_obsolete_migration": True,  # Detect NAT GW with traffic drop >90%
-        "traffic_drop_threshold_percent": 90.0,  # >90% traffic drop = likely obsolete
-        "migration_baseline_days": 90,  # Compare J-90 to J-60 (baseline) vs J-7 to J-0 (current)
-        "migration_min_age_days": 90,  # Only analyze NAT GW older than 90 days
-
-        "description": "AWS NAT Gateways - 10 waste scenarios (100% coverage): no routes, zero traffic, unassociated routes, no IGW, public subnet, redundant same AZ, low traffic, VPC Endpoint candidates, dev/test business hours, obsolete after migration",
+        "description": "AWS NAT Gateways - 7 waste scenarios: no routes, zero traffic, unassociated routes, no IGW, redundant same AZ, low traffic, VPC Endpoint candidates",
     },
     # Azure Load Balancer & Application Gateway - 10 Waste Detection Scenarios
     "load_balancer_no_backend_instances": {
@@ -451,23 +432,11 @@ DEFAULT_DETECTION_RULES = {
         "unhealthy_long_term_days": 90,  # Days to consider long-term unhealthy
         "detect_sg_blocks_traffic": True,  # Scenario 7: LB with SG blocking all traffic
 
-        # Scenario 8: Cross-zone load balancing disabled (Phase 2)
-        "detect_cross_zone_disabled": True,  # Detect LB with cross-zone disabled + multi-AZ targets
-        "cross_zone_data_transfer_threshold_gb": 10.0,  # Only flag if >10 GB/month data transfer
-
-        # Scenario 9: Idle connection patterns (Phase 2)
-        "detect_idle_patterns": True,  # Detect business-hours-only traffic patterns
-        "idle_pattern_lookback_days": 7,  # Analyze last 7 days hourly patterns
-        "business_hours_start": 9,  # 9 AM
-        "business_hours_end": 18,  # 6 PM
-        "business_hours_days": [0, 1, 2, 3, 4],  # Monday-Friday (0=Monday)
-        "business_hours_traffic_threshold": 80.0,  # >80% traffic during business hours
-
         # Scenario 10: CLB migration opportunity (Phase 2)
         "detect_clb_migration": True,  # Recommend migration from CLB to ALB/NLB
         "clb_migration_min_age_days": 180,  # Only recommend for CLB >180 days old
 
-        "description": "Load balancers - 10 waste scenarios (100% coverage): no listeners, no target groups, zero healthy targets, never used, low traffic, unhealthy long-term, SG blocks traffic, cross-zone disabled, idle patterns, CLB migration",
+        "description": "Load balancers - 8 waste scenarios: no listeners, no target groups, zero healthy targets, never used, low traffic, unhealthy long-term, SG blocks traffic, CLB migration",
     },
     "rds_instance": {
         "enabled": True,
@@ -964,16 +933,7 @@ DEFAULT_DETECTION_RULES = {
         "detect_standalone_orphaned": True,  # Detect standalone tasks never cleaned
         "standalone_min_age_days": 14,  # Standalone for 14+ days
 
-        # Scenario 9: Bad autoscaling configuration
-        "detect_bad_autoscaling": True,  # Detect poorly configured autoscaling
-        "target_utilization_min_pct": 30.0,  # Target <30% = over-scaled
-        "target_utilization_max_pct": 70.0,  # Target >70% = under-scaled
-
-        # Scenario 10: Outdated platform version
-        "detect_outdated_platform": True,  # Detect tasks on old Fargate platform
-        "platform_versions_behind": 2,  # >2 versions behind = outdated
-
-        "description": "Fargate tasks - 10 waste scenarios (100% coverage): stopped tasks pollution, idle tasks (0 traffic), over-provisioned CPU/Memory, inactive services, no Fargate Spot, excessive logs retention, EC2 opportunity (24/7), standalone orphaned, bad autoscaling, outdated platform",
+        "description": "Fargate tasks - 8 waste scenarios: stopped tasks pollution, idle tasks (0 traffic), over-provisioned CPU/Memory, inactive services, no Fargate Spot, excessive logs retention, EC2 opportunity (24/7), standalone orphaned",
     },
     # ===================================
     # AZURE RESOURCES (Managed by Azure)

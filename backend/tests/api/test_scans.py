@@ -1,6 +1,7 @@
 """Tests for scan endpoints - Core feature regression tests."""
 
 import uuid
+from types import SimpleNamespace
 from datetime import datetime
 from unittest.mock import AsyncMock, patch
 
@@ -202,6 +203,38 @@ async def test_get_scan_progress(
     data = response.json()
     assert "state" in data
     assert "percent" in data
+
+
+@pytest.mark.parametrize(
+    ("status", "celery_state", "expected"),
+    [
+        ("completed", None, "SUCCESS"),
+        ("failed", None, "FAILURE"),
+        ("pending", None, "PENDING"),
+        ("in_progress", "STARTED", "PROGRESS"),
+        ("in_progress", "PROGRESS", "PROGRESS"),
+    ],
+)
+async def test_progress_only_uses_states_the_interface_knows(
+    authenticated_async_client: AsyncClient,
+    db_session: AsyncSession,
+    test_scan: Scan,
+    monkeypatch: pytest.MonkeyPatch,
+    status: str,
+    celery_state: str | None,
+    expected: str,
+) -> None:
+    test_scan.status = status
+    test_scan.celery_task_id = "task-1" if celery_state else None
+    await db_session.commit()
+    monkeypatch.setattr(
+        "app.api.v1.scans.AsyncResult",
+        lambda *_, **__: SimpleNamespace(state=celery_state, info={"percent": 40}),
+    )
+
+    response = await authenticated_async_client.get(f"/api/v1/scans/{test_scan.id}/progress")
+
+    assert response.json()["state"] == expected
 
 
 @pytest.mark.asyncio

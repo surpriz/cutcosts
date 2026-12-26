@@ -1,8 +1,10 @@
 "use client";
 
-import { Eye, DollarSign, AlertTriangle, TrendingDown, ArrowRight } from "lucide-react";
+import { Eye, AlertTriangle, ArrowRight } from "lucide-react";
 import { useResourceStore } from "@/stores/useResourceStore";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { SavingsSummary } from "@/components/findings/SavingsSummary";
 
 interface ReviewResultsStepProps {
   onNext: () => void;
@@ -15,10 +17,12 @@ interface ReviewResultsStepProps {
  */
 export function ReviewResultsStep({ onNext }: ReviewResultsStepProps) {
   const { stats, resources } = useResourceStore();
+  const tNoWaste = useTranslations("noWaste");
+  const tFindings = useTranslations("findings");
 
   const hasResources = (stats?.total_resources || 0) > 0;
-  const topResources = resources
-    .sort((a, b) => b.estimated_monthly_cost - a.estimated_monthly_cost)
+  const topResources = [...resources]
+    .sort((a, b) => (b.estimated_monthly_cost ?? 0) - (a.estimated_monthly_cost ?? 0))
     .slice(0, 3);
 
   return (
@@ -38,44 +42,15 @@ export function ReviewResultsStep({ onNext }: ReviewResultsStepProps) {
         </p>
       </div>
 
-      {/* Summary cards */}
-      <div className="grid gap-6 md:grid-cols-3 mb-8">
-        <div className="rounded-2xl border-2 border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50 p-6">
-          <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-orange-600 mb-3">
-            <AlertTriangle className="h-6 w-6 text-white" />
-          </div>
-          <p className="text-sm text-gray-600 mb-1">Waste Detected</p>
-          <p className="text-4xl font-extrabold text-orange-600">
-            {stats?.total_resources || 0}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border-2 border-green-200 bg-gradient-to-br from-green-50 to-emerald-50 p-6">
-          <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-green-600 mb-3">
-            <DollarSign className="h-6 w-6 text-white" />
-          </div>
-          <p className="text-sm text-gray-600 mb-1">Monthly Savings</p>
-          <p className="text-4xl font-extrabold text-green-600">
-            ${(stats?.total_monthly_cost || 0).toFixed(0)}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-cyan-50 p-6">
-          <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-blue-600 mb-3">
-            <TrendingDown className="h-6 w-6 text-white" />
-          </div>
-          <p className="text-sm text-gray-600 mb-1">Annual Savings</p>
-          <p className="text-4xl font-extrabold text-blue-600">
-            ${((stats?.total_monthly_cost || 0) * 12).toFixed(0)}
-          </p>
-        </div>
+      <div className="mb-8">
+        <SavingsSummary />
       </div>
 
       {/* Top offenders or empty state */}
       {hasResources ? (
         <div className="mb-8 rounded-2xl border border-gray-200 bg-white p-8 shadow-lg text-left">
           <h3 className="text-2xl font-bold text-gray-900 mb-4 text-center">
-            Top Cost Offenders
+            Resources to Check
           </h3>
 
           <div className="space-y-3 mb-6">
@@ -93,15 +68,21 @@ export function ReviewResultsStep({ onNext }: ReviewResultsStepProps) {
                     {resource.resource_type.replace(/_/g, " ").toUpperCase()}
                   </p>
                   <p className="text-sm text-gray-600 truncate">
-                    {resource.resource_name || resource.resource_id}
+                    {resource.is_redacted
+                      ? tFindings("hiddenResource")
+                      : resource.resource_name || resource.resource_id}
                   </p>
                 </div>
 
                 <div className="text-right flex-shrink-0">
-                  <p className="font-bold text-lg text-gray-900">
-                    ${resource.estimated_monthly_cost.toFixed(2)}
-                  </p>
-                  <p className="text-xs text-gray-500">/month</p>
+                  {resource.estimated_monthly_cost !== null && (
+                    <>
+                      <p className="font-bold text-lg text-gray-900">
+                        ${resource.estimated_monthly_cost.toFixed(2)}
+                      </p>
+                      <p className="text-xs text-gray-500">/month</p>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
@@ -141,13 +122,14 @@ export function ReviewResultsStep({ onNext }: ReviewResultsStepProps) {
           </div>
 
           <h3 className="text-2xl font-bold text-green-900 mb-3">
-            Great News! No Major Waste Detected
+            {tNoWaste("title")}
           </h3>
 
           <p className="text-green-700 mb-6 max-w-xl mx-auto">
-            Your cloud infrastructure looks clean! We didn't find any obvious
-            orphaned resources or wasteful spending. Keep monitoring regularly to
-            stay optimized.
+            {tNoWaste("body")}{" "}
+            <Link href="/dashboard/findings" className="font-semibold underline">
+              {tNoWaste("link")}
+            </Link>
           </p>
 
           <button

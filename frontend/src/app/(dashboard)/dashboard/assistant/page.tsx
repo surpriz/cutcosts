@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { HOME_PATH } from "@/lib/routes";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
 import { ChatWindow } from "@/components/chat/ChatWindow";
@@ -30,7 +31,7 @@ export default function AssistantPage() {
 
   // Check if user has Pro/Enterprise plan
   useEffect(() => {
-    if (!isLoading && currentSubscription?.plan.name === "free") {
+    if (!isLoading && currentSubscription && !currentSubscription.plan.has_ai_chat) {
       setShowUpgradeDialog(true);
     }
   }, [isLoading, currentSubscription]);
@@ -45,13 +46,13 @@ export default function AssistantPage() {
   }
 
   // Show paywall for Free users
-  if (currentSubscription.plan.name === "free") {
+  if (!currentSubscription.plan.has_ai_chat) {
     return (
       <UpgradeDialog
         open={showUpgradeDialog}
         onOpenChange={(open) => {
           if (!open) {
-            router.push("/dashboard");
+            router.push(HOME_PATH);
           }
         }}
         reason="ai_chat"

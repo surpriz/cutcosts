@@ -319,3 +319,78 @@ Pour des questions sur cette infrastructure de test :
 **Version** : 1.0
 **Dernière mise à jour** : 2025-01-18
 **Région** : eu-north-1 (Europe Stockholm)
+
+## Contrôles d'exposition (V0-11 : AWS-01 à AWS-05, AWS-13)
+
+`terraform/exposure.tf` crée, pour chaque contrôle, une ressource qui **doit** remonter et une qui ne doit **pas** remonter. Ces ressources sont volontairement mal sécurisées : compte de test jetable uniquement, jamais un compte qui contient de vraies données. Coût : environ 16 $/mois tant qu'elles existent (surtout l'instance RDS).
+
+```bash
+cd testing/aws/terraform
+
+# 1. Choisir une IP d'une plage EC2 de la région que le compte ne détient pas (cas AWS-13 "vpn.")
+curl -s https://ip-ranges.amazonaws.com/ip-ranges.json \
+  | jq -r '.prefixes[] | select(.service=="EC2" and .region=="eu-north-1") | .ip_prefix' | head -3
+
+# 2. Créer (batch 1 actif pour avoir aussi la base privée, cas négatif d'AWS-05)
+terraform apply -var owner_email=you@example.com \
+  -var enable_exposure_controls=true -var dangling_ip=<IP choisie>
+terraform output exposure_expected
+```
+
+Pré-requis côté compte :
+- « Bloquer l'accès public » S3 **au niveau du compte** désactivé, sinon AWS-01 ne remonte rien (comportement voulu : le blocage du compte neutralise toute policy publique) ;
+- « Block public access for EBS snapshots » désactivé dans la région, sinon la commande qui rend le snapshot public échoue ;
+- le compte CutCosts connecté avec le rôle du template (ViewOnlyAccess + SecurityAudit + lectures facturation, métriques et prix).
+
+Puis lancer un scan du compte depuis CutCosts et comparer avec `exposure_expected` :
+
+```sql
+SELECT f.control_id, f.severity, r.resource_id, f.monthly_cost, f.currency,
+       f.evidence->'cost'->>'status' AS cost_status
+FROM findings f JOIN resources r ON r.id = f.resource_id
+WHERE f.control_id IN ('AWS-01','AWS-02','AWS-03','AWS-04','AWS-05','AWS-13')
+ORDER BY f.control_id;
+
+-- un contrôle qui n'a pas pu tourner est écrit ici, jamais compté comme propre
+SELECT status, engine_version, error_message FROM scans ORDER BY created_at DESC LIMIT 1;
+```
+
+Vérifier aussi la résolution automatique : corriger une ressource (par exemple `aws ec2 revoke-security-group-ingress` sur le groupe SSH), relancer un scan, le constat AWS-03 doit passer en `resolved`.
+
+Détruire dès la fin du test :
+
+```bash
+terraform apply -var owner_email=you@example.com -var enable_exposure_controls=false
+```
+
+## Contrôles de sécurité V0-11 (AWS-06 à AWS-12)
+
+Pièges désactivés par défaut, ~0,10 $/mois. Ne pas passer par `create.sh` : il exige un batch, et le batch 1 coûte ~20 $/mois.
+
+```bash
+cd testing/aws/terraform && terraform init
+terraform apply -var owner_email=you@example.com -var enable_batch_1=false -var enable_security_traps=true
+```
+
+Lire le plan avant de confirmer : si le batch 1 tourne déjà dans ce state, `enable_batch_1=false` le détruit. Dans ce cas, retirer cette option. Pour supprimer les pièges : même commande avec `enable_security_traps=false`.
+
+| Contrôle | Ressource créée | Résultat attendu |
+| --- | --- | --- |
+| AWS-07 | Utilisateur IAM `<projet>-console-no-mfa`, mot de passe console, aucune MFA, politique deny-all | 1 constat sur cet utilisateur |
+| AWS-11 | Volume EBS 1 Go `encrypted = false` | 1 constat, sauf si le chiffrement EBS par défaut est actif dans la région (AWS chiffre alors quand même) |
+| AWS-12 | Lambda `<projet>-secret-trap` avec fausse clé AWS, faux mot de passe, fausse URL de base | 1 constat listant `DATABASE_URL`, `DB_PASSWORD`, `PARTNER_AWS_KEY` ; jamais `DB_SECRET_ARN`, `TOKEN_TTL`, `LOG_LEVEL` |
+
+Rien à créer pour les contrôles de niveau compte : AWS-06 (racine), AWS-09 (CloudTrail), AWS-10 (GuardDuty) lisent l'état réel du compte. AWS-08 ne se simule pas : il faut une clé de plus de 90 jours.
+
+Lancer les contrôles sans base ni Celery, en lecture seule :
+
+```bash
+cd backend
+# avec un profil local
+python scripts/run_aws_checks.py --profile <profil-du-compte-de-test> --regions eu-north-1 --only AWS-06 AWS-07 AWS-08 AWS-09 AWS-10 AWS-11 AWS-12
+# comme en production, via le rôle CutCosts
+CUTCOSTS_EXTERNAL_ID=<external-id> python scripts/run_aws_checks.py --profile <profil> \
+  --role-arn arn:aws:iam::<compte>:role/CutCostsReadOnlyRole --regions eu-north-1
+```
+
+Code de sortie 1 si un contrôle n'a pas pu tourner. Vérifier qu'aucune valeur de variable Lambda n'apparaît dans la sortie.

@@ -5,6 +5,7 @@ only for display and for scoring, through an ``FxRates`` source.
 """
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Protocol
 
@@ -55,7 +56,7 @@ class Money:
 
 
 class FxRates(Protocol):
-    """Source of exchange rates. The real, dated source arrives with V0-12."""
+    """Source of exchange rates. Production uses ``DatedFxRates``."""
 
     def rate(self, from_currency: str, to_currency: str) -> Decimal:
         """How many units of ``to_currency`` one unit of ``from_currency`` buys."""
@@ -90,8 +91,23 @@ class StaticFxRates:
             raise UnknownCurrencyError(f"No exchange rate for {exc.args[0]}") from exc
 
 
+class DatedFxRates(StaticFxRates):
+    """Reference rates published on one day. ``as_of`` is shown to the user.
+
+    Without any known rate, ``as_of`` is None: only same-currency and zero
+    amounts convert, anything else raises instead of using a made-up rate.
+    """
+
+    def __init__(self, as_of: date | None, rates: dict[str, Decimal]) -> None:
+        super().__init__(DEFAULT_DISPLAY_CURRENCY, rates)
+        self.as_of = as_of
+
+
 def convert(money: Money, to_currency: str, fx: FxRates) -> Money:
     target = normalize_currency(to_currency)
     if money.currency == target:
         return money
+    if money.amount == 0:
+        # Zero is zero in every currency: no rate needed, none invented.
+        return Money.zero(target)
     return Money(money.amount * fx.rate(money.currency, target), target)

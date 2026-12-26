@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import MemberRole, OrganizationType
@@ -11,6 +11,9 @@ from app.models.user import User
 
 DEFAULT_ORGANIZATION_NAME = "My organization"
 DEFAULT_CLIENT_NAME = "Default"
+
+# Viewers read, they never change anything.
+EDITOR_ROLES = frozenset({MemberRole.OWNER.value, MemberRole.ADMIN.value})
 
 
 async def get_organization_for_user(db: AsyncSession, user_id: uuid.UUID) -> Organization | None:
@@ -24,6 +27,24 @@ async def get_organization_for_user(db: AsyncSession, user_id: uuid.UUID) -> Org
         .where(Member.user_id == user_id)
         .order_by(Member.created_at.asc(), Member.id.asc())
         .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+def demo_user_ids() -> Select[tuple[uuid.UUID]]:
+    """Ids of the users of demo organizations, to leave out of real statistics."""
+    return (
+        select(Member.user_id)
+        .join(Organization, Organization.id == Member.organization_id)
+        .where(Organization.is_demo.is_(True))
+    )
+
+
+async def get_membership(
+    db: AsyncSession, organization_id: uuid.UUID, user_id: uuid.UUID
+) -> Member | None:
+    result = await db.execute(
+        select(Member).where(Member.organization_id == organization_id, Member.user_id == user_id)
     )
     return result.scalar_one_or_none()
 

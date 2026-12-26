@@ -34,6 +34,40 @@
       "later": "Plus tard",
       "securityNote": "CutCosts se connecte à AWS via un rôle en lecture seule. Aucune clé d'accès n'est demandée ni stockée.",
       "moreProvidersSoon": "Azure et Google Cloud reviennent avec une connexion qui ne stocke aucun secret."
+    },
+    "welcome": {
+      "readOnly": {
+        "title": "Lecture seule",
+        "description": "Sur AWS, CutCosts se connecte via un rôle qui ne peut créer, modifier ni supprimer aucune de vos ressources"
+      }
+    },
+    "runScan": {
+      "ready": {
+        "title": "Lancez votre premier scan",
+        "body": "CutCosts cherche ce que vous payez sans l'utiliser, et les failles laissées ouvertes.",
+        "start": "Analyser {account}",
+        "readOnly": "Le scan lit votre compte, rien de plus. Il ne modifie rien."
+      },
+      "running": {
+        "title": "Scan en cours",
+        "body": "Vous pouvez quitter cette page : le scan continue sans vous.",
+        "waiting": "En attente du démarrage du scan…",
+        "region": "{percent} % · {region}",
+        "percent": "{percent} %",
+        "found": "{count, plural, one {# constat pour l'instant : le voir} other {# constats pour l'instant : les voir}}"
+      },
+      "completed": {
+        "title": "Scan terminé",
+        "body": "Vos actions prioritaires sont prêtes.",
+        "seeActions": "Voir mes actions prioritaires",
+        "next": "Continuer la visite"
+      },
+      "noAccount": {
+        "title": "Aucun compte connecté",
+        "body": "Connectez un compte cloud et vérifiez sa connexion avant de lancer un scan.",
+        "back": "Revenir à la connexion"
+      },
+      "failed": "Le scan n'est pas allé au bout."
     }
   },
   "awsRole": {
@@ -63,13 +97,90 @@
     "customArn": "J'ai changé le nom du rôle",
     "roleArn": "ARN du rôle (sortie RoleArn de CloudFormation)",
     "connected": "Compte connecté. Vous pouvez lancer votre premier scan.",
-    "verifyFailed": "Pas encore connecté. Attendez que la stack affiche CREATE_COMPLETE, puis réessayez.",
+    "verifyFailed": "Pas encore connecté. Attendez que la stack affiche CREATE_COMPLETE (ou UPDATE_COMPLETE), puis réessayez. Si AWS indique que la stack existe déjà, voyez l'étape 2.",
+    "stackExists": {
+      "title": "AWS indique que la stack existe déjà ?",
+      "fix": "Ce compte AWS a déjà été relié à CutCosts. Dans CloudFormation, ouvrez la stack CutCosts existante, cliquez sur Mettre à jour, gardez le modèle actuel et remplacez ExternalId par la valeur ci-dessous. Attendez UPDATE_COMPLETE, puis vérifiez ici.",
+      "warning": "La connexion CutCosts qui utilisait cette stack jusqu'ici cessera de fonctionner."
+    },
     "cancel": "Annuler",
     "close": "Fermer",
     "pending": "Rôle en attente",
     "error": "Rôle injoignable",
     "finishSetup": "Terminer la configuration",
     "legacyKeysNote": "Connecté par clés d'accès (ancienne méthode). À passer sur un rôle en lecture seule."
+  },
+  "awsTransparency": {
+    "title": "Avant de connecter : ce que CutCosts lit, et ce qu'il ne touche jamais",
+    "intro": "Cette liste vient directement du template CloudFormation que vous allez déployer.",
+    "readsTitle": "Ce que CutCosts lit",
+    "neverTitle": "Ce que CutCosts ne touche jamais",
+    "showActions": "{count, plural, one {Voir la permission AWS} other {Voir les # permissions AWS}}",
+    "policy": "Policy AWS : {name}",
+    "details": "Voir la liste complète et ce que nous conservons",
+    "continue": "J'ai lu, continuer",
+    "managed": {
+      "ViewOnlyAccess": {
+        "title": "L'inventaire de vos ressources",
+        "body": "Quelles instances, volumes, buckets, bases de données et load balancers existent, et comment ils sont réglés. Pas ce qui est stocké dedans."
+      },
+      "SecurityAudit": {
+        "title": "Vos réglages de sécurité",
+        "body": "Droits d'accès, MFA, chiffrement, journalisation et règles réseau."
+      }
+    },
+    "reads": {
+      "costs": {
+        "title": "Vos coûts AWS",
+        "body": "Dépenses et prévisions de Cost Explorer, et prix publics d'AWS pour chiffrer chaque constat."
+      },
+      "metrics": {
+        "title": "Les métriques d'usage",
+        "body": "Des chiffres CloudWatch comme le CPU ou le trafic réseau, pour distinguer une ressource inactive d'une ressource utilisée."
+      },
+      "storage": {
+        "title": "Le stockage S3 caché",
+        "body": "Noms, tailles et dates des envois incomplets et des anciennes versions de fichiers. Jamais les fichiers eux-mêmes."
+      },
+      "other": {
+        "title": "Autres lectures",
+        "body": "Permissions listées ci-dessous."
+      }
+    },
+    "never": {
+      "write": {
+        "title": "Vos ressources",
+        "body": "Le rôle ne peut créer, modifier ni supprimer aucune de vos ressources. Il peut demander à AWS de générer des rapports d'audit IAM (identifiants, derniers accès aux services), qui ne changent rien à votre compte."
+      },
+      "files": {
+        "title": "Vos fichiers",
+        "body": "Le contenu des objets S3."
+      },
+      "databases": {
+        "title": "Le contenu de vos bases",
+        "body": "Les éléments DynamoDB et les résultats de requêtes Athena."
+      },
+      "secrets": {
+        "title": "Vos secrets stockés",
+        "body": "Les valeurs de Secrets Manager et Parameter Store, le déchiffrement KMS, les mots de passe des connexions Glue, les templates et sorties CloudFormation."
+      },
+      "logs": {
+        "title": "Vos journaux et messages",
+        "body": "Le contenu des journaux CloudWatch et RDS, les messages Kinesis et SQS."
+      },
+      "code": {
+        "title": "Votre code",
+        "body": "Le code Lambda, les fichiers CodeCommit, les projets CodeBuild et les images ECR."
+      },
+      "other": {
+        "title": "Autres contenus",
+        "body": "Les documents Bedrock, les conversations Lex et les objets Data Pipeline."
+      },
+      "sideEffects": {
+        "title": "Actions qui déclenchent quelque chose",
+        "body": "L'envoi de snapshots AWS Config vers vos buckets et les appels d'API par jeton. AWS les classe en lecture, mais CutCosts n'en a pas l'usage : elles sont refusées."
+      }
+    }
   },
   "pricing": {
     "metaTitle": "Tarifs",
@@ -85,7 +196,7 @@
         "description": "Voyez combien votre cloud gaspille, gratuitement"
       },
       "starter": {
-        "description": "Chaque ressource en détail, pour une facture cloud sous 5 k€ par mois"
+        "description": "Chaque ressource en détail, pour une facture cloud sous 5 k€ par mois"
       },
       "pro": {
         "description": "Chaque ressource en détail, pour les équipes qui grandissent"
@@ -230,7 +341,7 @@
     "metaDescription": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où il est hébergé et pendant combien de temps.",
     "title": "Sécurité et données",
     "intro": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où et pendant combien de temps. Cette page décrit le produit tel qu'il fonctionne aujourd'hui, pas tel qu'il fonctionnera.",
-    "lastUpdated": "Dernière mise à jour : 20 décembre 2026",
+    "lastUpdated": "Dernière mise à jour : 24 décembre 2026",
     "connection": {
       "title": "Comment CutCosts se connecte à votre cloud",
       "current": "Vous connectez un compte AWS en créant, en un clic, un rôle IAM en lecture seule que CutCosts endosse avec un External ID propre à votre compte. Aucune clé d'accès n'est demandée. Les comptes Azure, Microsoft 365 et Google Cloud se connectent avec un secret d'application ou une clé de compte de service.",
@@ -258,17 +369,19 @@
       "thirdPartiesTitle": "Services tiers qui reçoivent des données",
       "anthropic": "Anthropic (États-Unis), uniquement si vous utilisez l'assistant intégré : votre question, votre gaspillage total et, pour vos 10 constats les plus coûteux, le type de ressource, son nom, son identifiant raccourci, sa région, son coût mensuel et les métadonnées collectées par le scan.",
       "stripe": "Stripe, pour les paiements. CutCosts ne voit ni ne stocke jamais votre numéro de carte.",
+      "ses": "Amazon SES, pour envoyer les e-mails liés à votre compte : votre adresse e-mail et le contenu du message.",
       "sentry": "Sentry, pour les rapports d'erreurs de l'application.",
       "google": "Google, uniquement si vous vous connectez avec Google."
     },
     "stored": {
       "title": "Ce que nous conservons",
       "account": "Votre compte : adresse e-mail, nom et empreinte du mot de passe (ou votre identifiant de connexion Google).",
-      "cloudAccounts": "Vos comptes cloud : fournisseur, identifiant du compte et les clés chiffrées décrites plus haut.",
+      "cloudAccounts": "Vos comptes cloud : fournisseur, identifiant du compte et, selon la connexion, l'ARN du rôle et son External ID ou les clés chiffrées décrites plus haut.",
       "resources": "Les résultats de scan : type de ressource, identifiant, nom, région, tags, configuration, métriques d'usage et coût estimé.",
       "findings": "Les constats et l'historique des scans, pour suivre ce qui a été corrigé.",
       "chat": "Vos conversations avec l'assistant, si vous l'utilisez.",
-      "billing": "Votre offre et les identifiants Stripe de votre abonnement."
+      "billing": "Votre offre et les identifiants Stripe de votre abonnement.",
+      "cloudBill": "Votre facture cloud du dernier mois clos, un total par compte, et le score de santé calculé à partir d'elle."
     },
     "notStored": {
       "title": "Ce que nous ne lisons ni ne conservons jamais",
@@ -324,5 +437,177 @@
       "wasteDetection": "Détection des ressources orphelines",
       "costInsights": "Pistes d'optimisation des coûts"
     }
+  },
+  "paymentSuccess": {
+    "loading": "Confirmation de votre abonnement...",
+    "loadingHint": "Quelques secondes.",
+    "activeTitle": "Paiement reçu",
+    "activeBody": "Votre offre {plan} est active.",
+    "pendingTitle": "Paiement reçu",
+    "pendingBody": "Votre offre est en cours d'activation. Rechargez la page Abonnement dans une minute si elle affiche encore Free.",
+    "nextTitle": "Et maintenant",
+    "next": {
+      "details": "Voyez chaque ressource en détail dans votre tableau de bord",
+      "act": "Agissez sur les ressources inutiles et suivez les économies",
+      "billing": "Gérez la facturation depuis la page Abonnement"
+    },
+    "seeActions": "Voir mes actions prioritaires",
+    "viewSubscription": "Voir l'abonnement"
+  },
+  "findings": {
+    "views": {
+      "active": "À traiter",
+      "ignored": "Ignorés",
+      "resolved": "Résolus"
+    },
+    "total": "{count, plural, one {# constat} other {# constats}}",
+    "empty": "Rien ici. Lancez un scan pour chercher des problèmes.",
+    "loadError": "Impossible de charger les constats. Réessayez dans un instant.",
+    "retry": "Réessayer",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "upgrade": "Voir les offres",
+    "hiddenResource": "Masqué dans l'offre gratuite",
+    "saving": "{amount}/mois",
+    "noSaving": "Risque pur, pas d'économie",
+    "severity": {
+      "critical": "Critique",
+      "high": "Élevée",
+      "medium": "Moyenne",
+      "low": "Faible"
+    },
+    "actionType": {
+      "delete": "Supprimer",
+      "optimize": "Optimiser",
+      "secure": "Sécuriser",
+      "defend": "Défendre"
+    },
+    "status": {
+      "label": "Statut",
+      "open": "Ouvert",
+      "acknowledged": "Pris en compte",
+      "snoozed": "Reporté",
+      "resolved": "Résolu",
+      "ignored": "Ignoré"
+    },
+    "snoozedUntil": "Reporté jusqu'au {date}",
+    "ignoredBecause": "Ignoré : {reason}",
+    "resolvedNote": "Fermé par le dernier scan, qui ne l'a plus vu.",
+    "actions": {
+      "open": "Rouvrir",
+      "acknowledged": "Prendre en compte",
+      "snoozed": "Reporter",
+      "ignored": "Ignorer"
+    },
+    "snoozeFor": "Reporter de",
+    "snoozeDays": "{count, plural, one {# jour} other {# jours}}",
+    "ignoreReason": "Pourquoi l'ignorer ?",
+    "ignoreReasonPlaceholder": "Ex. : gardé exprès pour l'audit annuel",
+    "reasonRequired": "Un motif est obligatoire pour ignorer un constat.",
+    "confirm": "Valider",
+    "cancel": "Annuler",
+    "environment": {
+      "label": "Environnement",
+      "prod": "Production",
+      "staging": "Préproduction",
+      "dev": "Développement",
+      "unknown": "Inconnu",
+      "locked": "Défini par vous, conservé par les scans"
+    },
+    "owner": {
+      "label": "Responsable",
+      "unassigned": "Non attribué",
+      "placeholder": "E-mail ou équipe",
+      "save": "Enregistrer",
+      "locked": "Défini par vous, conservé par les scans",
+      "required": "Le responsable ne peut pas être vide."
+    },
+    "saveError": "La modification n'a pas été enregistrée : {detail}",
+    "saved": "Enregistré."
+  },
+  "scanIssue": {
+    "failed": "Le scan a échoué",
+    "incomplete": "{count, plural, one {Scan terminé, sauf # contrôle} other {Scan terminé, sauf # contrôles}}",
+    "resultsStand": "Les autres résultats sont valables. Rien n'est conclu de ce qui n'a pas pu être vérifié.",
+    "denied": "AWS a refusé une lecture. Soit le rôle CutCosts n'est pas à jour, soit la donnée est chiffrée avec votre propre clé, que CutCosts ne déchiffre jamais."
+  },
+  "priorityActions": {
+    "account": {
+      "label": "Compte cloud",
+      "all": "Tous les comptes",
+      "scoreNote": "Le score de santé porte toujours sur tous les comptes."
+    },
+    "nav": "Actions prioritaires",
+    "title": "Actions prioritaires",
+    "subtitle": "Quoi faire en premier, et ce que ça rapporte. Coûts et risques dans une seule liste.",
+    "total": "{count, plural, one {# action} other {# actions}}",
+    "empty": "Rien à faire. Lancez un scan pour chercher du gaspillage et des failles.",
+    "closes": "{count, plural, one {+ ferme # faille} other {+ ferme # failles}}",
+    "howTo": "Comment corriger",
+    "irreversible": "Cette action est irréversible.",
+    "before": "Avant de commencer",
+    "hidden": "{count, plural, one {# autre action est incluse} other {# autres actions sont incluses}} dans les offres payantes, avec le nom des ressources et la façon de corriger.",
+    "previewNotice": "Votre aperçu gratuit : les premières actions, sans le nom des ressources.",
+    "score": {
+      "label": "Score de santé",
+      "none": "Pas encore de score. Il apparaît après le premier scan complet.",
+      "outOf": "sur 100",
+      "date": "Scan du {date}",
+      "checksIncomplete": "Des contrôles n'ont pas pu tourner : le vrai score peut être plus bas. Voir le détail du scan.",
+      "partial": "Partiel : la facture cloud mensuelle est inconnue, le gaspillage n'est pas compté dans ce score.",
+      "breakdown": "Risque : -{risk} · Gaspillage : -{waste}"
+    },
+    "savings": {
+      "label": "Économies possibles",
+      "perMonth": "{amount}/mois",
+      "unknown": "Inconnues : il manque un taux de change",
+      "rate": "Converti au taux BCE du {date}",
+      "waste": "Dont {amount}/mois gaspillés en ressources inutilisées"
+    },
+    "flaws": {
+      "label": "Failles ouvertes",
+      "none": "Aucune",
+      "critical": "{count, plural, one {critique} other {critiques}}",
+      "high": "{count, plural, one {élevée} other {élevées}}",
+      "medium": "{count, plural, one {moyenne} other {moyennes}}",
+      "low": "{count, plural, one {faible} other {faibles}}"
+    },
+    "scanning": "Scan en cours. Les actions s'affichent ici au fur et à mesure.",
+    "emptyScanning": "Rien trouvé pour l'instant. Le scan continue.",
+    "byType": {
+      "title": "Économies possibles par type de ressource",
+      "findings": "{count, plural, one {# constat} other {# constats}}",
+      "perMonth": "{amount}/mois",
+      "unknown": "Inconnu : un taux de change manque"
+    }
+  },
+  "noWaste": {
+    "title": "Aucun gaspillage trouvé",
+    "body": "Ce scan n'a trouvé aucune ressource inutile à supprimer. Les failles de sécurité sont listées à part.",
+    "link": "Voir les actions prioritaires"
+  },
+  "savingsNotice": {
+    "showMinor": "Afficher {count, plural, one {# constat qui rapporte} other {# constats qui rapportent}} moins de {amount} par mois",
+    "hideMinor": "Masquer {count, plural, one {# constat qui rapporte} other {# constats qui rapportent}} moins de {amount} par mois",
+    "estimates": "Les montants de cet écran sont des estimations grossières, à vérifier avant d'agir. Les économies à réaliser sont dans",
+    "open": "Voir les actions prioritaires",
+    "link": "les actions prioritaires",
+    "unavailable": "Impossible de charger les économies. Réessayez dans un instant."
+  },
+  "loadFailure": {
+    "message": "Certaines données n'ont pas pu être chargées : cet écran est incomplet.",
+    "reload": "Recharger"
+  },
+  "demoBanner": {
+    "title": "Données de démonstration",
+    "body": "Ce compte et ses chiffres sont fictifs. Rien ici ne vient d'un vrai cloud."
+  },
+  "demo": {
+    "metaTitle": "Démo",
+    "metaDescription": "Les actions prioritaires d'une entreprise fictive : ce que son cloud gaspille et les failles qu'il laisse ouvertes.",
+    "open": "Voir la démo",
+    "signUp": "Scanner mon cloud gratuitement",
+    "pricing": "Tarifs",
+    "unavailable": "La démo n'est pas disponible pour le moment. Vous pouvez scanner votre propre cloud gratuitement."
   }
 }

@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
@@ -22,6 +22,10 @@ class Organization(Base):
     """A customer, or an MSP managing several clients."""
 
     __tablename__ = "organizations"
+    __table_args__ = (
+        # Target of the composite foreign keys that keep demo data apart (V0-16).
+        UniqueConstraint("id", "is_demo", name="uq_organizations_id_is_demo"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
@@ -36,6 +40,11 @@ class Organization(Base):
         String(3), default=DEFAULT_DISPLAY_CURRENCY, nullable=False
     )
     tier: Mapped[str] = mapped_column(String(50), default="free", nullable=False)
+    # Demo organization, only ever created by scripts/seed_demo.py. Its accounts,
+    # findings and savings must carry the same flag: the database refuses a mix.
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now(), nullable=False

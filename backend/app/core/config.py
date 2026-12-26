@@ -134,6 +134,8 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH_LOGIN: str = "5/minute"  # Login attempts (brute-force protection)
     RATE_LIMIT_AUTH_REGISTER: str = "3/minute"  # Registration (spam prevention)
     RATE_LIMIT_AUTH_REFRESH: str = "10/minute"  # Token refresh
+    # Regions one scan visits at the same time (never twice the same one at once).
+    SCAN_REGION_CONCURRENCY: int = 6
     RATE_LIMIT_SCANS: str = "10/minute"  # Cloud scans (resource-intensive)
     RATE_LIMIT_ADMIN: str = "50/minute"  # Admin endpoints
     RATE_LIMIT_API_DEFAULT: str = "100/minute"  # Default for all API endpoints
@@ -159,10 +161,6 @@ class Settings(BaseSettings):
     @property
     def auto_verify_emails(self) -> bool:
         return self.AUTO_VERIFY_EMAILS and self.APP_ENV != "production"
-
-    # Value of 1 EUR in USD, used to rank findings in euros. Stopgap until a
-    # dated rate source arrives with V0-12. Kept as a string, parsed to Decimal.
-    FX_USD_PER_EUR: str = "1.08"
 
     @property
     def enabled_providers(self) -> frozenset[str]:

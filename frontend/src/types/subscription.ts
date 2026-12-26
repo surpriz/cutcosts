@@ -17,6 +17,8 @@ export interface SubscriptionPlan {
   max_cloud_accounts: number | null;
 
   // Features
+  /** Resource names, unit costs, corrections and history. */
+  has_finding_details: boolean;
   has_ai_chat: boolean;
   has_impact_tracking: boolean;
   has_email_notifications: boolean;

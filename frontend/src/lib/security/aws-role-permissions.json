@@ -1,5 +1,5 @@
 {
-  "_comment": "Mirror of infra/aws/cutcosts-readonly-role.yaml, shown on /security. backend/tests/core/test_aws_role_template.py fails if they drift.",
+  "_comment": "Generated from infra/aws/cutcosts-readonly-role.yaml by backend/scripts/sync_aws_role_permissions.py. Do not edit by hand.",
   "managedPolicies": [
     "ViewOnlyAccess",
     "SecurityAudit"
@@ -7,9 +7,12 @@
   "allow": [
     "ce:GetCostAndUsage",
     "ce:GetCostForecast",
+    "ce:GetSavingsPlansPurchaseRecommendation",
+    "ce:GetReservationPurchaseRecommendation",
     "cloudwatch:GetMetricStatistics",
     "cloudwatch:GetMetricData",
     "cloudwatch:ListMetrics",
+    "pricing:GetProducts",
     "s3:ListBucketMultipartUploads",
     "s3:ListBucketVersions"
   ],
@@ -50,6 +53,9 @@
     "ecr:GetDownloadUrlForLayer",
     "ecr:BatchGetImage",
     "codecommit:GetFile",
-    "codecommit:GetBlob"
+    "codecommit:GetBlob",
+    "config:DeliverConfigSnapshot",
+    "aws-external-anthropic:CallWithBearerToken",
+    "bedrock-mantle:CallWithBearerToken"
   ]
 }

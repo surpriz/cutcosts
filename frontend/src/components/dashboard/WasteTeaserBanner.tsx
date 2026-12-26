@@ -1,12 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight, Lock, TrendingDown } from "lucide-react";
+import { AlertTriangle, ArrowRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface WasteTeaserBannerProps {
   resourceCount: number;
-  monthlyCost: number;
   byType: Record<string, number>;
 }
 
@@ -19,7 +18,6 @@ function formatResourceTypeName(type: string): string {
 
 export function WasteTeaserBanner({
   resourceCount,
-  monthlyCost,
   byType,
 }: WasteTeaserBannerProps) {
   const router = useRouter();
@@ -44,7 +42,7 @@ export function WasteTeaserBanner({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-xl font-extrabold text-gray-900">
-                Waste Detected in Your Cloud
+                Resources to Review
               </h3>
               <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 border border-orange-300 px-3 py-1 text-xs font-bold text-orange-800">
                 <Lock className="h-3 w-3" />
@@ -55,13 +53,10 @@ export function WasteTeaserBanner({
             <p className="mt-1 text-gray-700 font-medium">
               Your scan found{" "}
               <span className="font-extrabold text-orange-700">
-                {resourceCount} orphaned resource
+                {resourceCount} resource
                 {resourceCount !== 1 ? "s" : ""}
               </span>{" "}
-              costing approximately{" "}
-              <span className="font-extrabold text-red-700">
-                ~${monthlyCost.toFixed(0)}/month
-              </span>
+              to remove or resize
             </p>
 
             {/* Type summary */}
@@ -83,17 +78,9 @@ export function WasteTeaserBanner({
               </div>
             )}
 
-            {/* Annual projection */}
-            <div className="mt-3 flex items-center gap-1 text-sm text-gray-600">
-              <TrendingDown className="h-4 w-4 text-red-500 flex-shrink-0" />
-              <span>
-                That&apos;s{" "}
-                <strong className="text-red-700">
-                  ~${(monthlyCost * 12).toFixed(0)}/year
-                </strong>{" "}
-                you could save — upgrade to see exactly which resources to remove
-              </span>
-            </div>
+            <p className="mt-3 text-sm text-gray-600">
+              Upgrade to see exactly which resources to act on
+            </p>
           </div>
         </div>
 
@@ -104,7 +91,7 @@ export function WasteTeaserBanner({
             className="flex-1 sm:flex-none bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white border-0 shadow-md hover:shadow-lg transition-all"
           >
             <ArrowRight className="mr-2 h-4 w-4" />
-            Unlock Full Waste Report
+            Unlock Full Report
           </Button>
           <Button
             variant="outline"

@@ -136,7 +136,13 @@ export default async function SecurityPage() {
           <p>{t("hosting.body", { ...HOSTING, country: country ?? HOSTING.countryCode })}</p>
           <h3 className="font-medium text-zinc-200">{t("hosting.thirdPartiesTitle")}</h3>
           <List
-            items={[t("hosting.anthropic"), t("hosting.stripe"), t("hosting.sentry"), t("hosting.google")]}
+            items={[
+              t("hosting.anthropic"),
+              t("hosting.stripe"),
+              t("hosting.ses"),
+              t("hosting.sentry"),
+              t("hosting.google"),
+            ]}
           />
         </Section>
 
@@ -148,6 +154,7 @@ export default async function SecurityPage() {
               t("stored.resources"),
               t("stored.findings"),
               t("stored.chat"),
+              t("stored.cloudBill"),
               t("stored.billing"),
             ]}
           />

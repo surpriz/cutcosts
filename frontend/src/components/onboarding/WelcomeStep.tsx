@@ -1,4 +1,5 @@
 import { Sparkles, DollarSign, Zap, Shield } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 interface WelcomeStepProps {
   onNext: () => void;
@@ -11,6 +12,7 @@ interface WelcomeStepProps {
  * Introduces CutCosts and its benefits
  */
 export function WelcomeStep({ onNext, onDismissPermanently }: WelcomeStepProps) {
+  const t = useTranslations("onboarding.welcome");
   const benefits = [
     {
       icon: DollarSign,
@@ -26,8 +28,8 @@ export function WelcomeStep({ onNext, onDismissPermanently }: WelcomeStepProps) 
     },
     {
       icon: Shield,
-      title: "Secure & Read-Only",
-      description: "We only read your cloud data - no write or delete permissions",
+      title: t("readOnly.title"),
+      description: t("readOnly.description"),
       gradient: "from-blue-600 to-purple-600",
     },
   ];

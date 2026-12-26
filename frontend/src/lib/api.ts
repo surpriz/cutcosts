@@ -21,6 +21,8 @@ import type {
   ScanWithResources,
   User,
 } from "@/types";
+import { useLoadFailureStore } from "@/stores/useLoadFailureStore";
+import { findingsQuery } from "@/lib/findings";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -89,6 +91,27 @@ function buildHeaders(
   return headers;
 }
 
+const RETRY_DELAYS_MS = [1000, 3000];
+
+/**
+ * Fetch, waiting and retrying when the server says "too many requests". Reads
+ * only: replaying a write could run it twice.
+ */
+async function fetchPatiently(url: string, init: RequestInit): Promise<Response> {
+  const isRead = !init.method || init.method === "GET";
+  let response = await fetch(url, init);
+  for (const delay of isRead ? RETRY_DELAYS_MS : []) {
+    if (response.status !== 429) break;
+    // Spread out, so the calls of one screen do not all come back together.
+    await new Promise((resolve) => setTimeout(resolve, delay * (0.75 + Math.random() / 2)));
+    response = await fetch(url, init);
+  }
+  if (isRead && (response.status === 429 || response.status >= 500)) {
+    useLoadFailureStore.getState().report();
+  }
+  return response;
+}
+
 /**
  * Generic fetch wrapper with auth and error handling
  */
@@ -96,7 +119,7 @@ async function fetchAPI<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  const response = await fetchPatiently(`${API_URL}${endpoint}`, {
     ...options,
     headers: buildHeaders(options, getAuthToken()),
   });
@@ -119,7 +142,7 @@ async function fetchAPI<T>(
       }
 
       // Retry the original request with the new token (errors propagate normally)
-      const retryResponse = await fetch(`${API_URL}${endpoint}`, {
+      const retryResponse = await fetchPatiently(`${API_URL}${endpoint}`, {
         ...options,
         headers: buildHeaders(options, getAuthToken()),
       });
@@ -769,6 +792,64 @@ export const adminAPI = {
 };
 
 // Default export with all API methods
+/**
+ * Unified findings (V0-09, V0-10). Free plans get redacted rows and cannot
+ * change anything (403).
+ */
+export const findingsAPI = {
+  /** Ranked actions, health score and totals (V0-12). Free plans get 3 actions. */
+  async listPriorityActions(
+    limit: number,
+    offset: number,
+    cloudAccountId?: string
+  ): Promise<import("@/types/actions").ActionPage> {
+    const account = cloudAccountId ? `&cloud_account_id=${cloudAccountId}` : "";
+    return fetchAPI(`/api/v1/actions?limit=${limit}&offset=${offset}${account}`);
+  },
+
+  async listFindings(
+    filters: import("@/types/findings").FindingFilters = {}
+  ): Promise<import("@/types/findings").FindingPage> {
+    return fetchAPI(`/api/v1/findings${findingsQuery(filters)}`);
+  },
+
+  async changeFindingStatus(
+    findingId: string,
+    change: import("@/types/findings").StatusChange
+  ): Promise<import("@/types/findings").Finding> {
+    return fetchAPI(`/api/v1/findings/${findingId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify(change),
+    });
+  },
+
+  async correctResource(
+    resourceId: string,
+    correction: import("@/types/findings").ResourceCorrection
+  ): Promise<import("@/types/findings").CorrectedResource> {
+    return fetchAPI(`/api/v1/assets/${resourceId}`, {
+      method: "PATCH",
+      body: JSON.stringify(correction),
+    });
+  },
+};
+
+/** Public demo (V0-19): the same lists on made-up data. No account, read only. */
+export const demoAPI = {
+  async listPriorityActions(
+    limit: number,
+    offset: number
+  ): Promise<import("@/types/actions").ActionPage> {
+    return fetchAPI(`/api/v1/demo/actions?limit=${limit}&offset=${offset}`);
+  },
+
+  async listFindings(
+    filters: import("@/types/findings").FindingFilters = {}
+  ): Promise<import("@/types/findings").FindingPage> {
+    return fetchAPI(`/api/v1/demo/findings${findingsQuery(filters)}`);
+  },
+};
+
 const api = {
   ...authAPI,
   ...accountsAPI,
@@ -778,6 +859,7 @@ const api = {
   ...preferencesAPI,
   ...chatAPI,
   ...adminAPI,
+  ...findingsAPI,
 };
 
 export default api;

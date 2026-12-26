@@ -4,9 +4,14 @@ import { useEffect, useState } from "react";
 import { useAccountStore } from "@/stores/useAccountStore";
 import { useScanStore } from "@/stores/useScanStore";
 import { ScanProgressModal } from "@/components/dashboard/ScanProgressModal";
+import { NoWasteNotice } from "@/components/scans/NoWasteNotice";
+import { ScanIssueNotice } from "@/components/scans/ScanIssueNotice";
 import { scansAPI } from "@/lib/api";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { HOME_PATH } from "@/lib/routes";
 import { useDialog } from "@/hooks/useDialog";
 import {
   Play,
@@ -17,7 +22,6 @@ import {
   XCircle,
   Clock,
   Loader2,
-  DollarSign,
   AlertTriangle,
   Trash2,
   Info,
@@ -219,7 +223,7 @@ export default function ScansPage() {
 
       {/* Summary Stats */}
       {summary && (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard
             title="Total Scans"
             value={summary.total_scans}
@@ -237,12 +241,6 @@ export default function ScansPage() {
             value={summary.failed_scans}
             icon={XCircle}
             color="red"
-          />
-          <StatCard
-            title="Monthly Waste"
-            value={`$${summary.total_monthly_waste.toFixed(2)}`}
-            icon={DollarSign}
-            color="orange"
           />
         </div>
       )}
@@ -445,6 +443,7 @@ function StatCard({ title, value, icon: Icon, color }: any) {
 }
 
 function ScanRow({ scan, onViewProgress }: any) {
+  const tNotice = useTranslations("savingsNotice");
   const { accounts } = useAccountStore();
   const { deleteScan, fetchScans } = useScanStore();
   const { showDestructiveConfirm } = useDialog();
@@ -574,12 +573,6 @@ function ScanRow({ scan, onViewProgress }: any) {
             <p className="text-gray-500">Resources</p>
           </div>
           <div className="text-center">
-            <p className="font-semibold text-gray-900">
-              ${scan.estimated_monthly_waste.toFixed(2)}
-            </p>
-            <p className="text-gray-500">Est. Waste</p>
-          </div>
-          <div className="text-center">
             <span
               className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${config.bg} ${config.color}`}
             >
@@ -614,20 +607,7 @@ function ScanRow({ scan, onViewProgress }: any) {
         </div>
       </div>
 
-      {/* Success message - No orphans found */}
-      {scan.status === "completed" && scan.orphan_resources_found === 0 && (
-        <div className="mt-4 rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-700">
-          <div className="flex items-center gap-2">
-            <CheckCircle className="h-4 w-4" />
-            <span className="font-semibold">
-              ✨ Great news! No orphaned resources found.
-            </span>
-          </div>
-          <p className="ml-6 mt-1 text-green-600">
-            Your cloud infrastructure is clean and optimized.
-          </p>
-        </div>
-      )}
+      {scan.status === "completed" && scan.orphan_resources_found === 0 && <NoWasteNotice />}
 
       {/* Warning message - Orphans found */}
       {scan.status === "completed" && scan.orphan_resources_found > 0 && (
@@ -635,13 +615,14 @@ function ScanRow({ scan, onViewProgress }: any) {
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             <span className="font-semibold">
-              ⚠️ Found {scan.orphan_resources_found} orphaned resource
-              {scan.orphan_resources_found > 1 ? "s" : ""}.
+              {scan.orphan_resources_found} resource
+              {scan.orphan_resources_found > 1 ? "s" : ""} to check
             </span>
           </div>
           <p className="ml-6 mt-1 text-orange-600">
-            Future savings: ${scan.estimated_monthly_waste.toFixed(2)}/month
-            (${(scan.estimated_monthly_waste * 12).toFixed(2)}/year) if cleaned up now
+            <Link href={HOME_PATH} className="font-semibold underline">
+              {tNotice("open")}
+            </Link>
           </p>
           <div className="ml-6 mt-3 flex flex-wrap gap-2">
             {canViewWasteDetails ? (
@@ -673,16 +654,7 @@ function ScanRow({ scan, onViewProgress }: any) {
         </div>
       )}
 
-      {/* Error message */}
-      {scan.error_message && (
-        <div className="mt-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-600">
-          <div className="flex items-center gap-2">
-            <XCircle className="h-4 w-4" />
-            <span className="font-semibold">Scan failed</span>
-          </div>
-          <p className="ml-6 mt-1">{scan.error_message}</p>
-        </div>
-      )}
+      <ScanIssueNotice scan={scan} />
     </div>
   );
 }

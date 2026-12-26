@@ -9,47 +9,6 @@ import type {
   UserSubscription,
 } from "@/types/subscription";
 
-/**
- * Default free subscription used as fallback when API fails.
- * This prevents crashes when pages try to access subscription.plan
- * while the real subscription is being fetched or if API fails.
- */
-const DEFAULT_FREE_SUBSCRIPTION: UserSubscription = {
-  id: "",
-  user_id: "",
-  plan_id: "",
-  plan: {
-    id: "",
-    name: "free",
-    display_name: "Free",
-    description: "Free tier with basic features",
-    price_monthly: 0,
-    price_yearly: 0,
-    max_scans_per_month: null,
-    max_cloud_accounts: 1,
-    has_ai_chat: false,
-    has_impact_tracking: false,
-    has_email_notifications: false,
-    has_api_access: false,
-    has_priority_support: false,
-    is_active: true,
-    stripe_price_id: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  status: "active",
-  current_period_start: new Date().toISOString(),
-  current_period_end: null,
-  scans_used_this_month: 0,
-  last_scan_reset_at: new Date().toISOString(),
-  stripe_subscription_id: null,
-  stripe_customer_id: null,
-  cancel_at_period_end: false,
-  canceled_at: null,
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-};
-
 interface SubscriptionState {
   // Data
   plans: SubscriptionPlan[];
@@ -128,10 +87,9 @@ const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
           ? error.message
           : "Failed to fetch subscription";
 
-      // Use default free subscription as fallback to prevent crashes
-      // This ensures pages can still access subscription.plan safely
+      // Keep the last known plan. An unknown plan is unknown: showing "Free" to
+      // a paying customer would be wrong.
       set({
-        currentSubscription: DEFAULT_FREE_SUBSCRIPTION,
         subscriptionError: message,
         isLoadingSubscription: false,
       });
@@ -227,11 +185,11 @@ const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     return true;
   },
 
-  // Helper: Check if user can view waste details (Pro/Enterprise only)
+  // Helper: Check if user can view waste details (a capability of the plan)
   canViewWasteDetails: () => {
     const { currentSubscription } = get();
     if (!currentSubscription) return false;
-    return currentSubscription.plan.name !== "free";
+    return currentSubscription.plan.has_finding_details;
   },
 
   // Helper: Check if user has access to a feature

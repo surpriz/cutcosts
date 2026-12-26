@@ -2,13 +2,16 @@
 
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.checks.engine.runner import ControlRun
+from app.core.concurrency import RegionLanes, as_they_finish
 from app.core.config import settings
 from app.core.security import credential_encryption
 from app.crud import cloud_account as cloud_account_crud
@@ -17,18 +20,25 @@ from app.models.orphan_resource import OrphanResource
 from app.models.scan import Scan, ScanStatus
 from app.models.user import User
 from app.domain.enums import ConnectionStatus
+from app.domain.findings_service import utcnow
+from app.domain.scan_timing import ScanTimer
 from app.providers.aws import AWSProvider
 from app.providers.aws_session import build_aws_session
 from app.providers.azure import AzureProvider
 from app.providers.gcp import GCPProvider
 from app.providers.microsoft365 import Microsoft365Provider
 from app.services.email_service import send_scan_summary_email
-from app.services.findings_sync import configured_fx_rates, sync_aws_legacy_findings_safely
+from app.services.findings_sync import (
+    legacy_sources_complete,
+    sync_aws_legacy_findings_safely,
+)
+from app.services.fx_rates import current_fx_rates
+from app.services.health_score import refresh_health_score_safely
 from app.services.ml_data_collector import (
     aggregate_monthly_cost_trends,
     collect_ml_training_data,
 )
-from app.services.pricing_service import PricingService
+from app.services.pricing_service import PricingService, ScanPrices
 from app.services.inventory_scanner import AWSInventoryScanner, AzureInventoryScanner
 from app.workers.celery_app import celery_app
 from app.models.all_cloud_resource import AllCloudResource
@@ -102,6 +112,36 @@ def scan_cloud_account(self: Any, scan_id: str, cloud_account_id: str) -> dict[s
 async def _scan_cloud_account_async(
     task: Any, scan_id: str, cloud_account_id: str
 ) -> dict[str, Any]:
+    """Run a scan and store how long it took, whatever its outcome."""
+    timer = ScanTimer()
+    try:
+        return await _run_scan(task, scan_id, cloud_account_id, timer)
+    finally:
+        await _store_timings_safely(scan_id, timer)
+
+
+async def _store_timings_safely(scan_id: str, timer: ScanTimer) -> None:
+    """Measuring must never fail a scan."""
+    import structlog
+
+    duration = round(Decimal(timer.elapsed), 3)
+    try:
+        async with AsyncSessionLocal() as db:
+            await db.execute(
+                update(Scan)
+                .where(Scan.id == scan_id)
+                .values(duration_seconds=duration, step_timings=timer.as_json())
+            )
+            await db.commit()
+    except Exception as exc:  # noqa: BLE001
+        structlog.get_logger().error(
+            "scan.timings_not_stored", scan_id=str(scan_id), error_type=type(exc).__name__
+        )
+
+
+async def _run_scan(
+    task: Any, scan_id: str, cloud_account_id: str, timer: ScanTimer
+) -> dict[str, Any]:
     """
     Async implementation of cloud account scanning.
 
@@ -109,6 +149,7 @@ async def _scan_cloud_account_async(
         task: Celery task instance
         scan_id: UUID of the scan job
         cloud_account_id: UUID of the cloud account to scan
+        timer: Records how long each step takes
 
     Returns:
         Dict with scan results
@@ -126,9 +167,13 @@ async def _scan_cloud_account_async(
             if not scan:
                 return {"error": f"Scan {scan_id} not found"}
 
+            # Demo data comes from scripts/seed_demo.py, never from a scan.
+            if scan.is_demo:
+                return {"error": "Demo scans are never run"}
+
             # Update scan status to in_progress
             scan.status = ScanStatus.IN_PROGRESS.value
-            scan.started_at = datetime.now()
+            scan.started_at = utcnow()
             await db.commit()
 
             # Track start time for elapsed calculation
@@ -143,7 +188,7 @@ async def _scan_cloud_account_async(
             if not account:
                 scan.status = ScanStatus.FAILED.value
                 scan.error_message = f"Cloud account {cloud_account_id} not found"
-                scan.completed_at = datetime.now()
+                scan.completed_at = utcnow()
                 await db.commit()
                 return {"error": scan.error_message}
 
@@ -157,7 +202,7 @@ async def _scan_cloud_account_async(
             elif account.connection_status != ConnectionStatus.CONNECTED.value:
                 scan.status = ScanStatus.FAILED.value
                 scan.error_message = "AWS account is not connected yet"
-                scan.completed_at = datetime.now()
+                scan.completed_at = utcnow()
                 await db.commit()
                 return {"error": scan.error_message}
 
@@ -172,17 +217,28 @@ async def _scan_cloud_account_async(
 
             # Initialize provider based on account type
             if account.provider == "aws":
-                # Create pricing service for dynamic pricing
-                pricing_service = PricingService(db)
+                # Prices are looked up from several regions at once.
+                pricing_service = ScanPrices(AsyncSessionLocal)
+
+                with timer.step("assume_role"):
+                    aws_session = await build_aws_session(account)
 
                 provider = AWSProvider(
-                    session=await build_aws_session(account),
+                    session=aws_session,
                     regions=account.regions if account.regions else None,
                     pricing_service=pricing_service,
                 )
 
+                timer.instrument(provider, "waste")
+
                 # Validate credentials
-                await provider.validate_credentials()
+                with timer.step("connect"):
+                    await provider.validate_credentials()
+
+                # Dated ECB rates, the same ones for the whole scan. Committed
+                # now: a long scan must not hold a lock on shared rows.
+                fx = await current_fx_rates(db)
+                await db.commit()
 
                 # Get regions to scan
                 regions_to_scan = (
@@ -191,83 +247,126 @@ async def _scan_cloud_account_async(
                     else await provider.get_available_regions()
                 )
 
-                # Limit to first 3 regions for faster scanning in MVP
-                regions_to_scan = regions_to_scan[:3]
+                # Security controls cover every region: a public snapshot in the
+                # fourth region is no less public.
+                control_regions = list(regions_to_scan)
 
-                # Scan all regions
-                all_orphans = []
-                total_resources = 0
+                from app.checks.aws.scan import run_aws_controls
+                from app.checks.engine.registry import registry
 
-                # Update: Validating credentials
-                task.update_state(
-                    state="PROGRESS",
-                    meta={
-                        "current": 0,
-                        "total": len(regions_to_scan) + 2,
-                        "percent": 0,
-                        "current_step": "Validating credentials...",
-                        "region": "",
-                        "resources_found": 0,
-                        "elapsed_seconds": 0,
-                    },
-                )
+                all_orphans: list[Any] = []
+                lanes = RegionLanes(settings.SCAN_REGION_CONCURRENCY)
+                steps_done = 0
+                steps_total = len(registry.for_provider("aws")) + len(regions_to_scan)
+                findings_found = 0
 
-                for i, region in enumerate(regions_to_scan):
-                    elapsed = (datetime.now() - scan_start_time).total_seconds()
-
-                    # Update task progress
+                def report_progress(region: str = "") -> None:
                     task.update_state(
                         state="PROGRESS",
                         meta={
-                            "current": i + 1,
-                            "total": len(regions_to_scan) + 2,
-                            "percent": int((i + 1) / (len(regions_to_scan) + 2) * 100),
-                            "current_step": f"Scanning region {region}...",
+                            "current": steps_done,
+                            "total": steps_total,
+                            "percent": int(steps_done / steps_total * 95),
+                            "current_step": (
+                                f"Region {region} scanned" if region else "Checking security..."
+                            ),
                             "region": region,
                             "resources_found": len(all_orphans),
-                            "elapsed_seconds": int(elapsed),
+                            "findings_found": findings_found,
+                            "elapsed_seconds": int(timer.elapsed),
                         },
                     )
 
-                    # Scan all resource types in this region
-                    # Pass user's detection rules
-                    # Scan global resources (S3, etc.) only in the first region (i == 0)
-                    orphans = await provider.scan_all_resources(
-                        region, user_detection_rules, scan_global_resources=(i == 0)
-                    )
-                    all_orphans.extend(orphans)
-                    total_resources += len(orphans)
+                async def show_findings(count: int) -> None:
+                    """Commit what was just stored: the customer sees it from now on."""
+                    nonlocal findings_found
+                    if count and scan.first_finding_at is None:
+                        scan.first_finding_at = utcnow()
+                    await db.commit()
+                    findings_found += count
 
-                # Update: Saving results
-                elapsed = (datetime.now() - scan_start_time).total_seconds()
-                task.update_state(
-                    state="PROGRESS",
-                    meta={
-                        "current": len(regions_to_scan) + 1,
-                        "total": len(regions_to_scan) + 2,
-                        "percent": 95,
-                        "current_step": "Saving results...",
-                        "region": "",
-                        "resources_found": len(all_orphans),
-                        "elapsed_seconds": int(elapsed),
-                    },
+                async def on_control(run: ControlRun) -> None:
+                    nonlocal steps_done
+                    await show_findings(run.findings)
+                    steps_done += 1
+                    report_progress()
+
+                report_progress()
+
+                # Security first: a few quick calls already bring findings.
+                engine_result = await run_aws_controls(
+                    db,
+                    account,
+                    scan,
+                    provider.session,
+                    regions_to_scan,
+                    fx,
+                    timer=timer,
+                    lanes=lanes,
+                    on_control=on_control,
+                )
+                await db.commit()
+                logger.info(
+                    "checks.engine_run",
+                    scan_id=str(scan.id),
+                    passed=len(engine_result.runs) - len(engine_result.failed),
+                    failed=[run.control_id for run in engine_result.failed],
+                    resolved=engine_result.resolved,
                 )
 
-                # Save orphan resources to database
-                for orphan in all_orphans:
-                    orphan_resource = OrphanResource(
-                        scan_id=scan.id,
-                        cloud_account_id=account.id,
-                        resource_type=orphan.resource_type,
-                        resource_id=orphan.resource_id,
-                        resource_name=orphan.resource_name,
-                        region=orphan.region,
-                        estimated_monthly_cost=orphan.estimated_monthly_cost,
-                        resource_metadata=orphan.resource_metadata,
+                # Then waste, several regions at once, stored as each one ends.
+                async def scan_region(region: str) -> tuple[str, list[Any]]:
+                    orphans = await lanes.run(
+                        region,
+                        lambda: provider.scan_all_resources(
+                            region,
+                            user_detection_rules,
+                            # Global resources (S3...) go with one region only.
+                            scan_global_resources=(region == regions_to_scan[0]),
+                        ),
                     )
-                    db.add(orphan_resource)
+                    return region, orphans
 
-                # Calculate total waste
+                waste_stored = True
+                async for region, orphans in as_they_finish(
+                    scan_region(region) for region in regions_to_scan
+                ):
+                    all_orphans.extend(orphans)
+                    for orphan in orphans:
+                        db.add(
+                            OrphanResource(
+                                scan_id=scan.id,
+                                cloud_account_id=account.id,
+                                resource_type=orphan.resource_type,
+                                resource_id=orphan.resource_id,
+                                resource_name=orphan.resource_name,
+                                region=orphan.region,
+                                estimated_monthly_cost=orphan.estimated_monthly_cost,
+                                resource_metadata=orphan.resource_metadata,
+                            )
+                        )
+                    await db.commit()
+
+                    # Dual write into the unified findings table (V0-07). Never
+                    # fails the scan: errors are logged and rolled back.
+                    with timer.step("store_waste_findings", region):
+                        sync_result = await sync_aws_legacy_findings_safely(
+                            db,
+                            account=account,
+                            scan_id=scan.id,
+                            orphans=orphans,
+                            regions_scanned=[region],
+                            incomplete_scans=provider.incomplete_scans,
+                            fx=fx,
+                        )
+                    if sync_result is None:
+                        waste_stored = False
+                    else:
+                        await show_findings(sum(sync_result.stored.values()))
+                    steps_done += 1
+                    report_progress(region)
+
+                total_resources = len(all_orphans)
                 total_waste = sum(o.estimated_monthly_cost for o in all_orphans)
 
                 # Update scan with results
@@ -275,25 +374,35 @@ async def _scan_cloud_account_async(
                 scan.total_resources_scanned = total_resources
                 scan.orphan_resources_found = len(all_orphans)
                 scan.estimated_monthly_waste = total_waste
-                scan.completed_at = datetime.now()
+                scan.completed_at = utcnow()
 
                 # Update account last_scan_at
-                account.last_scan_at = datetime.now()
+                account.last_scan_at = utcnow()
 
                 await db.commit()
 
-                # Dual write into the unified findings table (V0-07). Never
-                # fails the scan: errors are logged and rolled back.
-                await sync_aws_legacy_findings_safely(
-                    db,
-                    account=account,
-                    scan_id=scan.id,
-                    orphans=all_orphans,
-                    regions_scanned=regions_to_scan,
-                    incomplete_scans=provider.incomplete_scans,
-                    fx=configured_fx_rates(),
-                    is_demo=scan.is_demo,
-                )
+                # Health score of the client (V0-12), flagged when a part of the
+                # scan is missing. Never fails the scan either.
+                with timer.step("health_score"):
+                    await refresh_health_score_safely(
+                        db,
+                        account=account,
+                        session=provider.session,
+                        fx=fx,
+                        # Without the findings, or with no control at all, the
+                        # score would look perfect for lack of information.
+                        scan_usable=waste_stored
+                        and len(engine_result.failed) < len(engine_result.runs),
+                        scan_complete=(
+                            engine_result.complete
+                            and waste_stored
+                            and legacy_sources_complete(
+                                regions_to_scan,
+                                provider.incomplete_scans,
+                                provider.disabled_scans,
+                            )
+                        ),
+                    )
 
                 # Collect ML training data if user has consented
                 result = await db.execute(select(User).where(User.id == account.user_id))
@@ -342,12 +451,18 @@ async def _scan_cloud_account_async(
                         regions=regions_to_scan,
                     )
 
+                    # The inventory feeds no finding and still covers three
+                    # regions only: it must not keep the worker busy for long.
+                    inventory_regions = regions_to_scan[:3]
+
                     # Create inventory scanner with user_id and db for detection rules
                     inventory_scanner = AWSInventoryScanner(
                         provider=provider,
                         organization_id=account.organization_id,
                         db=db,
                     )
+
+                    timer.instrument(inventory_scanner, "inventory")
 
                     # Load user's detection rules
                     await inventory_scanner._load_detection_rules()
@@ -357,11 +472,11 @@ async def _scan_cloud_account_async(
                     # Scan all regions for complete inventory
                     # NOTE: Only calling implemented methods in AWSInventoryScanner
                     # Future methods will be added as they are implemented
-                    for i, region in enumerate(regions_to_scan):
+                    for i, region in enumerate(inventory_regions):
                         logger.info(
                             "inventory.scan_region_start",
                             region=region,
-                            progress=f"{i+1}/{len(regions_to_scan)}",
+                            progress=f"{i+1}/{len(inventory_regions)}",
                         )
 
                         # Scan EC2 instances (all)
@@ -428,7 +543,7 @@ async def _scan_cloud_account_async(
                         )
 
                     # Scan S3 buckets (global, only once)
-                    if regions_to_scan:
+                    if inventory_regions:
                         s3_resources = await inventory_scanner.scan_s3_buckets()
                         all_inventory_resources.extend(s3_resources)
                         logger.info(
@@ -438,7 +553,7 @@ async def _scan_cloud_account_async(
 
                     # Scan EKS Clusters (all) - BATCH 2
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             eks_resources = await inventory_scanner.scan_eks_clusters(region)
                             all_inventory_resources.extend(eks_resources)
                             logger.info(
@@ -451,7 +566,7 @@ async def _scan_cloud_account_async(
 
                     # Scan Lambda Functions (all) - BATCH 2
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             lambda_resources = await inventory_scanner.scan_lambda_functions(region)
                             all_inventory_resources.extend(lambda_resources)
                             logger.info(
@@ -464,7 +579,7 @@ async def _scan_cloud_account_async(
 
                     # Scan DynamoDB Tables (all) - BATCH 2
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             dynamodb_resources = await inventory_scanner.scan_dynamodb_tables(region)
                             all_inventory_resources.extend(dynamodb_resources)
                             logger.info(
@@ -477,7 +592,7 @@ async def _scan_cloud_account_async(
 
                     # Scan Fargate Tasks (all) - BATCH 2
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             fargate_resources = await inventory_scanner.scan_fargate_tasks(region)
                             all_inventory_resources.extend(fargate_resources)
                             logger.info(
@@ -490,7 +605,7 @@ async def _scan_cloud_account_async(
 
                     # Scan ElastiCache Clusters (all) - BATCH 3
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             elasticache_resources = await inventory_scanner.scan_elasticache_clusters(region)
                             all_inventory_resources.extend(elasticache_resources)
                             logger.info(
@@ -503,7 +618,7 @@ async def _scan_cloud_account_async(
 
                     # Scan Kinesis Streams (all) - BATCH 3
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             kinesis_resources = await inventory_scanner.scan_kinesis_streams(region)
                             all_inventory_resources.extend(kinesis_resources)
                             logger.info(
@@ -516,7 +631,7 @@ async def _scan_cloud_account_async(
 
                     # Scan EFS File Systems (all) - BATCH 3
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             efs_resources = await inventory_scanner.scan_efs_file_systems(region)
                             all_inventory_resources.extend(efs_resources)
                             logger.info(
@@ -529,7 +644,7 @@ async def _scan_cloud_account_async(
 
                     # Scan OpenSearch Domains (all) - BATCH 3
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             opensearch_resources = await inventory_scanner.scan_opensearch_domains(region)
                             all_inventory_resources.extend(opensearch_resources)
                             logger.info(
@@ -542,7 +657,7 @@ async def _scan_cloud_account_async(
 
                     # Scan API Gateways (all) - BATCH 3
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             api_gateway_resources = await inventory_scanner.scan_api_gateways(region)
                             all_inventory_resources.extend(api_gateway_resources)
                             logger.info(
@@ -555,7 +670,7 @@ async def _scan_cloud_account_async(
 
                     # Scan CloudWatch Log Groups (all) - BATCH 3
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             cloudwatch_log_resources = await inventory_scanner.scan_cloudwatch_log_groups(region)
                             all_inventory_resources.extend(cloudwatch_log_resources)
                             logger.info(
@@ -568,7 +683,7 @@ async def _scan_cloud_account_async(
 
                     # Scan ECS Clusters (all) - BATCH 3
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             ecs_cluster_resources = await inventory_scanner.scan_ecs_clusters(region)
                             all_inventory_resources.extend(ecs_cluster_resources)
                             logger.info(
@@ -581,7 +696,7 @@ async def _scan_cloud_account_async(
 
                     # Scan CloudFront Distributions (global, once) - BATCH 3
                     try:
-                        if regions_to_scan:
+                        if inventory_regions:
                             cloudfront_resources = await inventory_scanner.scan_cloudfront_distributions()
                             all_inventory_resources.extend(cloudfront_resources)
                             logger.info(
@@ -597,7 +712,7 @@ async def _scan_cloud_account_async(
 
                     # Scan VPC Endpoints - BATCH 4
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             vpc_endpoint_resources = await inventory_scanner.scan_vpc_endpoints(region)
                             all_inventory_resources.extend(vpc_endpoint_resources)
                             logger.info(
@@ -610,7 +725,7 @@ async def _scan_cloud_account_async(
 
                     # Scan Neptune Clusters - BATCH 4
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             neptune_resources = await inventory_scanner.scan_neptune_clusters(region)
                             all_inventory_resources.extend(neptune_resources)
                             logger.info(
@@ -623,7 +738,7 @@ async def _scan_cloud_account_async(
 
                     # Scan MSK (Kafka) Clusters - BATCH 4
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             msk_resources = await inventory_scanner.scan_msk_clusters(region)
                             all_inventory_resources.extend(msk_resources)
                             logger.info(
@@ -636,7 +751,7 @@ async def _scan_cloud_account_async(
 
                     # Scan Redshift Clusters - BATCH 4
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             redshift_resources = await inventory_scanner.scan_redshift_clusters(region)
                             all_inventory_resources.extend(redshift_resources)
                             logger.info(
@@ -649,7 +764,7 @@ async def _scan_cloud_account_async(
 
                     # Scan VPN Connections - BATCH 4
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             vpn_resources = await inventory_scanner.scan_vpn_connections(region)
                             all_inventory_resources.extend(vpn_resources)
                             logger.info(
@@ -662,7 +777,7 @@ async def _scan_cloud_account_async(
 
                     # Scan Transit Gateway Attachments - BATCH 4
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             tgw_resources = await inventory_scanner.scan_transit_gateway_attachments(region)
                             all_inventory_resources.extend(tgw_resources)
                             logger.info(
@@ -675,7 +790,7 @@ async def _scan_cloud_account_async(
 
                     # Scan Global Accelerators (global, once) - BATCH 4
                     try:
-                        if regions_to_scan:
+                        if inventory_regions:
                             global_accelerator_resources = await inventory_scanner.scan_global_accelerators("us-west-2")
                             all_inventory_resources.extend(global_accelerator_resources)
                             logger.info(
@@ -687,7 +802,7 @@ async def _scan_cloud_account_async(
 
                     # Scan DocumentDB Clusters - BATCH 4
                     try:
-                        for region in regions_to_scan:
+                        for region in inventory_regions:
                             documentdb_resources = await inventory_scanner.scan_documentdb_clusters(region)
                             all_inventory_resources.extend(documentdb_resources)
                             logger.info(
@@ -755,7 +870,6 @@ async def _scan_cloud_account_async(
                         completed_at=scan.completed_at.strftime("%d/%m/%Y %H:%M") if scan.completed_at else "N/A",
                         total_resources_scanned=total_resources,
                         orphan_resources_found=len(all_orphans),
-                        estimated_monthly_waste=total_waste,
                         regions_scanned=regions_to_scan,
                     )
 
@@ -837,10 +951,10 @@ async def _scan_cloud_account_async(
                 scan.total_resources_scanned = total_resources
                 scan.orphan_resources_found = len(all_orphans)
                 scan.estimated_monthly_waste = total_waste
-                scan.completed_at = datetime.now()
+                scan.completed_at = utcnow()
 
                 # Update account last_scan_at
-                account.last_scan_at = datetime.now()
+                account.last_scan_at = utcnow()
 
                 await db.commit()
 
@@ -1581,7 +1695,6 @@ async def _scan_cloud_account_async(
                         completed_at=scan.completed_at.strftime("%d/%m/%Y %H:%M") if scan.completed_at else "N/A",
                         total_resources_scanned=total_resources,
                         orphan_resources_found=len(all_orphans),
-                        estimated_monthly_waste=total_waste,
                         regions_scanned=regions_to_scan,
                     )
 
@@ -1618,10 +1731,10 @@ async def _scan_cloud_account_async(
                 scan.total_resources_scanned = 0
                 scan.orphan_resources_found = 0
                 scan.estimated_monthly_waste = 0.0
-                scan.completed_at = datetime.now()
+                scan.completed_at = utcnow()
 
                 # Update account last_scan_at
-                account.last_scan_at = datetime.now()
+                account.last_scan_at = utcnow()
 
                 await db.commit()
 
@@ -1639,7 +1752,6 @@ async def _scan_cloud_account_async(
                         completed_at=scan.completed_at.strftime("%d/%m/%Y %H:%M") if scan.completed_at else "N/A",
                         total_resources_scanned=0,
                         orphan_resources_found=0,
-                        estimated_monthly_waste=0.0,
                         regions_scanned=regions_to_scan,
                     )
 
@@ -1693,10 +1805,10 @@ async def _scan_cloud_account_async(
                 scan.total_resources_scanned = total_resources
                 scan.orphan_resources_found = len(all_orphans)
                 scan.estimated_monthly_waste = total_waste
-                scan.completed_at = datetime.now()
+                scan.completed_at = utcnow()
 
                 # Update account last_scan_at
-                account.last_scan_at = datetime.now()
+                account.last_scan_at = utcnow()
 
                 await db.commit()
 
@@ -1714,7 +1826,6 @@ async def _scan_cloud_account_async(
                         completed_at=scan.completed_at.strftime("%d/%m/%Y %H:%M") if scan.completed_at else "N/A",
                         total_resources_scanned=total_resources,
                         orphan_resources_found=len(all_orphans),
-                        estimated_monthly_waste=total_waste,
                         regions_scanned=["global"],
                     )
 
@@ -1730,7 +1841,7 @@ async def _scan_cloud_account_async(
             else:
                 scan.status = ScanStatus.FAILED.value
                 scan.error_message = f"Unsupported provider: {account.provider}"
-                scan.completed_at = datetime.now()
+                scan.completed_at = utcnow()
                 await db.commit()
 
                 # Send error email notification if user has enabled notifications
@@ -1771,7 +1882,7 @@ async def _scan_cloud_account_async(
                 if scan:
                     scan.status = ScanStatus.FAILED.value
                     scan.error_message = str(e)[:500]  # Limit error message length
-                    scan.completed_at = datetime.now()
+                    scan.completed_at = utcnow()
                     await db.commit()
 
                     # Send error email notification if user has enabled notifications
@@ -1853,6 +1964,9 @@ async def _scan_cloud_account_scheduled_async(cloud_account_id: str) -> dict[str
                     "error": f"Cloud account {cloud_account_id} not found",
                 }
 
+            if account.is_demo:
+                return {"status": "skipped", "message": "Demo accounts are never scanned"}
+
             # Check if account is active and has scheduled scans enabled
             if not account.is_active or not account.scheduled_scan_enabled:
                 return {
@@ -1929,6 +2043,7 @@ async def _check_and_trigger_scheduled_scans_async() -> dict[str, Any]:
                 select(CloudAccount).where(
                     CloudAccount.is_active == True,  # noqa: E712
                     CloudAccount.scheduled_scan_enabled == True,  # noqa: E712
+                    CloudAccount.is_demo.is_(False),
                 )
             )
             accounts = result.scalars().all()
@@ -2205,3 +2320,83 @@ async def _update_pricing_cache_async() -> dict[str, Any]:
                 "status": "error",
                 "error": str(e),
             }
+
+
+@celery_app.task(name="app.workers.tasks.refresh_fx_rates")
+def refresh_fx_rates() -> dict[str, Any]:
+    """Store the ECB reference rates of the day (V0-12)."""
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
+    return loop.run_until_complete(_refresh_fx_rates_async())
+
+
+async def _refresh_fx_rates_async() -> dict[str, Any]:
+    async with AsyncSessionLocal() as db:
+        fx = await current_fx_rates(db, max_age=timedelta(0))
+        await db.commit()
+        return {"as_of": fx.as_of.isoformat() if fx.as_of else None}
+
+
+@celery_app.task(name="app.workers.tasks.wake_expired_snoozes")
+def wake_expired_snoozes() -> dict[str, Any]:
+    """Reopen the snoozed findings whose end date has passed (V0-10)."""
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
+    return loop.run_until_complete(_wake_expired_snoozes_async())
+
+
+async def _wake_expired_snoozes_async() -> dict[str, Any]:
+    async with AsyncSessionLocal() as db:
+        return await wake_expired_snoozes_and_audit(db)
+
+
+async def wake_expired_snoozes_and_audit(db: AsyncSession) -> dict[str, Any]:
+    """Sweep every tenant, audit each reopened finding, commit."""
+    from app.domain.findings_service import wake_expired_snoozes as wake
+    from app.services import audit
+
+    woken = await wake(db)
+    for finding in woken:
+        await audit.record(
+            db,
+            organization_id=finding.organization_id,
+            actor=audit.SCHEDULER_ACTOR,
+            action=audit.FINDING_SNOOZE_EXPIRED,
+            target=str(finding.id),
+        )
+    await db.commit()
+    return {"woken": len(woken)}
+
+
+@celery_app.task(name="app.workers.tasks.refresh_demo_data")
+def refresh_demo_data() -> None:
+    """Rebuild the demo organization so its dates stay recent (V0-19).
+
+    Runs the dedicated script, the only code that creates demo data. It does
+    nothing when no demo organization was seeded.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[2]
+    subprocess.run(
+        [sys.executable, "scripts/seed_demo.py", "--refresh"],
+        cwd=backend,
+        check=True,
+        timeout=300,
+    )

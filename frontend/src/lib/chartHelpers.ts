@@ -29,32 +29,6 @@ export const CONFIDENCE_COLORS = {
 };
 
 /**
- * Calculate cost by resource type
- */
-export function calculateCostByType(
-  resources: OrphanResource[]
-): Array<{ type: string; cost: number; count: number }> {
-  const costMap = new Map<string, { cost: number; count: number }>();
-
-  resources.forEach((resource) => {
-    const existing = costMap.get(resource.resource_type) || { cost: 0, count: 0 };
-    costMap.set(resource.resource_type, {
-      cost: existing.cost + (resource.estimated_monthly_cost ?? 0),
-      count: existing.count + 1,
-    });
-  });
-
-  return Array.from(costMap.entries())
-    .map(([type, data]) => ({
-      type: formatResourceType(type),
-      cost: data.cost,
-      count: data.count,
-    }))
-    .sort((a, b) => b.cost - a.cost)
-    .slice(0, 10); // Top 10
-}
-
-/**
  * Calculate confidence level distribution
  */
 export function calculateConfidenceLevelDistribution(

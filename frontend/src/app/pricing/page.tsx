@@ -24,8 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PricingPage() {
-  const [t, locale, plans] = await Promise.all([
+  const [t, tDemo, locale, plans] = await Promise.all([
     getTranslations("pricing"),
+    getTranslations("demo"),
     getLocale(),
     getPublicPlans(),
   ]);
@@ -42,6 +43,12 @@ export default async function PricingPage() {
           <header className="mx-auto mb-16 max-w-3xl text-center">
             <h1 className="mb-6 text-4xl font-bold text-zinc-50 md:text-5xl">{t("title")}</h1>
             <p className="text-lg text-zinc-400 md:text-xl">{t("subtitle")}</p>
+            <Link
+              href="/demo"
+              className="mt-8 inline-flex items-center rounded-lg border border-cyan-500/50 px-5 py-2.5 text-sm font-medium text-zinc-100 transition-colors hover:border-cyan-400 hover:bg-zinc-800/60"
+            >
+              {tDemo("open")}
+            </Link>
           </header>
 
           {plans && plans.length > 0 ? (

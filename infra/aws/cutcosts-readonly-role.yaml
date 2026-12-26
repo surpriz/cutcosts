@@ -67,6 +67,9 @@ Resources:
                 Action:
                   - ce:GetCostAndUsage
                   - ce:GetCostForecast
+                  # What AWS advises to commit to (AWS-20). Buys nothing.
+                  - ce:GetSavingsPlansPurchaseRecommendation
+                  - ce:GetReservationPurchaseRecommendation
                 Resource: "*"
               - Sid: CloudWatchMetricsRead
                 Effect: Allow
@@ -74,6 +77,12 @@ Resources:
                   - cloudwatch:GetMetricStatistics
                   - cloudwatch:GetMetricData
                   - cloudwatch:ListMetrics
+                Resource: "*"
+              - Sid: PricingRead
+                # Public AWS list prices, to put a monthly cost on each finding.
+                Effect: Allow
+                Action:
+                  - pricing:GetProducts
                 Resource: "*"
               - Sid: S3StorageWasteMetadata
                 # Lists keys, sizes and dates of incomplete uploads and old
@@ -134,6 +143,17 @@ Resources:
                   - ecr:BatchGetImage
                   - codecommit:GetFile
                   - codecommit:GetBlob
+                Resource: "*"
+              - Sid: DenySideEffectsNotNeeded
+                # Granted by the managed policies and classed Read or List by
+                # AWS, but they trigger something CutCosts never needs: a
+                # Config snapshot written to your S3 bucket, API calls with a
+                # bearer token. Denied by least privilege.
+                Effect: Deny
+                Action:
+                  - config:DeliverConfigSnapshot
+                  - aws-external-anthropic:CallWithBearerToken
+                  - bedrock-mantle:CallWithBearerToken
                 Resource: "*"
       Tags:
         - Key: managed-by

@@ -68,6 +68,23 @@ def priority_score(
     return saving + SEVERITY_EUR_EQ[severity] * ENV_MULTIPLIER[environment]
 
 
+def reweigh_priority(
+    priority: Decimal,
+    severity: Severity,
+    old_environment: Environment,
+    new_environment: Environment,
+) -> Decimal:
+    """Priority after an environment correction, without converting money again.
+
+    Only the risk part depends on the environment, so the saving already
+    converted to euros stays as it is.
+    """
+    risk_delta = SEVERITY_EUR_EQ[severity] * (
+        ENV_MULTIPLIER[new_environment] - ENV_MULTIPLIER[old_environment]
+    )
+    return max(priority + risk_delta, _ZERO)
+
+
 def risk_penalty(findings: Iterable[ScoredFinding]) -> Decimal:
     total = sum(
         (

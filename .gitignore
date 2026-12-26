@@ -121,3 +121,8 @@ coverage/
 docs/
 last_points.md
 testing/azure/README.md
+# Terraform working files and state (state can hold generated secrets)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

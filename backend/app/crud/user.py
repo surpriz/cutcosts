@@ -15,6 +15,7 @@ from app.models.user_subscription import UserSubscription
 from app.schemas.user import UserCreate, UserUpdate
 from app.services.organizations import (
     delete_organizations_owned_only_by,
+    demo_user_ids,
     ensure_personal_organization,
 )
 
@@ -245,7 +246,7 @@ async def get_all_users_with_subscriptions(
 
 async def count_users(db: AsyncSession) -> int:
     """
-    Count total number of users.
+    Count total number of users, demo users left out.
 
     Args:
         db: Database session
@@ -254,13 +255,15 @@ async def count_users(db: AsyncSession) -> int:
         Total number of users
     """
     from sqlalchemy import func
-    result = await db.execute(select(func.count(User.id)))
+    result = await db.execute(
+        select(func.count(User.id)).where(User.id.not_in(demo_user_ids()))
+    )
     return result.scalar_one()
 
 
 async def count_active_users(db: AsyncSession) -> int:
     """
-    Count number of active users.
+    Count number of active users, demo users left out.
 
     Args:
         db: Database session
@@ -270,14 +273,16 @@ async def count_active_users(db: AsyncSession) -> int:
     """
     from sqlalchemy import func
     result = await db.execute(
-        select(func.count(User.id)).where(User.is_active == True)
+        select(func.count(User.id)).where(
+            User.is_active == True, User.id.not_in(demo_user_ids())
+        )
     )
     return result.scalar_one()
 
 
 async def count_superusers(db: AsyncSession) -> int:
     """
-    Count number of superusers.
+    Count number of superusers, demo users left out.
 
     Args:
         db: Database session
@@ -287,7 +292,9 @@ async def count_superusers(db: AsyncSession) -> int:
     """
     from sqlalchemy import func
     result = await db.execute(
-        select(func.count(User.id)).where(User.is_superuser == True)
+        select(func.count(User.id)).where(
+            User.is_superuser == True, User.id.not_in(demo_user_ids())
+        )
     )
     return result.scalar_one()
 

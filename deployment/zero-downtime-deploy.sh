@@ -23,6 +23,10 @@
 #   cd /opt/cutcosts-staging
 #   DEPLOY_ENV=staging bash deployment/zero-downtime-deploy.sh
 #
+#   Staging images are built by GitHub Actions: the workflow pulls them, then sets
+#   BACKEND_PREBUILT_IMAGE and FRONTEND_PREBUILT_IMAGE to skip the build here.
+#   Without them, the images are built on the server (always the case for prod).
+#
 # Every setting below can be overridden by an env var; DEPLOY_ENV only picks
 # the defaults.
 #
@@ -48,6 +52,9 @@ if [ "$DEPLOY_ENV" == "staging" ]; then
     BACKEND_SERVICE="${BACKEND_SERVICE:-staging-backend}"
     BACKEND_CONTAINER="${BACKEND_CONTAINER:-cutcosts_staging_backend}"
     FRONTEND_CONTAINER="${FRONTEND_CONTAINER:-cutcosts_staging_frontend}"
+    # Image names from the compose file. The last healthy version is kept as :stable
+    BACKEND_IMAGE="cutcosts_staging-backend"
+    FRONTEND_IMAGE="cutcosts_staging-staging-frontend"
     # Staging has no nginx of its own: it is served by the prod one
     RESTART_NGINX="${RESTART_NGINX:-false}"
 elif [ "$DEPLOY_ENV" == "production" ]; then
@@ -94,6 +101,19 @@ print_error() {
     echo -e "${RED}✗${NC} $1"
 }
 
+image_exists() {
+    docker image inspect "$1" > /dev/null 2>&1
+}
+
+has_stable_images() {
+    [ -n "$BACKEND_IMAGE" ] && image_exists "$BACKEND_IMAGE:stable" && image_exists "$FRONTEND_IMAGE:stable"
+}
+
+tag_stable_images() {
+    docker tag "$BACKEND_IMAGE:latest" "$BACKEND_IMAGE:stable"
+    docker tag "$FRONTEND_IMAGE:latest" "$FRONTEND_IMAGE:stable"
+}
+
 # Rollback function
 rollback() {
     print_error "Déploiement échoué !"
@@ -106,13 +126,19 @@ rollback() {
         # Reset to stable commit
         git reset --hard "$STABLE_COMMIT"
 
-        # Rebuild and restart with stable version
-        print_step "Reconstruction avec la version stable..."
-        # Disable BuildKit for rollback too (same reason as main build)
-        export DOCKER_BUILDKIT=0
-        docker compose -f "$COMPOSE_FILE" build --no-cache \
-            --build-arg NEXT_PUBLIC_SENTRY_DSN="$NEXT_PUBLIC_SENTRY_DSN" \
-            --build-arg NEXT_PUBLIC_SENTRY_ENVIRONMENT="${NEXT_PUBLIC_SENTRY_ENVIRONMENT:-$DEPLOY_ENV}"
+        if has_stable_images; then
+            print_step "Retour aux images stables (sans rebuild)..."
+            docker tag "$BACKEND_IMAGE:stable" "$BACKEND_IMAGE:latest"
+            docker tag "$FRONTEND_IMAGE:stable" "$FRONTEND_IMAGE:latest"
+        else
+            # Rebuild and restart with stable version
+            print_step "Reconstruction avec la version stable..."
+            # Disable BuildKit for rollback too (same reason as main build)
+            export DOCKER_BUILDKIT=0
+            docker compose -f "$COMPOSE_FILE" build --no-cache \
+                --build-arg NEXT_PUBLIC_SENTRY_DSN="$NEXT_PUBLIC_SENTRY_DSN" \
+                --build-arg NEXT_PUBLIC_SENTRY_ENVIRONMENT="${NEXT_PUBLIC_SENTRY_ENVIRONMENT:-$DEPLOY_ENV}"
+        fi
         docker compose -f "$COMPOSE_FILE" up -d
 
         print_success "Rollback terminé - Application restaurée à la version stable"
@@ -213,6 +239,27 @@ echo ""
 # Step 1: Build New Images (WITHOUT stopping old containers)
 # ============================================================================
 
+if [ -n "$BACKEND_PREBUILT_IMAGE" ] && [ -n "$FRONTEND_PREBUILT_IMAGE" ]; then
+
+if [ -z "$BACKEND_IMAGE" ] || ! image_exists "$BACKEND_PREBUILT_IMAGE" || ! image_exists "$FRONTEND_PREBUILT_IMAGE"; then
+    # Nothing has been touched yet: the running containers stay as they are
+    print_error "Images pré-construites introuvables, déploiement annulé"
+    exit 1
+fi
+
+# First deploy with prebuilt images: keep the current ones for the rollback
+if ! has_stable_images && image_exists "$BACKEND_IMAGE:latest" && image_exists "$FRONTEND_IMAGE:latest"; then
+    tag_stable_images
+fi
+
+docker tag "$BACKEND_PREBUILT_IMAGE" "$BACKEND_IMAGE:latest"
+docker tag "$FRONTEND_PREBUILT_IMAGE" "$FRONTEND_IMAGE:latest"
+# Drop the registry tags, otherwise old versions are never pruned
+docker rmi "$BACKEND_PREBUILT_IMAGE" "$FRONTEND_PREBUILT_IMAGE" > /dev/null
+print_success "Images construites par GitHub Actions en place, pas de build sur le serveur"
+
+else
+
 print_step "Construction des nouvelles images Docker..."
 print_warning "Les conteneurs actuels restent actifs pendant le build"
 
@@ -254,6 +301,8 @@ done
 if [ "$BUILD_SUCCESS" != true ]; then
     print_error "Build échoué après $MAX_BUILD_RETRIES tentatives"
     rollback
+fi
+
 fi
 
 # ============================================================================
@@ -399,6 +448,9 @@ print_success "Tous les health checks sont passés !"
 print_step "Enregistrement du commit stable..."
 
 echo "$CURRENT_COMMIT" > "$STABLE_COMMIT_FILE"
+if [ -n "$BACKEND_IMAGE" ]; then
+    tag_stable_images
+fi
 
 print_success "Commit $CURRENT_COMMIT enregistré comme version stable"
 

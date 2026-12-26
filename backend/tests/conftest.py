@@ -180,6 +180,7 @@ async def pro_subscription_plan(db_session: AsyncSession) -> SubscriptionPlan:
         currency="EUR",
         max_scans_per_month=None,
         max_cloud_accounts=10,
+        has_finding_details=True,
         has_ai_chat=True,
         has_impact_tracking=True,
         has_email_notifications=True,

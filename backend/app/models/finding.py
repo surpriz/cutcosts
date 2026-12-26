@@ -17,12 +17,14 @@ from sqlalchemy import (
     Boolean,
     Date,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -125,6 +127,13 @@ class Finding(Base):
     __tablename__ = "findings"
     __table_args__ = (
         Index("ix_findings_org_status_priority", "organization_id", "status", "priority_score"),
+        # Same demo flag as the organization: demo and real rows never mix (V0-16).
+        ForeignKeyConstraint(
+            ["organization_id", "is_demo"],
+            ["organizations.id", "organizations.is_demo"],
+            name="fk_findings_organization_demo",
+            ondelete="CASCADE",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -225,6 +234,11 @@ class HealthScore(Base):
     waste_penalty: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
     # True when the monthly bill was unknown and the waste penalty left at 0.
     partial: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # True when some checks could not run on one of the accounts: the flaws they
+    # look for are unknown, so the real score may be lower.
+    checks_incomplete: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
 
 
 class Report(Base):
@@ -247,9 +261,21 @@ class Report(Base):
 
 
 class SavingsLedger(Base):
-    """Savings identified, then realized. Feeds the guarantee and the public counter."""
+    """Savings identified, then realized. Feeds the guarantee and the public counter.
+
+    Never sum it directly: ``app/services/savings.py`` leaves demo data out.
+    """
 
     __tablename__ = "savings_ledger"
+    __table_args__ = (
+        # Same demo flag as the organization: demo and real rows never mix (V0-16).
+        ForeignKeyConstraint(
+            ["organization_id", "is_demo"],
+            ["organizations.id", "organizations.is_demo"],
+            name="fk_savings_ledger_organization_demo",
+            ondelete="CASCADE",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     organization_id: Mapped[uuid.UUID] = _organization_fk()

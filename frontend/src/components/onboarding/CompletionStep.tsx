@@ -168,7 +168,7 @@ export function CompletionStep({ onFinish }: CompletionStepProps) {
         className="group inline-flex items-center gap-3 rounded-xl bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 px-10 py-5 text-xl font-bold text-white shadow-2xl hover:shadow-3xl transition-all hover:scale-105"
       >
         <LayoutDashboard className="h-6 w-6 group-hover:rotate-12 transition-transform" />
-        Go to Dashboard
+        See My Priority Actions
         <Sparkles className="h-6 w-6 group-hover:rotate-12 transition-transform" />
       </button>
 

@@ -1,41 +1,48 @@
 "use client";
 
 import { X, ArrowRight } from "lucide-react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useOnboarding } from "@/hooks/useOnboarding";
+import { useScanStore } from "@/stores/useScanStore";
 
 /**
  * Onboarding Banner Component
  *
  * Compact, persistent banner shown at top of all dashboard pages
- * until onboarding is completed or dismissed.
+ * until the first scan is done, or the banner dismissed.
  */
 export function OnboardingBanner() {
   const {
     checklistItems,
     isChecklistComplete,
     dismissed,
+    firstScanCompleted,
     progressPercentage,
-    skipOnboarding,
+    skipOnboardingWithBackend,
     navigateToOnboarding,
   } = useOnboarding();
 
   const completedCount = checklistItems.filter((item) => item.completed).length;
   const totalCount = checklistItems.length;
 
-  // Debug logs (remove in production)
-  if (typeof window !== "undefined") {
-    console.log("[OnboardingBanner] State:", {
-      isChecklistComplete,
-      dismissed,
-      progressPercentage,
-      completedCount,
-      totalCount,
-    });
-  }
+  // The first scan is the setup: from then on, the results matter more. Only some
+  // screens load the scans, and this browser may not know about a scan started
+  // elsewhere: ask before claiming that none was run.
+  const undecided = !(firstScanCompleted || isChecklistComplete || dismissed);
+  const fetchScans = useScanStore((state) => state.fetchScans);
+  const scansUnknown = useScanStore((state) => state.error !== null);
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    if (!undecided) return;
+    let mounted = true;
+    setChecked(false);
+    void fetchScans().finally(() => mounted && setChecked(true));
+    return () => {
+      mounted = false;
+    };
+  }, [undecided, fetchScans]);
 
-  // Don't show if completed or dismissed
-  if (isChecklistComplete || dismissed) {
+  if (!undecided || !checked || scansUnknown) {
     return null;
   }
 
@@ -129,7 +136,7 @@ export function OnboardingBanner() {
           </button>
 
           <button
-            onClick={skipOnboarding}
+            onClick={() => void skipOnboardingWithBackend()}
             className="rounded-lg p-2 text-white/80 hover:bg-white/10 transition-colors"
             aria-label="Dismiss"
           >

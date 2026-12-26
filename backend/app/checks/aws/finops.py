@@ -1,6 +1,6 @@
 """AWS waste and optimization controls (AWS-14 to AWS-20).
 
-These detections already exist in the legacy orphan scanner
+Except AWS-20, these detections already exist in the legacy orphan scanner
 (``app/providers/aws.py``). They are not rewritten: ``legacy_adapter`` turns
 what the scanner reports into findings of the controls declared here.
 """
@@ -47,8 +47,7 @@ UNDERUSED_INSTANCE = ControlSpec(
     finding_category=FindingCategory.RIGHTSIZING,
     default_severity=Severity.LOW,
 )
-# Declared only: the legacy scanner has no Savings Plan / Reserved Instance
-# coverage check. It emits nothing and is never resolved until V0-11 adds one.
+# Not from the legacy scanner: see ``commitments.py``.
 MISSING_COMMITMENT = ControlSpec(
     id="AWS-20",
     provider="aws",

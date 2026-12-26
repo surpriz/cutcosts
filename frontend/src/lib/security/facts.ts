@@ -8,8 +8,8 @@ import awsRolePermissions from "./aws-role-permissions.json";
 
 /**
  * Permissions of the read-only role CutCosts assumes in a customer AWS account
- * (V0-04). Mirror of infra/aws/cutcosts-readonly-role.yaml: a backend test
- * fails if the two drift apart, so change the template first.
+ * (V0-04). Generated from infra/aws/cutcosts-readonly-role.yaml: change the
+ * template, then run backend/scripts/sync_aws_role_permissions.py.
  */
 export const AWS_ROLE = {
   managedPolicies: awsRolePermissions.managedPolicies,

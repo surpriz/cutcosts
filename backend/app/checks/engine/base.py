@@ -8,6 +8,7 @@ positive and one negative case.
 
 import uuid
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -60,6 +61,9 @@ class CheckContext:
     scan_id: uuid.UUID | None = None
     is_demo: bool = False
     session: Any = None
+    # Per-scan cache shared by the controls of one run (e.g. a price book),
+    # so the same lookup is not repeated by every control.
+    shared: dict[str, Any] = field(default_factory=dict, compare=False)
 
 
 @dataclass(frozen=True)
@@ -99,10 +103,39 @@ class FindingDraft:
     owner: str | None = None
 
 
+class CheckFailedError(RuntimeError):
+    """A control could not inspect the account completely.
+
+    Raised instead of returning a partial list: a control that failed must
+    never be mistaken for a clean result. ``code`` is a short, log-safe reason
+    (an AWS error code, "Throttling"...); it never contains a secret.
+
+    ``partial`` holds the problems already proven when the control could not
+    see everything. They are stored, but the run still counts as failed.
+    """
+
+    def __init__(
+        self,
+        control_id: str,
+        code: str,
+        detail: str = "",
+        partial: Sequence["FindingDraft"] = (),
+    ) -> None:
+        self.partial = tuple(partial)
+        self.control_id = control_id
+        self.code = code
+        self.detail = detail
+        message = f"{control_id}: {code}"
+        super().__init__(f"{message} ({detail})" if detail else message)
+
+
 class Check(ABC):
     """One control. Subclasses set ``spec`` and implement ``run``."""
 
     spec: ControlSpec
+    # True when each region can be inspected on its own: the engine then runs
+    # the control region by region, several at once, and merges the drafts.
+    per_region: bool = False
 
     @abstractmethod
     async def run(self, context: CheckContext) -> list[FindingDraft]:

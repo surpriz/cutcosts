@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, get_current_org, get_db
+from app.api.deps import get_current_active_user, get_current_org, get_real_org, get_db
 from app.core.config import settings
 from app.core.rate_limit import api_default_limit
 from app.core.subscription_dependencies import check_cloud_account_limit
@@ -146,8 +146,8 @@ async def create_cloud_account(
     response: Response,
     account_in: CloudAccountCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    organization: Annotated[Organization, Depends(get_real_org)],
     current_user: Annotated[User, Depends(check_cloud_account_limit)],
-    organization: Annotated[Organization, Depends(get_current_org)],
 ) -> CloudAccount:
     """
     Create a new cloud account connection.
@@ -684,7 +684,7 @@ async def update_cloud_account(
     account_id: uuid.UUID,
     account_in: CloudAccountUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    organization: Annotated[Organization, Depends(get_current_org)],
+    organization: Annotated[Organization, Depends(get_real_org)],
 ) -> CloudAccount:
     """
     Update a cloud account.
@@ -902,7 +902,7 @@ Use this to verify credentials are still valid and have required permissions.
 async def validate_cloud_account(
     account_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    organization: Annotated[Organization, Depends(get_current_org)],
+    organization: Annotated[Organization, Depends(get_real_org)],
 ) -> dict:
     """
     Validate cloud account credentials and permissions.

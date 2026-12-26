@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { HOME_PATH } from "@/lib/routes";
 import { useAuthStore } from "@/stores/useAuthStore";
 
 export default function AdminLayout({
@@ -29,7 +30,7 @@ export default function AdminLayout({
   useEffect(() => {
     // Redirect if not superuser
     if (!loading && (!user || !user.is_superuser)) {
-      router.push("/dashboard");
+      router.push(HOME_PATH);
     }
   }, [loading, user, router]);
 

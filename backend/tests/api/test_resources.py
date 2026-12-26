@@ -254,5 +254,7 @@ async def test_resource_stats_includes_cost(
     response = await authenticated_async_client.get("/api/v1/resources/stats")
     assert response.status_code == 200
     data = response.json()
-    # Stats should include cost-related fields
-    assert "total_monthly_cost" in data or "estimated_monthly_waste" in data or isinstance(data, dict)
+    kind, cost = test_orphan_resource.resource_type, test_orphan_resource.estimated_monthly_cost
+    # On the free plan too: the total and its split by type are never masked.
+    assert data["cost_by_type"] == {kind: round(cost, 2)}
+    assert data["total_monthly_cost"] == round(cost, 2)

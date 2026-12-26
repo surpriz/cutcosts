@@ -3,9 +3,9 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import ColumnElement, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
 from app.core.tenancy import get_owned, scoped
 from app.models.scan import Scan, ScanStatus
@@ -32,6 +32,32 @@ async def create_scan(db: AsyncSession, scan_in: ScanCreate) -> Scan:
     await db.commit()
     await db.refresh(scan)
     return scan
+
+
+def _not_superseded() -> ColumnElement[bool]:
+    """Keeps, for each account, its latest completed scan and anything newer.
+
+    A newer scan still running or failed does not hide the last results. Orphan
+    and inventory scans are followed separately.
+    """
+    newer = aliased(Scan)
+    latest_completed = (
+        select(func.max(newer.created_at))
+        .where(
+            newer.cloud_account_id == Scan.cloud_account_id,
+            newer.status == ScanStatus.COMPLETED.value,
+            (newer.scan_type == "inventory") == (Scan.scan_type == "inventory"),
+        )
+        .correlate(Scan)
+        .scalar_subquery()
+    )
+    return or_(latest_completed.is_(None), Scan.created_at >= latest_completed)
+
+
+async def is_history(db: AsyncSession, scan: Scan) -> bool:
+    """Whether a more recent completed scan of the same account replaced this one."""
+    result = await db.execute(select(Scan.id).where(Scan.id == scan.id, _not_superseded()))
+    return result.first() is None
 
 
 async def get_scan_by_id(
@@ -70,6 +96,8 @@ async def get_scans_by_account(
     organization_id: uuid.UUID,
     skip: int = 0,
     limit: int = 100,
+    *,
+    history: bool = True,
 ) -> list[Scan]:
     """
     Get orphan scans for one of the organization's cloud accounts.
@@ -82,17 +110,19 @@ async def get_scans_by_account(
         organization_id: Organization that must own the account
         skip: Number of records to skip
         limit: Maximum number of records to return
+        history: False leaves out the scans a more recent one replaced
 
     Returns:
         List of orphan scan objects
     """
+    query = scoped(select(Scan), Scan, organization_id).where(
+        Scan.cloud_account_id == cloud_account_id,
+        Scan.scan_type != "inventory",
+    )
+    if not history:
+        query = query.where(_not_superseded())
     result = await db.execute(
-        scoped(select(Scan), Scan, organization_id)
-        .where(
-            Scan.cloud_account_id == cloud_account_id,
-            Scan.scan_type != "inventory",
-        )
-        .order_by(desc(Scan.created_at))
+        query.order_by(desc(Scan.created_at))
         .offset(skip)
         .limit(limit)
     )
@@ -104,16 +134,20 @@ async def get_scans_by_organization(
     organization_id: uuid.UUID,
     skip: int = 0,
     limit: int = 100,
+    *,
+    history: bool = True,
 ) -> list[Scan]:
     """
     Get the orphan scans of all the organization's cloud accounts.
 
-    Excludes inventory scans (cost intelligence) to avoid confusion.
+    Excludes inventory scans (cost intelligence) to avoid confusion. Without
+    ``history``, leaves out the scans a more recent one replaced.
     """
+    query = scoped(select(Scan), Scan, organization_id).where(Scan.scan_type != "inventory")
+    if not history:
+        query = query.where(_not_superseded())
     result = await db.execute(
-        scoped(select(Scan), Scan, organization_id)
-        .where(Scan.scan_type != "inventory")
-        .order_by(desc(Scan.created_at))
+        query.order_by(desc(Scan.created_at))
         .offset(skip)
         .limit(limit)
     )

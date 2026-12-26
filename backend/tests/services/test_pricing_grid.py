@@ -1,4 +1,4 @@
-"""Pricing grid: Starter is sold, Pro and Enterprise are retired, paid = priced."""
+"""Pricing grid: Starter is sold, Pro and Enterprise are retired, details are a capability."""
 
 from decimal import Decimal
 from types import SimpleNamespace
@@ -14,10 +14,13 @@ from app.models.user import User
 from app.models.user_subscription import UserSubscription
 from app.schemas.subscription import CreateCheckoutSessionRequest
 from app.services import subscription_service as service_module
+from app.services.organizations import ensure_personal_organization
 from app.services.subscription_service import SubscriptionService
 
 
-def make_plan(name: str, price: str, active: bool = True) -> SubscriptionPlan:
+def make_plan(
+    name: str, price: str, active: bool = True, details: bool = True
+) -> SubscriptionPlan:
     return SubscriptionPlan(
         name=name,
         display_name=name.title(),
@@ -26,6 +29,7 @@ def make_plan(name: str, price: str, active: bool = True) -> SubscriptionPlan:
         currency="EUR",
         max_scans_per_month=None,
         max_cloud_accounts=5,
+        has_finding_details=details,
         has_ai_chat=True,
         has_impact_tracking=True,
         has_email_notifications=True,
@@ -74,10 +78,10 @@ async def test_a_starter_subscription_unlocks_paid_details(
 ) -> None:
     await subscribe(db_session, test_user, grid["starter"])
 
-    context = await get_paywall_context(test_user, db_session)
+    organization = await ensure_personal_organization(db_session, test_user)
+    context = await get_paywall_context(organization, db_session)
 
-    assert context.is_paid is True
-    assert context.plan_name == "starter"
+    assert context.can_view_details is True
 
 
 async def test_the_free_plan_stays_unpaid(
@@ -85,9 +89,10 @@ async def test_the_free_plan_stays_unpaid(
 ) -> None:
     await subscribe(db_session, test_user, free_subscription_plan)
 
-    context = await get_paywall_context(test_user, db_session)
+    organization = await ensure_personal_organization(db_session, test_user)
+    context = await get_paywall_context(organization, db_session)
 
-    assert context.is_paid is False
+    assert context.can_view_details is False
 
 
 async def test_a_retired_plan_still_counts_as_paid_for_its_subscribers(
@@ -95,9 +100,38 @@ async def test_a_retired_plan_still_counts_as_paid_for_its_subscribers(
 ) -> None:
     await subscribe(db_session, test_user, grid["pro"])
 
-    context = await get_paywall_context(test_user, db_session)
+    organization = await ensure_personal_organization(db_session, test_user)
+    context = await get_paywall_context(organization, db_session)
 
-    assert context.is_paid is True
+    assert context.can_view_details is True
+
+
+async def test_neither_the_name_nor_the_price_unlocks_details(
+    db_session: AsyncSession, test_user: User
+) -> None:
+    plan = make_plan("enterprise", "999.00", details=False)
+    db_session.add(plan)
+    await db_session.commit()
+    await subscribe(db_session, test_user, plan)
+
+    organization = await ensure_personal_organization(db_session, test_user)
+    context = await get_paywall_context(organization, db_session)
+
+    assert context.can_view_details is False
+
+
+async def test_a_canceled_subscription_locks_the_details_again(
+    db_session: AsyncSession, test_user: User, grid: dict[str, SubscriptionPlan]
+) -> None:
+    db_session.add(
+        UserSubscription(user_id=test_user.id, plan_id=grid["starter"].id, status="canceled")
+    )
+    await db_session.commit()
+
+    organization = await ensure_personal_organization(db_session, test_user)
+    context = await get_paywall_context(organization, db_session)
+
+    assert context.can_view_details is False
 
 
 async def test_only_active_plans_are_listed(

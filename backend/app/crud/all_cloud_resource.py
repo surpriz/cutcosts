@@ -3,11 +3,34 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select, and_, or_
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.all_cloud_resource import AllCloudResource, OptimizationPriority
+from app.models.scan import Scan
 from app.schemas.all_cloud_resource import AllCloudResourceCreate
+
+
+def _in_latest_inventory(cloud_account_id: uuid.UUID) -> ColumnElement[bool]:
+    """The account's resources as its most recent inventory saw them.
+
+    Every scan stores its own copy of the inventory: without this filter, each
+    resource is listed, and its cost counted, once per scan.
+    """
+    latest_scan_id = (
+        select(Scan.id)
+        .where(
+            Scan.cloud_account_id == cloud_account_id,
+            select(AllCloudResource.id).where(AllCloudResource.scan_id == Scan.id).exists(),
+        )
+        .order_by(Scan.created_at.desc(), Scan.id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    return and_(
+        AllCloudResource.cloud_account_id == cloud_account_id,
+        AllCloudResource.scan_id == latest_scan_id,
+    )
 
 
 async def create_resource(
@@ -104,7 +127,7 @@ async def get_resources_by_account(
     """
     # Build query with filters
     query = select(AllCloudResource).where(
-        AllCloudResource.cloud_account_id == cloud_account_id
+        _in_latest_inventory(cloud_account_id)
     )
 
     if resource_type:
@@ -145,7 +168,7 @@ async def get_high_cost_resources(
         select(AllCloudResource)
         .where(
             and_(
-                AllCloudResource.cloud_account_id == cloud_account_id,
+                _in_latest_inventory(cloud_account_id),
                 AllCloudResource.estimated_monthly_cost >= min_cost,
                 AllCloudResource.is_optimizable == True,
             )
@@ -178,7 +201,7 @@ async def get_optimizable_resources(
     """
     query = select(AllCloudResource).where(
         and_(
-            AllCloudResource.cloud_account_id == cloud_account_id,
+            _in_latest_inventory(cloud_account_id),
             AllCloudResource.is_optimizable == True,
         )
     )
@@ -218,7 +241,7 @@ async def get_inventory_stats(
             func.count(AllCloudResource.id),
             func.sum(AllCloudResource.estimated_monthly_cost),
             func.sum(AllCloudResource.potential_monthly_savings),
-        ).where(AllCloudResource.cloud_account_id == cloud_account_id)
+        ).where(_in_latest_inventory(cloud_account_id))
     )
     total_count, total_cost, total_savings = total_result.one()
 
@@ -228,7 +251,7 @@ async def get_inventory_stats(
             AllCloudResource.resource_type,
             func.count(AllCloudResource.id).label("count"),
         )
-        .where(AllCloudResource.cloud_account_id == cloud_account_id)
+        .where(_in_latest_inventory(cloud_account_id))
         .group_by(AllCloudResource.resource_type)
     )
     by_type = {row[0]: row[1] for row in by_type_result.all()}
@@ -238,7 +261,7 @@ async def get_inventory_stats(
         select(
             AllCloudResource.region, func.count(AllCloudResource.id).label("count")
         )
-        .where(AllCloudResource.cloud_account_id == cloud_account_id)
+        .where(_in_latest_inventory(cloud_account_id))
         .group_by(AllCloudResource.region)
     )
     by_region = {row[0]: row[1] for row in by_region_result.all()}
@@ -249,7 +272,7 @@ async def get_inventory_stats(
             AllCloudResource.utilization_status,
             func.count(AllCloudResource.id).label("count"),
         )
-        .where(AllCloudResource.cloud_account_id == cloud_account_id)
+        .where(_in_latest_inventory(cloud_account_id))
         .group_by(AllCloudResource.utilization_status)
     )
     by_utilization = {row[0]: row[1] for row in by_utilization_result.all()}
@@ -258,7 +281,7 @@ async def get_inventory_stats(
     optimizable_result = await db.execute(
         select(func.count(AllCloudResource.id)).where(
             and_(
-                AllCloudResource.cloud_account_id == cloud_account_id,
+                _in_latest_inventory(cloud_account_id),
                 AllCloudResource.is_optimizable == True,
             )
         )
@@ -269,7 +292,7 @@ async def get_inventory_stats(
     high_cost_result = await db.execute(
         select(func.count(AllCloudResource.id)).where(
             and_(
-                AllCloudResource.cloud_account_id == cloud_account_id,
+                _in_latest_inventory(cloud_account_id),
                 AllCloudResource.estimated_monthly_cost >= 100.0,
             )
         )
@@ -310,7 +333,7 @@ async def get_cost_breakdown(
             func.count(AllCloudResource.id).label("count"),
             func.sum(AllCloudResource.estimated_monthly_cost).label("total_cost"),
         )
-        .where(AllCloudResource.cloud_account_id == cloud_account_id)
+        .where(_in_latest_inventory(cloud_account_id))
         .group_by(AllCloudResource.resource_type)
         .order_by(func.sum(AllCloudResource.estimated_monthly_cost).desc())
     )
@@ -330,7 +353,7 @@ async def get_cost_breakdown(
             func.count(AllCloudResource.id).label("count"),
             func.sum(AllCloudResource.estimated_monthly_cost).label("total_cost"),
         )
-        .where(AllCloudResource.cloud_account_id == cloud_account_id)
+        .where(_in_latest_inventory(cloud_account_id))
         .group_by(AllCloudResource.region)
         .order_by(func.sum(AllCloudResource.estimated_monthly_cost).desc())
     )

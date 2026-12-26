@@ -19,9 +19,7 @@ import type { OrphanResource, OrphanResourceStats } from "@/types";
 import {
   prepareTypeDistributionData,
   prepareRegionDistributionData,
-  calculateCostByType,
   calculateConfidenceLevelDistribution,
-  formatCurrency,
   formatPercentage,
   CHART_COLORS,
 } from "@/lib/chartHelpers";
@@ -44,7 +42,6 @@ export function ResourceChartsSection({
   // Prepare chart data
   const typeDistribution = prepareTypeDistributionData(stats);
   const regionDistribution = prepareRegionDistributionData(stats);
-  const costByType = calculateCostByType(resources);
   const confidenceDistribution = calculateConfidenceLevelDistribution(resources);
 
   if (!stats || resources.length === 0) {
@@ -132,43 +129,6 @@ export function ResourceChartsSection({
             </ResponsiveContainer>
           </div>
 
-          {/* Top 10 Costs by Type - Bar Chart */}
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-            <h3 className="mb-4 text-center text-sm font-semibold text-gray-700">
-              Top 10 Costs by Resource Type
-            </h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={costByType} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis type="number" />
-                <YAxis dataKey="type" type="category" width={150} />
-                <Tooltip
-                  content={({ payload }) => {
-                    if (payload && payload.length > 0 && payload[0]?.payload) {
-                      const data = payload[0].payload;
-                      return (
-                        <div className="rounded-lg border bg-white p-3 shadow-lg">
-                          <p className="font-semibold text-gray-900">{data.type}</p>
-                          <p className="text-sm text-gray-600">
-                            Monthly Cost: {formatCurrency(data.cost)}
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            Annual Cost: {formatCurrency(data.cost * 12)}
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            Count: {data.count} resources
-                          </p>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Bar dataKey="cost" fill={CHART_COLORS.warning} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
           {/* Region Distribution - Bar Chart */}
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
             <h3 className="mb-4 text-center text-sm font-semibold text-gray-700">
@@ -206,7 +166,8 @@ export function ResourceChartsSection({
             </ResponsiveContainer>
           </div>
 
-          {/* Confidence Level Distribution - Donut Chart */}
+          {/* Confidence Level Distribution - Donut Chart (unknown on the free plan) */}
+          {confidenceDistribution.length > 0 && (
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
             <h3 className="mb-4 text-center text-sm font-semibold text-gray-700">
               Distribution by Confidence Level
@@ -260,13 +221,14 @@ export function ResourceChartsSection({
               </PieChart>
             </ResponsiveContainer>
           </div>
+          )}
         </div>
       )}
 
       {/* Collapsed state hint */}
       {!isExpanded && (
         <div className="p-4 text-center text-sm text-gray-500">
-          Click "Show Charts" to visualize resource distribution and costs
+          Click "Show Charts" to visualize resource distribution
         </div>
       )}
     </div>

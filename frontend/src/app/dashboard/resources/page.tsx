@@ -7,13 +7,15 @@ import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { useDialog } from "@/hooks/useDialog";
 import { PaywallOverlay } from "@/components/subscription";
+import { ResourceList } from "@/components/findings/ResourceList";
+import { adviceFor, looksUnused } from "@/lib/advice";
+import { EstimateNotice } from "@/components/findings/EstimateNotice";
 import {
   Filter,
   RefreshCw,
   Eye,
   EyeOff,
   Trash2,
-  DollarSign,
   HardDrive,
   Wifi,
   Camera,
@@ -229,47 +231,23 @@ const resourceIcons: Record<ResourceType, any> = {
   cloud_sql_idle: Database,
 };
 
-// Confidence level badge component
-const ConfidenceLevelBadge = ({ level }: { level?: string }) => {
-  if (!level) return null;
+// The scanner derives this level from the age of the resource alone.
+const AGE_LABELS: Record<string, string> = {
+  critical: "Very old",
+  high: "Old",
+  medium: "Recent",
+  low: "New",
+};
 
-  const config = {
-    critical: {
-      emoji: '🔴',
-      label: 'Critical',
-      bgColor: 'bg-red-100',
-      textColor: 'text-red-800',
-      borderColor: 'border-red-300',
-    },
-    high: {
-      emoji: '🟠',
-      label: 'High',
-      bgColor: 'bg-orange-100',
-      textColor: 'text-orange-800',
-      borderColor: 'border-orange-300',
-    },
-    medium: {
-      emoji: '🟡',
-      label: 'Medium',
-      bgColor: 'bg-yellow-100',
-      textColor: 'text-yellow-800',
-      borderColor: 'border-yellow-300',
-    },
-    low: {
-      emoji: '🟢',
-      label: 'Low',
-      bgColor: 'bg-green-100',
-      textColor: 'text-green-800',
-      borderColor: 'border-green-300',
-    },
-  };
-
-  const conf = config[level as keyof typeof config] || config.low;
-
+const AgeBadge = ({ level }: { level?: string }) => {
+  const label = level && AGE_LABELS[level];
+  if (!label) return null;
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${conf.bgColor} ${conf.textColor} ${conf.borderColor}`}>
-      <span>{conf.emoji}</span>
-      <span>{conf.label}</span>
+    <span
+      title="Based on the age of the resource, not on its cost or risk"
+      className="inline-flex items-center rounded-full border border-gray-300 bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700"
+    >
+      {label}
     </span>
   );
 };
@@ -362,7 +340,7 @@ export default function ResourcesPage() {
             <span className="text-3xl">💸</span> Waste Detection
           </h1>
           <p className="mt-1 md:mt-2 text-sm md:text-base text-gray-600">
-            Resources wasting money unnecessarily - take immediate action to delete or ignore them
+            Everything the last scan suggests checking, with rough estimates
           </p>
         </div>
         <button
@@ -376,7 +354,7 @@ export default function ResourcesPage() {
 
       {/* Stats */}
       {stats && (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 sm:grid-cols-2">
           <StatCard
             title="Total Resources"
             value={stats.total_resources}
@@ -389,20 +367,10 @@ export default function ResourcesPage() {
             icon={Eye}
             color="green"
           />
-          <StatCard
-            title="Monthly Cost"
-            value={`$${stats.total_monthly_cost.toFixed(2)}`}
-            icon={DollarSign}
-            color="orange"
-          />
-          <StatCard
-            title="Annual Cost"
-            value={`$${stats.total_annual_cost.toFixed(2)}`}
-            icon={DollarSign}
-            color="red"
-          />
         </div>
       )}
+
+      <EstimateNotice />
 
       {/* Visual Overview Charts */}
       <ResourceChartsSection
@@ -533,20 +501,19 @@ export default function ResourcesPage() {
         <PaywallOverlay
           isLocked={isPaywalled}
           resourceCount={stats?.total_resources}
-          monthlyCost={stats?.total_monthly_cost}
           title="Upgrade to see individual resource details"
         >
-          <div className="space-y-4">
-            {resources.map((resource) => (
+          <ResourceList
+            resources={resources}
+            render={(resource) => (
               <ResourceCard
-                key={resource.id}
                 resource={resource}
                 onIgnore={isPaywalled ? undefined : () => handleIgnore(resource.id)}
                 onMarkForDeletion={isPaywalled ? undefined : () => handleMarkForDeletion(resource.id)}
                 onDelete={isPaywalled ? undefined : () => handleDelete(resource.id)}
               />
-            ))}
-          </div>
+            )}
+          />
         </PaywallOverlay>
       )}
     </div>
@@ -650,20 +617,21 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
               </span>
             </div>
             <p className="mt-1 text-sm text-gray-600">
-              {resource.resource_type.replace(/_/g, " ").toUpperCase()} · {resource.region}
+              {resource.resource_type.replace(/_/g, " ").toUpperCase()}
+              {resource.region && ` · ${resource.region}`}
             </p>
             <div className="mt-2 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 text-sm text-gray-500">
                 <span>ID: {resource.resource_id}</span>
-                {/* Confidence Level Badge */}
-                <ConfidenceLevelBadge level={resource.resource_metadata?.confidence_level} />
+                {/* Age badge */}
+                <AgeBadge level={resource.resource_metadata?.confidence_level} />
               </div>
 
               {/* Orphan reason - why is this resource orphaned? */}
               {(resource.resource_metadata?.orphan_reason || resource.resource_metadata?.why_orphaned) && (
                 <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-2">
                   <div className="flex items-start gap-2">
-                    <span className="text-amber-700 font-medium text-sm">⚠️ Why is this orphaned?</span>
+                    <span className="text-amber-700 font-medium text-sm">⚠️ Why is it listed?</span>
                     {resource.resource_metadata?.confidence && (
                       <span className={`ml-auto px-2 py-0.5 rounded text-xs font-semibold ${
                         resource.resource_metadata.confidence === 'high'
@@ -1088,9 +1056,9 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
 
                       {/* Traffic info */}
                       {resource.resource_metadata?.bytes_out_30d !== undefined && (
-                        <div className="flex items-center gap-2 text-red-700">
+                        <div className="flex items-center gap-2 text-gray-700">
                           <span className="font-semibold">📊</span>
-                          <span>Only {(resource.resource_metadata.bytes_out_30d / 1024).toFixed(2)} KB transferred in last 30 days</span>
+                          <span>{(resource.resource_metadata.bytes_out_30d / 1024 ** 3).toFixed(2)} GB transferred in the last 30 days</span>
                         </div>
                       )}
 
@@ -1283,18 +1251,18 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
                       {/* Confidence level */}
                       {resource.resource_metadata?.confidence_level && (
                         <div className={`flex items-center gap-2 ${
-                          resource.resource_metadata.confidence_level === 'critical' ? 'text-red-900 font-bold' :
+                          resource.resource_metadata.confidence_level === 'critical' ? 'text-green-700' :
                           resource.resource_metadata.confidence_level === 'high' ? 'text-green-700' :
                           resource.resource_metadata.confidence_level === 'medium' ? 'text-yellow-700' :
                           'text-gray-700'
                         }`}>
                           <span className="font-semibold">
-                            {resource.resource_metadata.confidence_level === 'critical' ? '🚨' :
+                            {resource.resource_metadata.confidence_level === 'critical' ? '✓' :
                              resource.resource_metadata.confidence_level === 'high' ? '✓' :
                              resource.resource_metadata.confidence_level === 'medium' ? '◐' : '○'}
                           </span>
                           <span className="capitalize">
-                            {resource.resource_metadata.confidence_level === 'critical' ? '🔥 CRITICAL' : resource.resource_metadata.confidence_level} confidence level
+                            {resource.resource_metadata.confidence_level === 'critical' ? 'very high' : resource.resource_metadata.confidence_level} confidence level
                           </span>
                         </div>
                       )}
@@ -1584,7 +1552,7 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
                           </div>
                           <div className="flex items-center gap-2 text-red-700">
                             <span className="font-semibold">✗</span>
-                            <span>Not invoked in last 90 days - likely abandoned</span>
+                            <span>Not invoked in the last 90 days</span>
                           </div>
                           {resource.resource_metadata.memory_size_mb && (
                             <div className="flex items-center gap-2 text-gray-700">
@@ -2357,7 +2325,7 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
                       💡 <strong>What to do:</strong>{' '}
                       {resource.resource_metadata?.recommendation ||
                        resource.resource_metadata?.action_required ||
-                       'Review this resource on your cloud console and delete it if no longer needed to stop wasting money.'}
+                       adviceFor(resource)}
                     </p>
                   </div>
                 </div>
@@ -2365,12 +2333,12 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
 
               <div className="flex items-center gap-3 text-sm">
                 <div className="flex items-center gap-1">
-                  <span className="text-gray-500">Future waste:</span>
-                  <span className="font-semibold text-orange-600" title="Estimated monthly cost if this resource stays orphaned">
+                  <span className="text-gray-500">Possible saving:</span>
+                  <span className="font-semibold text-orange-600" title="Rough monthly estimate, to check before acting">
                     ${(resource.estimated_monthly_cost ?? 0).toFixed(2)}/month
                   </span>
                 </div>
-                {cumulativeCost !== null && displayAge && (
+                {looksUnused(resource) && cumulativeCost !== null && displayAge && (
                   <div className="flex items-center gap-1">
                     <span className="text-gray-500">·</span>
                     <span className="text-gray-500">Already wasted:</span>
