@@ -1,5 +1,6 @@
 """Rate limiting configuration using SlowAPI and Redis."""
 
+from ipaddress import ip_address
 from typing import Callable
 
 from fastapi import Request
@@ -7,30 +8,43 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app.core.config import settings
+from app.core.security import decode_token
+
+
+def client_ip(request: Request) -> str:
+    """The caller's own address, not the one of our proxy.
+
+    nginx sits in front of the backend: without this, every customer shares one
+    address, hence one limit. The header is only read when the connection comes
+    from a private address: nginx always overwrites it with the real one, while a
+    caller reaching us directly could write anything.
+    """
+    peer = get_remote_address(request)
+    forwarded = request.headers.get("X-Real-IP", "").strip()
+    try:
+        if forwarded and ip_address(peer).is_private:
+            return str(ip_address(forwarded))
+    except ValueError:
+        pass
+    return peer
 
 
 def get_user_identifier(request: Request) -> str:
+    """One allowance per signed-in user, else per address.
+
+    The limit applies before the route resolves its user, so the token is read
+    here. Its signature is checked: a made-up user id buys no extra allowance.
     """
-    Get rate limit identifier from request.
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() == "bearer" and token:
+        payload = decode_token(token.strip())
+        if payload and payload.get("type") == "access" and payload.get("sub"):
+            return f"user:{payload['sub']}"
+    return get_address_identifier(request)
 
-    Priority order:
-    1. User ID from JWT token (if authenticated)
-    2. IP address (for non-authenticated requests)
 
-    Args:
-        request: FastAPI request object
-
-    Returns:
-        Unique identifier string for rate limiting
-    """
-    # Try to get user from request state (set by auth dependency)
-    if hasattr(request.state, "user") and request.state.user:
-        user_id = getattr(request.state.user, "id", None)
-        if user_id:
-            return f"user:{user_id}"
-
-    # Fallback to IP address
-    return f"ip:{get_remote_address(request)}"
+def get_address_identifier(request: Request) -> str:
+    return f"ip:{client_ip(request)}"
 
 
 # Initialize SlowAPI limiter with Redis backend
@@ -59,19 +73,21 @@ def rate_limit_by_ip(limit: str) -> Callable:
         @rate_limit_by_ip("5/minute")
         async def login(...)
     """
-    def _get_ip(request: Request) -> str:
-        return f"ip:{get_remote_address(request)}"
-
-    return limiter.limit(limit, key_func=_get_ip)
+    return limiter.limit(limit, key_func=get_address_identifier)
 
 
 # Pre-configured rate limit decorators for common use cases
 # These can be applied directly to endpoints
 
-# Authentication endpoints (most critical - prevent brute-force)
-auth_login_limit = limiter.limit(settings.RATE_LIMIT_AUTH_LOGIN)
-auth_register_limit = limiter.limit(settings.RATE_LIMIT_AUTH_REGISTER)
-auth_refresh_limit = limiter.limit(settings.RATE_LIMIT_AUTH_REFRESH)
+# Authentication endpoints (most critical - prevent brute-force). By address
+# only: signing in as someone must not give another allowance.
+auth_login_limit = rate_limit_by_ip(settings.RATE_LIMIT_AUTH_LOGIN)
+auth_register_limit = rate_limit_by_ip(settings.RATE_LIMIT_AUTH_REGISTER)
+auth_refresh_limit = rate_limit_by_ip(settings.RATE_LIMIT_AUTH_REFRESH)
+
+# Per account, wherever the calls come from: a stolen session must not be able to
+# guess the current password.
+password_change_limit = limiter.limit(settings.RATE_LIMIT_AUTH_LOGIN)
 
 # Scan endpoints (resource-intensive operations)
 scan_limit = limiter.limit(settings.RATE_LIMIT_SCANS)

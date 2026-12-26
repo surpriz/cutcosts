@@ -6,11 +6,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from slowapi import Limiter
-from slowapi.util import get_remote_address
 
 from app.api.deps import get_current_org, get_db
 from app.core.config import settings
 from app.core.paywall_dependencies import get_paywall_context
+from app.core.rate_limit import get_user_identifier
 from app.core.tenancy import get_owned_or_404
 from app.crud import all_cloud_resource as crud_inventory
 from app.models.all_cloud_resource import AllCloudResource as AllCloudResourceModel
@@ -27,7 +27,7 @@ from app.schemas.paywall import PaywallContext
 from app.models.all_cloud_resource import OptimizationPriority
 
 router = APIRouter()
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=get_user_identifier)
 
 
 @router.get("/stats", response_model=InventoryStats)

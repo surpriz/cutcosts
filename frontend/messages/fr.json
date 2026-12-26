@@ -591,6 +591,10 @@
     "link": "les actions prioritaires",
     "unavailable": "Impossible de charger les économies. Réessayez dans un instant."
   },
+  "loadFailure": {
+    "message": "Certaines données n'ont pas pu être chargées : cet écran est incomplet.",
+    "reload": "Recharger"
+  },
   "demoBanner": {
     "title": "Données de démonstration",
     "body": "Ce compte et ses chiffres sont fictifs. Rien ici ne vient d'un vrai cloud."
