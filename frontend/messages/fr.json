@@ -587,6 +587,8 @@
     "link": "Voir les actions prioritaires"
   },
   "savingsNotice": {
+    "showMinor": "Afficher {count, plural, one {# constat qui rapporte} other {# constats qui rapportent}} moins de {amount} par mois",
+    "hideMinor": "Masquer {count, plural, one {# constat qui rapporte} other {# constats qui rapportent}} moins de {amount} par mois",
     "estimates": "Les montants de cet écran sont des estimations grossières, à vérifier avant d'agir. Les économies à réaliser sont dans",
     "open": "Voir les actions prioritaires",
     "link": "les actions prioritaires",

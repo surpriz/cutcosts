@@ -48,9 +48,22 @@ export function adviceFor(resource: Advised): string {
   if (looksUnused(resource)) {
     return "Check with its owner that nothing needs it, back up what matters, then delete it.";
   }
+  if (resource.resource_metadata?.orphan_type === "zero_invocations") {
+    return "Ask its owner before anything else: some functions only run on rare events, such as a deployment or an incident.";
+  }
   const reason = String(
     resource.resource_metadata?.orphan_reason ?? resource.resource_metadata?.why_orphaned ?? ""
   ).trim();
   const remark = reason && !/[.!?]$/.test(reason) ? `${reason}.` : reason;
   return `${remark} Nothing shows that this resource is unused: do not delete it.`.trim();
+}
+
+/** In dollars a month. Below this, reading the line costs more than it saves. */
+export const MINOR_SAVING = 1;
+
+/** A free plan does not receive the amount: unknown is not minor. */
+export function isMinor({
+  estimated_monthly_cost: saving,
+}: Pick<OrphanResource, "estimated_monthly_cost">): boolean {
+  return saving !== null && saving < MINOR_SAVING;
 }

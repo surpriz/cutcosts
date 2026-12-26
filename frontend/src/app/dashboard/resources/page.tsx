@@ -7,6 +7,7 @@ import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { useDialog } from "@/hooks/useDialog";
 import { PaywallOverlay } from "@/components/subscription";
+import { ResourceList } from "@/components/findings/ResourceList";
 import { adviceFor, looksUnused } from "@/lib/advice";
 import { EstimateNotice } from "@/components/findings/EstimateNotice";
 import {
@@ -502,17 +503,17 @@ export default function ResourcesPage() {
           resourceCount={stats?.total_resources}
           title="Upgrade to see individual resource details"
         >
-          <div className="space-y-4">
-            {resources.map((resource) => (
+          <ResourceList
+            resources={resources}
+            render={(resource) => (
               <ResourceCard
-                key={resource.id}
                 resource={resource}
                 onIgnore={isPaywalled ? undefined : () => handleIgnore(resource.id)}
                 onMarkForDeletion={isPaywalled ? undefined : () => handleMarkForDeletion(resource.id)}
                 onDelete={isPaywalled ? undefined : () => handleDelete(resource.id)}
               />
-            ))}
-          </div>
+            )}
+          />
         </PaywallOverlay>
       )}
     </div>
@@ -1551,7 +1552,7 @@ function ResourceCard({ resource, onIgnore, onMarkForDeletion, onDelete }: any) 
                           </div>
                           <div className="flex items-center gap-2 text-red-700">
                             <span className="font-semibold">✗</span>
-                            <span>Not invoked in last 90 days - likely abandoned</span>
+                            <span>Not invoked in the last 90 days</span>
                           </div>
                           {resource.resource_metadata.memory_size_mb && (
                             <div className="flex items-center gap-2 text-gray-700">
