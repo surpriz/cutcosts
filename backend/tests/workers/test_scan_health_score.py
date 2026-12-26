@@ -1,4 +1,4 @@
-"""The scan task stores a health score, and only after a complete scan (V0-12)."""
+"""The scan task stores a health score, flagged when a part is missing (V0-12)."""
 
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -20,25 +20,27 @@ REGION = "eu-west-3"
 BILL = {"ResultsByTime": [{"Total": {"UnblendedCost": {"Amount": "250", "Unit": "USD"}}}]}
 DENIED = ("scan_stopped_instances", REGION)
 OFF = ("scan_unattached_volumes", REGION)
+PASSED, FAILED = ControlRunStatus.PASSED, ControlRunStatus.FAILED
 
 
 @pytest.mark.parametrize(
-    ("failed_control", "incomplete", "disabled", "stored"),
+    ("controls", "incomplete", "disabled", "stored"),
     [
-        (False, set(), set(), True),
-        (False, {OFF}, {OFF}, True),
-        (True, set(), set(), False),
-        (False, {DENIED}, set(), False),
+        ((PASSED,), set(), set(), [(100, False)]),
+        ((PASSED,), {OFF}, {OFF}, [(100, False)]),
+        ((PASSED, FAILED), set(), set(), [(100, True)]),
+        ((PASSED,), {DENIED}, set(), [(100, True)]),
+        ((FAILED, FAILED), set(), set(), []),
     ],
-    ids=["complete", "detection-turned-off", "control-failed", "legacy-denied"],
+    ids=["complete", "detection-turned-off", "control-failed", "legacy-denied", "nothing-ran"],
 )
-async def test_score_only_after_a_complete_scan(
+async def test_score_is_flagged_when_a_part_of_the_scan_is_missing(
     db_session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
-    failed_control: bool,
+    controls: tuple[ControlRunStatus, ...],
     incomplete: set[tuple[str, str]],
     disabled: set[tuple[str, str]],
-    stored: bool,
+    stored: list[tuple[int, bool]],
 ) -> None:
     tenant = await make_tenant(db_session, "a@example.com")
     tenant.account.regions = [REGION]
@@ -57,8 +59,9 @@ async def test_score_only_after_a_complete_scan(
         incomplete_scans=incomplete,
         disabled_scans=disabled,
     )
-    status = ControlRunStatus.FAILED if failed_control else ControlRunStatus.PASSED
-    engine_result = EngineRunResult(runs=[ControlRun("AWS-01", status)])
+    engine_result = EngineRunResult(
+        runs=[ControlRun(f"AWS-{n:02d}", status) for n, status in enumerate(controls, 1)]
+    )
     monkeypatch.setattr(tasks, "AsyncSessionLocal", session)
     monkeypatch.setattr(tasks, "build_aws_session", AsyncMock())
     monkeypatch.setattr(tasks, "AWSProvider", lambda **_: provider)
@@ -78,7 +81,7 @@ async def test_score_only_after_a_complete_scan(
     # Nothing was found: there is no first finding to date.
     assert scan.first_finding_at is None
     scores = (await db_session.execute(select(HealthScore))).scalars().all()
-    assert [(s.score, s.partial) for s in scores] == ([(100, False)] if stored else [])
+    assert [(s.score, s.checks_incomplete) for s in scores] == stored
 
 
 async def test_every_region_is_scanned_and_findings_show_before_the_end(

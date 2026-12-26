@@ -23,6 +23,8 @@ class HealthScoreOut(BaseModel):
     waste_penalty: Decimal
     # The monthly bill is unknown: the score only reflects risk.
     partial: bool
+    # Some checks could not run: the real score may be lower.
+    checks_incomplete: bool
     date: date
 
 

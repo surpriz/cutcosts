@@ -13,6 +13,7 @@ from app.domain.enums import FindingStatus
 from app.models.cloud_account import CloudAccount
 from app.models.cloud_bill import CloudBill
 from app.models.finding import HealthScore
+from app.models.scan import Scan
 from app.services.cloud_bills import last_closed_month
 from app.services.findings_sync import legacy_sources_complete
 from app.services.health_score import refresh_health_score_safely
@@ -126,11 +127,48 @@ async def test_one_row_per_day_updated_in_place(db_session: AsyncSession, tenant
     assert sorted(dates) == [date(2027, 2, 10), date(2027, 2, 11)]
 
 
-async def test_incomplete_scan_stores_nothing(db_session: AsyncSession, tenant: Tenant) -> None:
+async def test_one_refused_check_flags_the_score_without_freezing_it(
+    db_session: AsyncSession, tenant: Tenant
+) -> None:
+    row = await refresh(db_session, tenant, aws(bill("250")), scan_complete=False)
+    assert row is not None
+    assert (row.score, row.checks_incomplete, row.partial) == (80, True, False)
+
+    # The next complete scan of the day clears the flag.
+    row = await refresh(db_session, tenant, aws(bill("250")))
+    assert row is not None and row.checks_incomplete is False
+
+
+async def test_a_scan_where_nothing_ran_stores_nothing(
+    db_session: AsyncSession, tenant: Tenant
+) -> None:
     session = aws(bill("250"))
-    assert await refresh(db_session, tenant, session, scan_complete=False) is None
+    assert await refresh(db_session, tenant, session, scan_usable=False) is None
     assert session.calls == []
     assert (await db_session.execute(select(HealthScore))).first() is None
+
+
+async def test_only_the_last_scan_of_each_account_counts(
+    db_session: AsyncSession, tenant: Tenant
+) -> None:
+    def scan(day: int, error: str | None, kind: str = "manual") -> Scan:
+        return Scan(
+            cloud_account_id=tenant.account.id,
+            status="completed",
+            scan_type=kind,
+            error_message=error,
+            created_at=datetime(2027, 2, day),
+        )
+
+    db_session.add_all([scan(1, None), scan(2, "Controls that could not run: AWS-12")])
+    await db_session.commit()
+    row = await refresh(db_session, tenant, aws(bill("250")))
+    assert row is not None and row.checks_incomplete is True
+
+    db_session.add_all([scan(3, None), scan(4, "boom", "inventory")])
+    await db_session.commit()
+    row = await refresh(db_session, tenant, aws(bill("250")))
+    assert row is not None and row.checks_incomplete is False
 
 
 async def test_second_account_without_bill_makes_the_score_partial(

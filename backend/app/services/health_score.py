@@ -27,6 +27,7 @@ from app.models.cloud_account import CloudAccount
 from app.models.cloud_bill import CloudBill
 from app.models.finding import Finding, HealthScore
 from app.models.organization import ManagedClient
+from app.models.scan import Scan, ScanStatus, ScanType
 from app.services.cloud_bills import last_closed_month, refresh_aws_bill
 from app.services.organizations import get_default_client
 
@@ -78,10 +79,34 @@ async def _monthly_bill(
     return total
 
 
+async def _some_check_missing(db: AsyncSession, client: ManagedClient) -> bool:
+    """Whether the last finished scan of one of the accounts left a check out."""
+    rows = await db.execute(
+        select(Scan.cloud_account_id, Scan.error_message)
+        .where(
+            Scan.cloud_account_id.in_(_scored_accounts(client)),
+            Scan.status == ScanStatus.COMPLETED.value,
+            Scan.scan_type != ScanType.INVENTORY.value,
+        )
+        .order_by(Scan.created_at)
+    )
+    latest = dict(rows.tuples().all())  # oldest first: the last one wins
+    return any(latest.values())
+
+
 async def store_health_score(
-    db: AsyncSession, client: ManagedClient, fx: FxRates, now: datetime | None = None
+    db: AsyncSession,
+    client: ManagedClient,
+    fx: FxRates,
+    now: datetime | None = None,
+    *,
+    checks_incomplete: bool = False,
 ) -> HealthScore:
-    """Compute the score of the day and create or replace its row. Flushes."""
+    """Compute the score of the day and create or replace its row. Flushes.
+
+    ``checks_incomplete``: what the caller knows of its own scan. The last scans
+    of the client's other accounts count too.
+    """
     current = now or utcnow()
     result = await db.execute(
         select(Finding).where(
@@ -121,6 +146,7 @@ async def store_health_score(
     row.risk_penalty = computed.risk_penalty
     row.waste_penalty = computed.waste_penalty
     row.partial = computed.partial
+    row.checks_incomplete = checks_incomplete or await _some_check_missing(db, client)
     await db.flush()
     return row
 
@@ -138,20 +164,26 @@ async def refresh_health_score_safely(
     session: Any,
     fx: FxRates,
     scan_complete: bool,
+    scan_usable: bool = True,
     now: datetime | None = None,
 ) -> HealthScore | None:
     """Read the bill, store the score, commit. Never breaks the scan.
 
-    An incomplete scan proves nothing: the previous score stays, with its date.
+    One refused check must not freeze the score: it is stored and flagged. A scan
+    that is not usable (no check ran) proves nothing: the previous score stays.
     """
-    if not scan_complete:
-        logger.info("health_score.skipped_incomplete_scan", cloud_account_id=str(account.id))
+    if not scan_usable:
+        logger.info("health_score.skipped_unusable_scan", cloud_account_id=str(account.id))
         return None
     try:
         async with db.begin_nested():
             await refresh_aws_bill(db, account, session, now)
             client = await _client_of(db, account)
-            row = await store_health_score(db, client, fx, now) if client else None
+            row = (
+                await store_health_score(db, client, fx, now, checks_incomplete=not scan_complete)
+                if client
+                else None
+            )
         await db.commit()
     except Exception as exc:  # noqa: BLE001 - the scan result must stand
         logger.error(
