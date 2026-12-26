@@ -592,6 +592,10 @@
     "link": "the priority actions",
     "unavailable": "The savings could not be loaded. Try again in a moment."
   },
+  "loadFailure": {
+    "message": "Some data could not be loaded: this screen is incomplete.",
+    "reload": "Reload"
+  },
   "demoBanner": {
     "title": "Demonstration data",
     "body": "This account and its figures are made up. Nothing here comes from a real cloud."

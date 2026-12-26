@@ -381,7 +381,7 @@ export default function DashboardPage() {
                   );
                 })
               ) : (
-                <p className="text-center text-gray-500 py-8">No resources detected yet</p>
+                <p className="text-center text-gray-500 py-8">The list could not be loaded</p>
               )}
             </div>
           </div>
@@ -445,7 +445,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <p className="text-center text-gray-500 py-8">
-                Connect accounts to see breakdown
+                The list could not be loaded
               </p>
             )}
           </div>

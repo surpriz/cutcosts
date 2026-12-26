@@ -21,6 +21,7 @@ import type {
   ScanWithResources,
   User,
 } from "@/types";
+import { useLoadFailureStore } from "@/stores/useLoadFailureStore";
 import { findingsQuery } from "@/lib/findings";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -90,6 +91,27 @@ function buildHeaders(
   return headers;
 }
 
+const RETRY_DELAYS_MS = [1000, 3000];
+
+/**
+ * Fetch, waiting and retrying when the server says "too many requests". Reads
+ * only: replaying a write could run it twice.
+ */
+async function fetchPatiently(url: string, init: RequestInit): Promise<Response> {
+  const isRead = !init.method || init.method === "GET";
+  let response = await fetch(url, init);
+  for (const delay of isRead ? RETRY_DELAYS_MS : []) {
+    if (response.status !== 429) break;
+    // Spread out, so the calls of one screen do not all come back together.
+    await new Promise((resolve) => setTimeout(resolve, delay * (0.75 + Math.random() / 2)));
+    response = await fetch(url, init);
+  }
+  if (isRead && (response.status === 429 || response.status >= 500)) {
+    useLoadFailureStore.getState().report();
+  }
+  return response;
+}
+
 /**
  * Generic fetch wrapper with auth and error handling
  */
@@ -97,7 +119,7 @@ async function fetchAPI<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  const response = await fetchPatiently(`${API_URL}${endpoint}`, {
     ...options,
     headers: buildHeaders(options, getAuthToken()),
   });
@@ -120,7 +142,7 @@ async function fetchAPI<T>(
       }
 
       // Retry the original request with the new token (errors propagate normally)
-      const retryResponse = await fetch(`${API_URL}${endpoint}`, {
+      const retryResponse = await fetchPatiently(`${API_URL}${endpoint}`, {
         ...options,
         headers: buildHeaders(options, getAuthToken()),
       });

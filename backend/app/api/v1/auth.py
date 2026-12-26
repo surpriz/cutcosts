@@ -15,7 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_active_user, get_db
 from app.core.config import settings
-from app.core.rate_limit import auth_login_limit, auth_refresh_limit, auth_register_limit, limiter
+from app.core.rate_limit import (
+    auth_login_limit,
+    auth_refresh_limit,
+    auth_register_limit,
+    limiter,
+    password_change_limit,
+)
 from app.core.security import create_access_token, create_refresh_token, decode_token, verify_password
 from app.crud import user as user_crud
 from app.models.user import User
@@ -1136,7 +1142,10 @@ Users receive this token after requesting password reset via `/forgot-password`.
         }
     }
 )
+@auth_login_limit
 async def reset_password(
+    request: Request,
+    response: Response,
     reset_request: ResetPasswordRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> dict[str, str]:
@@ -1229,7 +1238,10 @@ Change password for currently authenticated user.
         }
     }
 )
+@password_change_limit
 async def change_password(
+    request: Request,
+    response: Response,
     change_request: PasswordChangeRequest,
     current_user: Annotated[User, Depends(get_current_active_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
