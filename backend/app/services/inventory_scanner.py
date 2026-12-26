@@ -11,6 +11,7 @@ from typing import Any, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.providers.aws_load_balancers import serves_without_targets
 from app.providers.base import AllCloudResourceData, OptimizationScenario
 from app.models.detection_rule import DEFAULT_DETECTION_RULES
 from app.crud import detection_rule as detection_rule_crud
@@ -639,13 +640,15 @@ class AWSInventoryScanner:
                         pass
 
                     # Get listeners count
+                    listeners = []
                     try:
                         listeners_response = await elbv2.describe_listeners(
                             LoadBalancerArn=lb_arn
                         )
-                        listener_count = len(listeners_response.get("Listeners", []))
+                        listeners = listeners_response.get("Listeners", [])
                     except Exception:
-                        listener_count = 0
+                        pass
+                    listener_count = len(listeners)
 
                     # Get target groups for this LB
                     try:
@@ -713,6 +716,18 @@ class AWSInventoryScanner:
                         or target_group_count == 0
                         or (total_target_count > 0 and healthy_target_count == 0)
                     )
+
+                    # Without a target, it may still redirect to another domain: that is a use.
+                    if (
+                        listeners
+                        and total_target_count == 0
+                        and lb_state == "active"
+                        and await serves_without_targets(elbv2, listeners)
+                    ):
+                        utilization_status = "active"
+                        is_orphan = is_optimizable = False
+                        optimization_score, optimization_priority = 0, "none"
+                        potential_savings, recommendations = 0.0, []
 
                     # Create resource data
                     resource = AllCloudResourceData(

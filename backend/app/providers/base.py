@@ -1261,6 +1261,10 @@ class CloudProviderBase(ABC):
         if scan_global_resources:
             results.extend(await self.scan_idle_s3_buckets(rules.get("s3_bucket")))
 
+        # A change that would cost more is no saving. Before the deduplication, so
+        # that it does not hide a real finding on the same resource.
+        results = [found for found in results if found.estimated_monthly_cost >= 0]
+
         # Deduplicate resources to avoid counting the same resource multiple times
         # (e.g., a volume detected as unattached + over-provisioned + low IOPS usage)
         results = self._deduplicate_resources(results)

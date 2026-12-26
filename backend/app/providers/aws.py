@@ -10,6 +10,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError, EndpointConnectionError, ConnectionError
 
+from app.providers.aws_load_balancers import serves_without_targets
 from app.providers.base import CloudProviderBase, OrphanResourceData
 
 # Logger for AWS connectivity debugging
@@ -5526,7 +5527,8 @@ class AWSProvider(CloudProviderBase):
                         listeners_response = await elbv2.describe_listeners(
                             LoadBalancerArn=lb_arn
                         )
-                        listener_count = len(listeners_response.get("Listeners", []))
+                        listeners = listeners_response.get("Listeners", [])
+                        listener_count = len(listeners)
 
                         # Get target groups for this LB
                         tg_response = await elbv2.describe_target_groups(
@@ -5573,6 +5575,11 @@ class AWSProvider(CloudProviderBase):
                                 except Exception as e:
                                     print(f"Warning: Could not check security groups for {lb_name}: {e}")
 
+                        # Without a target, it may still redirect to another domain: that is a use.
+                        serves_alone = total_target_count == 0 and await serves_without_targets(
+                            elbv2, listeners
+                        )
+
                         # Determine if orphaned and why
                         is_orphaned = False
                         orphan_type = None
@@ -5585,13 +5592,13 @@ class AWSProvider(CloudProviderBase):
                             orphan_reasons.append("No listeners configured")
 
                         # Scenario 4: No target groups (LB has no backends configured)
-                        elif detect_no_target_groups and target_group_count == 0:
+                        elif detect_no_target_groups and target_group_count == 0 and not serves_alone:
                             is_orphaned = True
                             orphan_type = "no_target_groups"
                             orphan_reasons.append("No target groups attached")
 
                         # Scenario 2: Zero healthy targets
-                        elif healthy_target_count == 0 and total_target_count == 0:
+                        elif healthy_target_count == 0 and total_target_count == 0 and not serves_alone:
                             is_orphaned = True
                             orphan_type = "no_healthy_targets"
                             orphan_reasons.append("No healthy backend targets")
