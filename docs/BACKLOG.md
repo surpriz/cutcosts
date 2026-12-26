@@ -28,7 +28,7 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
-| Premier résultat sur les pilotes | Mesuré seulement sur un compte de test presque vide, depuis un poste local. À relever en production avec `scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
+| Premier résultat en production | Pas encore relevé : il faut un accès au serveur. Après la mise en production et un premier scan : `docker exec cloudwaste_backend python scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
 | Inventaire limité à 3 régions | Le scan de gaspillage AWS couvre toutes les régions, l'inventaire (« All resources ») seulement les 3 premières. Il occupe encore le worker après la fin du scan | V1 |
 | Reprises des clients AWS legacy | Beaucoup de détections legacy ouvrent leurs clients sans `AWSProvider.config` (reprises adaptatives). À corriger au rattachement de chaque détection | V1-01 |
 | Abonnement affiché lu sur l'utilisateur | L'API lit la capacité `has_finding_details` sur les propriétaires de l'organisation. `/subscriptions/current`, le chat, l'impact et les quotas lisent encore l'abonnement du membre : à basculer quand on pourra inviter des membres. `Organization.tier` n'est lu nulle part | V1-11 |
@@ -87,7 +87,7 @@ La page `/security` (V0-03) affiche des faits tirés de `frontend/src/lib/securi
 | Sujet | Détail |
 | --- | --- |
 | Suppression sous 30 jours | Pas de suppression de compte en libre-service ni de purge planifiée : traitée à la main sur demande. Les sauvegardes de base, s'il y en a, ne sont pas couvertes |
-| Permissions AWS manquantes | Le scanner appelle aussi ECS, CloudWatch Logs (`DescribeLogGroups`), Backup, CloudFront, WorkSpaces, Secrets Manager (`ListSecrets`), Transfer, Kendra, CloudFormation, SageMaker notebooks : absents de la policy, ces scans échouent. Ajouter seulement des actions de métadonnées, dans `aws-scan-policy.json` |
+| Permissions AWS à vérifier | ECS et EKS sont couverts par `SecurityAudit` et `ViewOnlyAccess` (vérifié le 26/12/2026). Restent à vérifier pour le scanner legacy : CloudWatch Logs (`DescribeLogGroups`), Backup, CloudFront, WorkSpaces, Secrets Manager (`ListSecrets`), Transfer, Kendra, CloudFormation, SageMaker notebooks. Ajouter seulement des actions de métadonnées, dans le modèle de rôle |
 | `LEGACY_KEYS_IN_USE` | Passer à `false` quand le dernier compte `legacy_keys` a migré, avec un texte pour la connexion par rôle |
 | Permissions Azure, Microsoft 365, GCP | À publier sur la page avant la réouverture des connexions (V1-10, V2-13, V3-04) |
 | Données ML anonymisées | Rétention de 3 ans prévue par `cleanup_old_ml_data`, mais la tâche n'est pas planifiée. Durée non affichée tant qu'elle n'est pas appliquée (question ouverte 13) |
