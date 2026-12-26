@@ -7,10 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_org, get_current_user, get_db
+from app.core.tenancy import scoped
+from app.models.cloud_account import CloudAccount
+from app.models.organization import Organization
 from app.models.user import User
 from app.models.user_preferences import UserPreferences
-from app.models.cloud_account import CloudAccount
 from app.schemas.user_preferences import (
     OnboardingStatusResponse,
     UserPreferencesCreate,
@@ -217,6 +219,7 @@ async def withdraw_ml_consent(
 @router.get("/me/onboarding-status", response_model=OnboardingStatusResponse)
 async def get_onboarding_status(
     current_user: User = Depends(get_current_user),
+    organization: Organization = Depends(get_current_org),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -224,7 +227,7 @@ async def get_onboarding_status(
 
     Returns whether onboarding should be shown based on:
     1. User's explicit dismissal preference (onboarding_dismissed)
-    2. Whether user has connected at least one cloud account
+    2. Whether the organization has connected at least one cloud account
 
     Logic: should_show_onboarding = NOT (onboarding_dismissed OR has_accounts)
     """
@@ -237,10 +240,9 @@ async def get_onboarding_status(
     # Get onboarding_dismissed from preferences (default False if no preferences)
     onboarding_dismissed = preferences.onboarding_dismissed if preferences else False
 
-    # Count user's cloud accounts
+    # Accounts belong to the organization: a colleague may have connected them.
     account_count_result = await db.execute(
-        select(func.count(CloudAccount.id)).where(
-            CloudAccount.user_id == current_user.id,
+        scoped(select(func.count(CloudAccount.id)), CloudAccount, organization.id).where(
             CloudAccount.is_active == True,  # noqa: E712
         )
     )
