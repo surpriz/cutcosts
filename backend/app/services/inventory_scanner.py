@@ -2349,17 +2349,7 @@ class AWSInventoryScanner:
                 "priority": "critical",
             })
 
-        # Scenario 2: Very low activity
-        elif cpu_util < 5 and connections < 2:
-            is_optimizable = True
-            optimization_score = 70
-            priority = "high"
-            potential_savings = monthly_cost * 0.5
-            recommendations.append({
-                "action": "Downgrade RDS instance or move to Aurora Serverless",
-                "details": f"CPU: {cpu_util}%, Connections: {connections}. Consider smaller instance or serverless",
-                "priority": "high",
-            })
+        # No scenario on size: a low CPU does not say what a smaller one would save.
 
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
 
@@ -3549,11 +3539,7 @@ class AWSInventoryScanner:
         """
         Calculate AWS Fargate Task optimization metrics.
 
-        Optimization scenarios (4):
-        1. Stopped tasks - Task stopped but still allocated (critical)
-        2. Low CPU utilization - CPU <10% (high)
-        3. EC2 would be cheaper - Long-running tasks (medium)
-        4. Over-provisioned vCPU/memory - Underutilized (low)
+        Optimization scenario: stopped tasks still allocated (critical).
 
         Args:
             task: ECS task details
@@ -3576,10 +3562,6 @@ class AWSInventoryScanner:
         task_arn = task.get("taskArn", "")
         task_id = task_arn.split("/")[-1][:8] if task_arn else "Unknown"
 
-        # Extract vCPU and memory from task definition
-        vcpu = float(task_definition.get("cpu", "256")) / 1024  # Convert CPU units to vCPU
-        memory_gb = float(task_definition.get("memory", "512")) / 1024  # Convert MB to GB
-
         # Scenario 1: CRITICAL - Stopped tasks (allocated but not running)
         if last_status != "RUNNING" and hours_running_monthly > 0:
             is_optimizable = True
@@ -3599,69 +3581,8 @@ class AWSInventoryScanner:
             })
             return is_optimizable, optimization_score, priority, potential_savings, recommendations
 
-        # Scenario 2: HIGH - Low CPU utilization (CPU <10%)
-        if avg_cpu_utilization > 0 and avg_cpu_utilization < 10.0:
-            is_optimizable = True
-            optimization_score = 85
-            priority = "high"
-            # Assume 40% savings from right-sizing CPU
-            potential_savings = monthly_cost * 0.40
-            recommendations.append({
-                "type": "low_cpu",
-                "severity": "high",
-                "message": (
-                    f"HIGH: Fargate task '{task_id}' has VERY LOW CPU utilization (costs ${monthly_cost:.2f}/month). "
-                    f"CPU: {avg_cpu_utilization:.1f}% (vCPU: {vcpu}). "
-                    f"Task is using only {avg_cpu_utilization:.1f}% of allocated CPU. "
-                    f"Reduce vCPU allocation to save ${potential_savings:.2f}/month (40% reduction)."
-                ),
-                "impact": f"Wasting {100 - avg_cpu_utilization:.1f}% of CPU capacity",
-                "action": f"Reduce vCPU from {vcpu} to {vcpu * 0.5:.2f}",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-        # Scenario 3: MEDIUM - EC2 would be cheaper (long-running tasks)
-        # Fargate break-even is ~10-15 pods; for long-running tasks, EC2 is cheaper
-        if hours_running_monthly >= 720:  # Running 24/7
-            is_optimizable = True
-            optimization_score = 70
-            priority = "medium"
-            # EC2 is typically 30% cheaper for 24/7 workloads
-            potential_savings = monthly_cost * 0.30
-            recommendations.append({
-                "type": "ec2_cheaper",
-                "severity": "medium",
-                "message": (
-                    f"MEDIUM: Fargate task '{task_id}' runs 24/7 (costs ${monthly_cost:.2f}/month). "
-                    f"Running {hours_running_monthly:.0f} hours/month. "
-                    "Fargate is optimized for sporadic/burst workloads. "
-                    f"For 24/7 workloads, EC2 instances are 30% cheaper. Consider migrating to ECS on EC2 to save ${potential_savings:.2f}/month."
-                ),
-                "impact": "Fargate is 30% more expensive than EC2 for 24/7 workloads",
-                "action": "Migrate to ECS on EC2 instances",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-        # Scenario 4: LOW - Over-provisioned vCPU/memory (underutilized)
-        if avg_cpu_utilization > 0 and avg_cpu_utilization < 30.0 and avg_memory_utilization < 30.0:
-            is_optimizable = True
-            optimization_score = 50
-            priority = "low"
-            # Assume 20% savings from right-sizing
-            potential_savings = monthly_cost * 0.20
-            recommendations.append({
-                "type": "over_provisioned",
-                "severity": "low",
-                "message": (
-                    f"LOW: Fargate task '{task_id}' has low CPU and memory utilization (costs ${monthly_cost:.2f}/month). "
-                    f"CPU: {avg_cpu_utilization:.1f}%, Memory: {avg_memory_utilization:.1f}%. "
-                    f"Current: {vcpu} vCPU, {memory_gb:.2f} GB memory. "
-                    f"Right-size to {vcpu * 0.8:.2f} vCPU / {memory_gb * 0.8:.2f} GB to save ${potential_savings:.2f}/month (20% reduction)."
-                ),
-                "impact": "Underutilized CPU and memory resources",
-                "action": f"Reduce to {vcpu * 0.8:.2f} vCPU / {memory_gb * 0.8:.2f} GB",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
+        # Size and Spot are not priced here: a fixed share of the cost proves
+        # nothing. AWS-21 and AWS-22 measure them (checks/aws).
 
         # No optimization opportunities found
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
@@ -4082,12 +4003,9 @@ class AWSInventoryScanner:
         """
         Calculate AWS EKS Cluster optimization metrics.
 
-        Optimization scenarios (5):
+        Optimization scenarios:
         1. No worker nodes - Cluster with 0 nodes (paying control plane only)
         2. All nodes unhealthy - All nodes in degraded/failed state
-        3. Over-provisioned nodes - All nodes with CPU <20% (right-sizing opportunity)
-        4. Old generation nodes - Using t2/m4/c4/r4 instance types
-        5. Spot instances not used - 100% On-Demand nodes (Spot 70% cheaper)
 
         Args:
             cluster: EKS cluster details
@@ -4151,71 +4069,8 @@ class AWSInventoryScanner:
             })
             return is_optimizable, optimization_score, priority, potential_savings, recommendations
 
-        # Scenario 3: MEDIUM - Over-provisioned nodes (CPU <20%)
-        if avg_cpu_utilization > 0 and avg_cpu_utilization < 20.0:
-            is_optimizable = True
-            optimization_score = 70
-            priority = "medium"
-            # Assume 30% savings from right-sizing (reduce node count or instance types)
-            potential_savings = monthly_cost * 0.30
-            recommendations.append({
-                "type": "over_provisioned",
-                "severity": "medium",
-                "message": (
-                    f"MEDIUM: EKS cluster '{cluster_name}' has very low CPU utilization ({avg_cpu_utilization:.1f}%, costs ${monthly_cost:.2f}/month). "
-                    f"Nodes are under-utilized. Right-size node groups: reduce node count or use smaller instance types. "
-                    f"Potential savings: ${potential_savings:.2f}/month (30% reduction)."
-                ),
-                "impact": f"Wasting {100 - avg_cpu_utilization:.1f}% of node capacity",
-                "action": "Reduce node count or downgrade instance types",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-        # Scenario 4: MEDIUM - Old generation nodes (t2/m4/c4/r4)
-        old_generation_types = ["t2", "m4", "c4", "r4"]
-        old_instances = [it for it in node_instance_types if any(it.startswith(old) for old in old_generation_types)]
-        if old_instances:
-            is_optimizable = True
-            optimization_score = 65
-            priority = "medium"
-            # Assume 15% savings from upgrading to newer generation
-            potential_savings = monthly_cost * 0.15
-            recommendations.append({
-                "type": "old_generation",
-                "severity": "medium",
-                "message": (
-                    f"MEDIUM: EKS cluster '{cluster_name}' uses old generation instance types (costs ${monthly_cost:.2f}/month). "
-                    f"Found: {', '.join(set(old_instances))}. "
-                    "Upgrade to newer generations (t3, m5, c5, r5) for 15% cost savings and better performance."
-                ),
-                "impact": "Missing out on 15% cost savings and improved performance",
-                "action": f"Upgrade to newer generation: {', '.join(set(old_instances)).replace('t2', 't3').replace('m4', 'm5').replace('c4', 'c5').replace('r4', 'r5')}",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-        # Scenario 5: MEDIUM - Spot instances not used (100% On-Demand)
-        # Check if any node group uses Spot instances
-        has_spot = any(ng.get("capacityType", "ON_DEMAND") == "SPOT" for ng in node_groups)
-        if not has_spot and total_node_count >= 3:
-            is_optimizable = True
-            optimization_score = 60
-            priority = "medium"
-            # Spot instances are typically 70% cheaper
-            # Recommend 60% of nodes on Spot (conservative mix)
-            potential_savings = monthly_cost * 0.60 * 0.70
-            recommendations.append({
-                "type": "no_spot",
-                "severity": "medium",
-                "message": (
-                    f"MEDIUM: EKS cluster '{cluster_name}' uses 100% On-Demand nodes (costs ${monthly_cost:.2f}/month). "
-                    f"Cluster has {total_node_count} nodes. "
-                    "Use Spot instances for 60% of nodes to save 70% on those nodes. "
-                    f"Potential savings: ${potential_savings:.2f}/month (42% total reduction)."
-                ),
-                "impact": "Missing out on 42% cost savings from Spot instances",
-                "action": "Create Spot node groups for stateless/fault-tolerant workloads",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
+        # Size and Spot are not priced here: a fixed share of the cost proves
+        # nothing. AWS-21 and AWS-22 measure them (checks/aws).
 
         # No optimization opportunities found
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
@@ -5591,10 +5446,8 @@ class AWSInventoryScanner:
 
         Scenarios:
         1. CRITICAL (95): Empty cluster (0 tasks, 0 services) → Delete cluster
-        2. HIGH (85): Low usage (<5 tasks, <3 services) → Consolidate to another cluster
-        3. HIGH (80): Inactive services (services with desired count = 0) → Clean up
-        4. MEDIUM (70): Mixed Fargate + EC2 (inefficient) → Pure Fargate or pure EC2
-        5. MEDIUM (65): No auto-scaling configured → Enable ECS Service Auto Scaling
+        2. HIGH (80): Inactive services (services with desired count = 0) → Clean up
+        3. MEDIUM (65): No auto-scaling configured → Enable ECS Service Auto Scaling
 
         Args:
             cluster_name: ECS cluster name
@@ -5630,22 +5483,7 @@ class AWSInventoryScanner:
                 "recommendation": "Delete cluster - no workloads running"
             })
 
-        # Scenario 2: HIGH - Low usage (<5 tasks, <3 services)
-        if running_tasks_count > 0 and running_tasks_count < 5 and active_services_count < 3 and optimization_score < 85:
-            optimization_score = max(optimization_score, 85)
-            optimization_priority = "high" if optimization_priority == "none" else optimization_priority
-            potential_savings = max(potential_savings, monthly_cost * 0.4)
-            is_optimizable = True
-            recommendations.append({
-                "scenario": "low_usage",
-                "action": "consolidate_cluster",
-                "priority": "high",
-                "estimated_savings": monthly_cost * 0.4,
-                "details": f"Cluster '{cluster_name}' has only {running_tasks_count} tasks and {active_services_count} services. Consolidate to another cluster.",
-                "recommendation": "Consolidate workloads into a single cluster to reduce overhead (40% savings)"
-            })
-
-        # Scenario 3: HIGH - Inactive services (detect via metadata if available)
+        # Scenario 2: HIGH - Inactive services (detect via metadata if available)
         # Note: This requires service-level metadata, simplified here
         # In production, you'd fetch describe_services() to check desiredCount
         if active_services_count == 0 and running_tasks_count > 0 and optimization_score < 80:
@@ -5661,29 +5499,7 @@ class AWSInventoryScanner:
                 "recommendation": "Delete inactive services (no cost impact, but improves visibility)"
             })
 
-        # Scenario 4: MEDIUM - Mixed Fargate + EC2 (inefficient)
-        has_fargate = any("FARGATE" in cp for cp in capacity_providers)
-        has_ec2 = registered_container_instances > 0 or "EC2" in " ".join(capacity_providers)
-
-        if has_fargate and has_ec2 and optimization_score < 70:
-            optimization_score = max(optimization_score, 70)
-            optimization_priority = "medium" if optimization_priority == "none" else optimization_priority
-            potential_savings = max(potential_savings, monthly_cost * 0.2)
-            is_optimizable = True
-            recommendations.append({
-                "scenario": "mixed_capacity_providers",
-                "action": "standardize_launch_type",
-                "priority": "medium",
-                "estimated_savings": monthly_cost * 0.2,
-                "details": f"Cluster '{cluster_name}' uses both Fargate and EC2 instances. Standardize to pure Fargate or pure EC2 for better cost efficiency.",
-                "recommendation": "Use pure Fargate (easier management) or pure EC2 (lower cost for steady workloads)",
-                "alternatives": [
-                    {"name": "Pure Fargate", "savings": 0.0, "benefit": "Serverless, no instance management"},
-                    {"name": "Pure EC2", "savings": monthly_cost * 0.2, "benefit": "20% cheaper for steady workloads"}
-                ]
-            })
-
-        # Scenario 5: MEDIUM - No auto-scaling (heuristic: low CPU/memory utilization suggests over-provisioning)
+        # Scenario 3: MEDIUM - No auto-scaling (heuristic: low CPU/memory utilization suggests over-provisioning)
         if (avg_cpu_utilization < 30 or avg_memory_utilization < 30) and running_tasks_count > 3 and optimization_score < 65:
             optimization_score = max(optimization_score, 65)
             optimization_priority = "medium" if optimization_priority == "none" else optimization_priority
