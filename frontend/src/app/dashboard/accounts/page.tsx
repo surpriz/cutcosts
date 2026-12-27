@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isProviderEnabled } from "@/lib/providers";
+import { connectsWithoutKeys, isProviderEnabled } from "@/lib/providers";
 import { useAccountStore } from "@/stores/useAccountStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { UpgradeDialog } from "@/components/subscription";
 import { accountsAPI } from "@/lib/api";
 import { useTranslations } from "next-intl";
 import { AWSRoleConnect } from "@/components/accounts/AWSRoleConnect";
+import { AzureConnect } from "@/components/accounts/AzureConnect";
 import { Plus, Trash2, RefreshCw, CheckCircle, XCircle, HelpCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Edit, Info, AlertCircle } from "lucide-react";
 
 export default function AccountsPage() {
@@ -75,7 +76,16 @@ export default function AccountsPage() {
 
       {/* Add AWS Account Form */}
       {selectedProvider === "aws" && <AWSRoleConnect onClose={closeAddForm} />}
-      {resumeAccount && (
+      {resumeAccount?.provider === "azure" && (
+        <AzureConnect
+          onClose={() => setResumeAccount(null)}
+          initial={{
+            subscriptionId: resumeAccount.account_identifier,
+            accountName: resumeAccount.account_name,
+          }}
+        />
+      )}
+      {resumeAccount && resumeAccount.provider !== "azure" && (
         <AWSRoleConnect
           onClose={() => setResumeAccount(null)}
           initial={{
@@ -86,7 +96,7 @@ export default function AccountsPage() {
       )}
 
       {/* Add Azure Account Form */}
-      {selectedProvider === "azure" && <AddAzureAccountForm onClose={closeAddForm} />}
+      {selectedProvider === "azure" && <AzureConnect onClose={closeAddForm} />}
 
       {/* Add GCP Account Form */}
       {selectedProvider === "gcp" && <AddGCPAccountForm onClose={closeAddForm} />}
@@ -141,7 +151,7 @@ export default function AccountsPage() {
 function AccountCard({ account, onEdit, onDelete, onFinishSetup }: any) {
   const tRole = useTranslations("awsRole");
   const roleNotReady =
-    account.connection_method === "role" && account.connection_status !== "connected";
+    connectsWithoutKeys(account) && account.connection_status !== "connected";
   const providerColors: any = {
     aws: "bg-orange-100 text-orange-700",
     azure: "bg-blue-100 text-blue-700",
@@ -309,7 +319,7 @@ function ProviderSelector({ onSelectProvider, onClose }: { onSelectProvider: (pr
 function EditAccountForm({ account, onClose }: { account: any; onClose: () => void }) {
   const { updateAccount, isLoading, error } = useAccountStore();
   const isAzure = account.provider === "azure";
-  const isRole = account.connection_method === "role";
+  const isRole = connectsWithoutKeys(account);
 
   const [formData, setFormData] = useState({
     account_name: account.account_name || "",
@@ -408,7 +418,7 @@ function EditAccountForm({ account, onClose }: { account: any; onClose: () => vo
             />
           </div>
 
-          {/* A role account takes no credentials (V0-04). */}
+          {/* An account connected without keys takes no credentials. */}
           {!isRole && (
           <>
           <div className="rounded-xl bg-blue-50 border border-blue-200 p-4">
@@ -847,323 +857,6 @@ function AzureCredentialsHelp() {
   );
 }
 
-function AddAzureAccountForm({ onClose }: { onClose: () => void }) {
-  const { createAccount, isLoading, error } = useAccountStore();
-  const [showHelp, setShowHelp] = useState(false);
-  const [isValidating, setIsValidating] = useState(false);
-  const [validationResult, setValidationResult] = useState<{
-    status: 'idle' | 'success' | 'error';
-    message: string;
-  } | null>(null);
-  const [formData, setFormData] = useState({
-    account_name: "",
-    azure_tenant_id: "",
-    azure_client_id: "",
-    azure_client_secret: "",
-    azure_subscription_id: "",
-    regions: "eastus,westeurope,northeurope",
-    resource_groups: "",
-    description: "",
-  });
-
-  const isFormValid = () => {
-    return !!(
-      formData.account_name &&
-      formData.azure_tenant_id &&
-      formData.azure_client_id &&
-      formData.azure_client_secret &&
-      formData.azure_subscription_id
-    );
-  };
-
-  const handleTestConnection = async () => {
-    setIsValidating(true);
-    setValidationResult(null);
-
-    try {
-      const testData = {
-        provider: "azure" as const,
-        account_name: formData.account_name || "Test",
-        account_identifier: formData.azure_subscription_id,
-        regions: formData.regions.split(",").map((r: string) => r.trim()).filter(Boolean),
-        azure_tenant_id: formData.azure_tenant_id,
-        azure_client_id: formData.azure_client_id,
-        azure_client_secret: formData.azure_client_secret,
-        azure_subscription_id: formData.azure_subscription_id,
-      };
-
-      const result = await accountsAPI.validateCredentials(testData);
-      setValidationResult({
-        status: 'success',
-        message: result.message,
-      });
-    } catch (error: any) {
-      setValidationResult({
-        status: 'error',
-        message: error.message || 'Validation failed',
-      });
-    } finally {
-      setIsValidating(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await createAccount({
-        provider: "azure",
-        account_name: formData.account_name,
-        account_identifier: formData.azure_subscription_id,
-        azure_tenant_id: formData.azure_tenant_id,
-        azure_client_id: formData.azure_client_id,
-        azure_client_secret: formData.azure_client_secret,
-        azure_subscription_id: formData.azure_subscription_id,
-        regions: formData.regions.split(",").map((r: string) => r.trim()).filter(Boolean),
-        resource_groups: formData.resource_groups.trim() ? formData.resource_groups.split(",").map((rg: string) => rg.trim()).filter(Boolean) : undefined,
-        description: formData.description || undefined,
-      });
-      onClose();
-    } catch (err) {
-      // Error handled by store
-    }
-  };
-
-  return (
-    <div className="rounded-2xl border-2 border-blue-200 bg-white p-8 shadow-xl">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-          Add Azure Account
-        </h2>
-        <button
-          type="button"
-          onClick={() => setShowHelp(!showHelp)}
-          className="flex items-center gap-2 rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
-        >
-          <HelpCircle className="h-4 w-4" />
-          {showHelp ? "Hide" : "How to get credentials?"}
-          {showHelp ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-      </div>
-
-      {/* Help Section */}
-      {showHelp && <AzureCredentialsHelp />}
-
-      <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-        {error && (
-          <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 flex items-start gap-2">
-            <XCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Account Name *
-          </label>
-          <input
-            required
-            type="text"
-            value={formData.account_name}
-            onChange={(e) =>
-              setFormData({ ...formData, account_name: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
-            placeholder="Production Azure"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Azure Subscription ID *
-            <span className="ml-2 text-xs font-normal text-gray-500">(GUID format)</span>
-          </label>
-          <input
-            required
-            type="text"
-            value={formData.azure_subscription_id}
-            onChange={(e) =>
-              setFormData({ ...formData, azure_subscription_id: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono text-sm"
-            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Azure Tenant ID *
-            <span className="ml-2 text-xs font-normal text-gray-500">(Directory ID)</span>
-          </label>
-          <input
-            required
-            type="text"
-            value={formData.azure_tenant_id}
-            onChange={(e) =>
-              setFormData({ ...formData, azure_tenant_id: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono text-sm"
-            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Azure Client ID *
-            <span className="ml-2 text-xs font-normal text-gray-500">(Application ID)</span>
-          </label>
-          <input
-            required
-            type="text"
-            value={formData.azure_client_id}
-            onChange={(e) =>
-              setFormData({ ...formData, azure_client_id: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono text-sm"
-            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Azure Client Secret *
-          </label>
-          <input
-            required
-            type="password"
-            value={formData.azure_client_secret}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                azure_client_secret: e.target.value,
-              })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono text-sm"
-            placeholder="Client secret value from step 3"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Regions (comma-separated, max 3)
-          </label>
-          <input
-            type="text"
-            value={formData.regions}
-            onChange={(e) =>
-              setFormData({ ...formData, regions: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono"
-            placeholder="eastus,westeurope,northeurope"
-          />
-          <p className="mt-2 text-xs text-gray-500">
-            💡 Tip: Common regions - eastus, westeurope, northeurope, westus2
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Resource Groups (comma-separated, optional)
-            <span className="ml-2 text-xs font-normal text-gray-500">Leave empty to scan ALL resource groups</span>
-          </label>
-          <input
-            type="text"
-            value={formData.resource_groups}
-            onChange={(e) =>
-              setFormData({ ...formData, resource_groups: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all font-mono"
-            placeholder="rg-prod,rg-staging,rg-dev"
-          />
-          <p className="mt-2 text-xs text-gray-500">
-            🎯 Tip: Filter by specific resource groups to scan only what matters (e.g., rg-production, rg-dev)
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Description (optional)
-          </label>
-          <textarea
-            value={formData.description}
-            onChange={(e) =>
-              setFormData({ ...formData, description: e.target.value })
-            }
-            className="block w-full rounded-xl border-2 border-gray-300 px-4 py-3 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
-            rows={3}
-            placeholder="Production environment Azure subscription"
-          />
-        </div>
-
-        {/* Validation Result */}
-        {validationResult && (
-          <div className={`p-4 rounded-xl ${
-            validationResult.status === 'success'
-              ? 'bg-green-50 border-2 border-green-200'
-              : 'bg-red-50 border-2 border-red-200'
-          }`}>
-            <p className={`text-sm font-medium ${
-              validationResult.status === 'success' ? 'text-green-700' : 'text-red-700'
-            }`}>
-              {validationResult.message}
-            </p>
-          </div>
-        )}
-
-        {/* Action Buttons */}
-        <div className="flex gap-3 pt-4">
-          {/* Test Connection Button */}
-          <button
-            type="button"
-            onClick={handleTestConnection}
-            disabled={isValidating || !isFormValid()}
-            className="flex-1 rounded-xl border-2 border-blue-600 bg-white px-6 py-3 font-semibold text-blue-600 hover:bg-blue-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {isValidating ? (
-              <>
-                <RefreshCw className="h-5 w-5 animate-spin" />
-                Testing...
-              </>
-            ) : (
-              <>
-                <CheckCircle className="h-5 w-5" />
-                Test Connection
-              </>
-            )}
-          </button>
-
-          {/* Add Account Button */}
-          <button
-            type="submit"
-            disabled={isLoading || validationResult?.status !== 'success'}
-            className="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-3 font-semibold text-white shadow-lg hover:shadow-xl transition-all hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <RefreshCw className="h-5 w-5 animate-spin" />
-                Adding...
-              </>
-            ) : (
-              <>
-                <Plus className="h-5 w-5" />
-                Add Account
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border-2 border-gray-300 bg-white px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50 transition-all"
-          >
-            Cancel
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-// GCP Account Form Component
 function AddGCPAccountForm({ onClose }: { onClose: () => void }) {
   const { createAccount, isLoading, error } = useAccountStore();
   const [showHelp, setShowHelp] = useState(false);

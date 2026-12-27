@@ -361,7 +361,11 @@
       "addedTitle": "Reads we add",
       "deniedTitle": "Reads we explicitly deny",
       "deniedBody": "An explicit deny wins over every other permission, including if AWS widens its policies later.",
-      "configValues": "A few allowed reads can return values you put in configuration: Lambda environment variables, ECS task definitions and EC2 user data. CutCosts does not store those values."
+      "configValues": "A few allowed reads can return values you put in configuration: Lambda environment variables, ECS task definitions and EC2 user data. CutCosts does not store those values.",
+      "azureTitle": "Azure: the role you deploy",
+      "azureIntro": "CutCosts gets one custom role on the subscription: every configuration read, minus the operations below. It has no write action and no access to stored data.",
+      "azureExcluded": "Operations left out",
+      "otherProvidersOpen": "Permissions for Microsoft 365 and Google Cloud will be published here before new connections reopen."
     },
     "hosting": {
       "title": "Where your data is hosted",
@@ -620,5 +624,101 @@
     "signUp": "Scan my cloud for free",
     "pricing": "Pricing",
     "unavailable": "The demo is not available right now. You can scan your own cloud for free."
+  },
+  "azureTransparency": {
+    "title": "Before you connect: what CutCosts reads, and what it never touches",
+    "intro": "This list comes straight from the role template you are about to deploy.",
+    "readsTitle": "What CutCosts reads",
+    "neverTitle": "What CutCosts never touches",
+    "showOperations": "{count, plural, one {Show the Azure operation} other {Show the # Azure operations}}",
+    "permission": "Azure permission: {name}",
+    "reads": {
+      "inventory": {
+        "title": "The inventory of your resources",
+        "body": "Which machines, disks, databases and networks exist, and how they are set up."
+      },
+      "security": {
+        "title": "Your security settings",
+        "body": "Access rights, encryption, network rules and Microsoft Defender for Cloud recommendations."
+      },
+      "costs": {
+        "title": "Your Azure costs and usage metrics",
+        "body": "Spending, and figures such as CPU or traffic, to tell an idle resource from one in use."
+      }
+    },
+    "readsNote": "Some settings can contain a value typed in clear text, such as an environment variable. Reading new kinds of Azure resources is included: we review this list as Azure changes.",
+    "never": {
+      "write": {
+        "title": "Your resources",
+        "body": "The role cannot create, change or delete anything."
+      },
+      "data": {
+        "title": "Your files and databases",
+        "body": "The role has no access to what is stored in your storage accounts, databases or key vaults."
+      },
+      "logs": {
+        "title": "Your logs",
+        "body": "Log Analytics, Application Insights, containers, database logs and query texts."
+      },
+      "keys": {
+        "title": "Your keys and passwords",
+        "body": "Shared keys, connection strings, application settings, tokens and publishing profiles."
+      },
+      "images": {
+        "title": "Your container images",
+        "body": "CutCosts sees that a registry exists, not the images in it."
+      },
+      "code": {
+        "title": "Your scripts",
+        "body": "Automation runbooks and deployment scripts."
+      },
+      "deployments": {
+        "title": "Your deployment history",
+        "body": "Its parameters and outputs can hold secrets."
+      },
+      "other": {
+        "title": "Other content",
+        "body": "Operations listed below."
+      }
+    },
+    "neverNote": "Checks that would need a key or access to your data are not run. The scan names them.",
+    "details": "See the full list and what we keep",
+    "continue": "I have read this, continue",
+    "cancel": "Cancel"
+  },
+  "azureConnect": {
+    "title": "Connect an Azure subscription",
+    "intro": "No secret to create or paste. You accept the CutCosts application, then give it a read-only role you can remove at any time.",
+    "step1": "1. Your subscription",
+    "accountName": "Name in CutCosts",
+    "accountNamePlaceholder": "Production",
+    "subscriptionId": "Subscription ID",
+    "subscriptionIdHelp": "In the Azure portal, open Subscriptions and copy the ID.",
+    "subscriptionIdInvalid": "A subscription ID looks like 00000000-0000-0000-0000-000000000000.",
+    "regions": "Regions to scan",
+    "regionsHelp": "Separated by commas. Leave empty for the default regions.",
+    "start": "Continue",
+    "cancel": "Cancel",
+    "close": "Close",
+    "step2": "2. Accept the CutCosts application",
+    "consent": "Accept on Microsoft",
+    "consentHelp": "You need to be an application administrator of your Microsoft Entra tenant. This alone gives no access to your subscription. Microsoft then sends you back here.",
+    "step3": "3. Deploy the read-only role",
+    "deploy": "Open the Azure portal",
+    "deployHelp": "Choose the subscription {subscriptionId}, keep the values already filled in, then click Review + create and Create. You need to be Owner of the subscription.",
+    "step4": "4. Check the connection",
+    "verify": "Check the connection",
+    "verifying": "Checking…",
+    "verifyFailed": "Not connected yet. Wait until Azure says the deployment is complete, then try again. A new role can take a few minutes to work.",
+    "connected": "Subscription connected. You can run your first scan.",
+    "revokeTitle": "How to remove access later",
+    "revoke": "In the subscription, open Access control (IAM), then Role assignments, and remove the CutCosts line. You can then delete the role “CutCosts Read Only”, and the CutCosts application under Enterprise applications in Microsoft Entra ID.",
+    "return": {
+      "working": "Finding CutCosts in your tenant…",
+      "refused": "Microsoft did not record your consent. An application administrator has to accept.",
+      "failed": "The connection could not continue.",
+      "missing": "This page opens after the Microsoft consent.",
+      "back": "Back to cloud accounts"
+    }
   }
 }
