@@ -6,6 +6,7 @@ from app.api.v1 import (
     accounts,
     actions,
     aws_connection,
+    azure_connection,
     admin,
     admin_pricing,
     auth,
@@ -30,6 +31,8 @@ api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["authentication"])
 # Role connection first: its literal paths must win over /accounts/{account_id}.
 api_router.include_router(aws_connection.router, prefix="/accounts", tags=["cloud-accounts"])
+api_router.include_router(azure_connection.router, prefix="/accounts", tags=["cloud-accounts"])
+api_router.include_router(azure_connection.template_router, prefix="/azure", tags=["cloud-accounts"])
 api_router.include_router(accounts.router, prefix="/accounts", tags=["cloud-accounts"])
 api_router.include_router(scans.router, prefix="/scans", tags=["scans"])
 api_router.include_router(actions.router, prefix="/actions", tags=["actions"])

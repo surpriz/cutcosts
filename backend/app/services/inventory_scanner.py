@@ -11284,12 +11284,7 @@ class AzureInventoryScanner:
         self.logger = structlog.get_logger()
 
         # Create credential once for reuse across scan methods
-        from azure.identity import ClientSecretCredential
-        self.credential = ClientSecretCredential(
-            tenant_id=self.tenant_id,
-            client_id=self.client_id,
-            client_secret=self.client_secret
-        )
+        self.credential = self.provider.azure_credential()
 
     async def scan_virtual_machines(self, region: str) -> list[AllCloudResourceData]:
         """
@@ -11308,14 +11303,9 @@ class AzureInventoryScanner:
         all_vms: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.compute import ComputeManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -11454,14 +11444,9 @@ class AzureInventoryScanner:
         all_disks: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.compute import ComputeManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -11573,14 +11558,9 @@ class AzureInventoryScanner:
         all_ips: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -11696,15 +11676,10 @@ class AzureInventoryScanner:
             Average CPU utilization percentage (0-100)
         """
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.monitor import MonitorManagementClient
             from datetime import datetime, timedelta, timezone
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -11758,15 +11733,10 @@ class AzureInventoryScanner:
             Average network in MB/s
         """
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.monitor import MonitorManagementClient
             from datetime import datetime, timedelta, timezone
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -12084,14 +12054,9 @@ class AzureInventoryScanner:
         all_lbs: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -12298,14 +12263,9 @@ class AzureInventoryScanner:
         all_app_gateways: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             app_gateways = list(network_client.application_gateways.list_all())
@@ -12549,14 +12509,9 @@ class AzureInventoryScanner:
         all_storage_accounts: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.storage import StorageManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             storage_client = StorageManagementClient(credential, self.subscription_id)
             storage_accounts = list(storage_client.storage_accounts.list())
@@ -12788,14 +12743,9 @@ class AzureInventoryScanner:
         all_expressroute: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             expressroute_circuits = list(network_client.express_route_circuits.list_all())
@@ -13049,15 +12999,10 @@ class AzureInventoryScanner:
         all_snapshots: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.compute import ComputeManagementClient
             from datetime import datetime, timezone
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             snapshots = list(compute_client.snapshots.list())
@@ -13285,14 +13230,9 @@ class AzureInventoryScanner:
         all_nat_gateways: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             nat_gateways = list(network_client.nat_gateways.list_all())
@@ -13518,14 +13458,9 @@ class AzureInventoryScanner:
         all_sql_databases: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.sql import SqlManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             sql_client = SqlManagementClient(credential, self.subscription_id)
 
@@ -13797,14 +13732,9 @@ class AzureInventoryScanner:
         all_aks_clusters: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.containerservice import ContainerServiceClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             aks_client = ContainerServiceClient(credential, self.subscription_id)
             clusters = list(aks_client.managed_clusters.list())
@@ -14042,14 +13972,9 @@ class AzureInventoryScanner:
         all_function_apps: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.web import WebSiteManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             web_client = WebSiteManagementClient(credential, self.subscription_id)
 
@@ -23204,11 +23129,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Synapse client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             synapse_client = SynapseManagementClient(credential, self.subscription_id)
 
             # Iterate through workspaces
@@ -23481,11 +23402,7 @@ class AzureInventoryScanner:
 
         try:
             # Create network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -23740,11 +23657,7 @@ class AzureInventoryScanner:
 
         try:
             # Create network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -23991,11 +23904,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Front Door client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             frontdoor_client = FrontDoorManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -24246,11 +24155,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Container Registry client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             acr_client = ContainerRegistryManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -24510,11 +24415,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Service Bus client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             sb_client = ServiceBusManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -24664,11 +24565,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Service Bus client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             sb_client = ServiceBusManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -25002,11 +24899,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Event Grid client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             eventgrid_client = EventGridManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -25262,11 +25155,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Key Vault client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             kv_client = KeyVaultManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -28595,6 +28484,10 @@ class AzureInventoryScanner:
         Returns:
             List of ALL ARM deployments as AllCloudResourceData objects
         """
+        # Deployment parameters and outputs can hold secrets: the role excludes them.
+        if self.provider.is_blocked("deployment_history"):
+            return []
+
         logger.info("inventory.scanning_arm_deployments", region=region)
 
         try:
