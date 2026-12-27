@@ -27,6 +27,14 @@ describe("dashboard figures", () => {
     expect(legacyTotals.join()).not.toMatch(/stats\??\.total_(monthly|annual)_cost/);
   });
 
+  it("does not call a resource optimized because nothing was checked", () => {
+    const page = readFileSync(
+      join(process.cwd(), "src/app/dashboard/cost-intelligence/page.tsx"),
+      "utf8"
+    );
+    expect(page).not.toMatch(/\bOptimized\b/);
+  });
+
   it("names no retired plan and does not call every saving waste", () => {
     const { container } = render(
       <>

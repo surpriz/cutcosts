@@ -292,9 +292,9 @@ export default function CostIntelligencePage() {
       };
     } else {
       return {
-        bg: "from-green-50 to-emerald-50",
-        border: "border-green-200",
-        badge: "bg-green-100 text-green-700",
+        bg: "from-gray-50 to-white",
+        border: "border-gray-200",
+        badge: "bg-gray-100 text-gray-700",
         label: "No advice",
       };
     }
@@ -569,12 +569,12 @@ export default function CostIntelligencePage() {
                             className={`font-medium ${
                               resource.is_optimizable
                                 ? "text-orange-600"
-                                : "text-green-600"
+                                : "text-gray-600"
                             }`}
                           >
                             {resource.is_optimizable
                               ? "Optimizable"
-                              : "Optimized"}
+                              : "No advice here"}
                           </span>
                         </p>
                       </div>
@@ -745,8 +745,8 @@ export default function CostIntelligencePage() {
           <div className="flex items-center gap-6 mb-6 p-4 bg-gray-50 rounded-lg">
             <span className="text-sm font-medium text-gray-700">Legend:</span>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded"></div>
-              <span className="text-sm text-gray-600">Optimized (no savings)</span>
+              <div className="w-4 h-4 bg-gradient-to-r from-gray-50 to-white border border-gray-300 rounded"></div>
+              <span className="text-sm text-gray-600">No advice here</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 bg-gradient-to-r from-orange-50 to-amber-50 border border-orange-200 rounded"></div>
@@ -833,11 +833,7 @@ export default function CostIntelligencePage() {
                       </>
                     ) : resource.is_optimizable ? (
                       <p className="text-sm font-medium text-gray-600">No savings</p>
-                    ) : (
-                      <p className="text-lg font-bold text-green-600">
-                        ✓ Optimized
-                      </p>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );
