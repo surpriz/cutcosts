@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useResourceStore } from "@/stores/useResourceStore";
 import { useAccountStore } from "@/stores/useAccountStore";
 import { useOnboardingStore } from "@/stores/useOnboardingStore";
@@ -9,7 +10,9 @@ import { useDialog } from "@/hooks/useDialog";
 import { PaywallOverlay } from "@/components/subscription";
 import { ResourceList } from "@/components/findings/ResourceList";
 import { adviceFor, looksUnused } from "@/lib/advice";
-import { EstimateNotice } from "@/components/findings/EstimateNotice";
+import { VerifiedSavings } from "@/components/findings/VerifiedSavings";
+import { fetchAllActions, withoutVerified } from "@/lib/verifiedSavings";
+import type { ActionPage } from "@/types/actions";
 import {
   Filter,
   RefreshCw,
@@ -273,6 +276,27 @@ export default function ResourcesPage() {
   const isPaywalled = !canViewWasteDetails && resources.some((r) => r.is_redacted);
 
   const [showFilters, setShowFilters] = useState(false);
+  const t = useTranslations("wasteDetection");
+  const tNotice = useTranslations("savingsNotice");
+
+  // The same actions as the first screen: one source for every saving.
+  const [verified, setVerified] = useState<ActionPage | null>(null);
+  const [verifiedFailed, setVerifiedFailed] = useState(false);
+  const accountId = filters.cloud_account_id;
+  useEffect(() => {
+    let current = true;
+    setVerifiedFailed(false);
+    fetchAllActions(accountId).then(
+      (page) => current && setVerified(page),
+      () => current && setVerifiedFailed(true)
+    );
+    return () => {
+      current = false;
+    };
+  }, [accountId]);
+
+  // Already above, with a proven amount: do not show it twice.
+  const leads = withoutVerified(resources, verified);
 
   useEffect(() => {
     fetchAccounts();
@@ -340,7 +364,7 @@ export default function ResourcesPage() {
             <span className="text-3xl">💸</span> Waste Detection
           </h1>
           <p className="mt-1 md:mt-2 text-sm md:text-base text-gray-600">
-            Everything the last scan suggests checking, with rough estimates
+            {t("intro")}
           </p>
         </div>
         <button
@@ -350,6 +374,15 @@ export default function ResourcesPage() {
           <Filter className="h-5 w-5" />
           Filters
         </button>
+      </div>
+
+      {verifiedFailed && <p className="text-sm text-gray-700">{tNotice("unavailable")}</p>}
+      {!verified && !verifiedFailed && <div className="h-64 animate-pulse rounded-lg bg-gray-200" />}
+      {verified && <VerifiedSavings page={verified} />}
+
+      <div className="border-t pt-6">
+        <h2 className="text-lg font-semibold text-gray-900">{t("leadsTitle")}</h2>
+        <p className="text-sm text-gray-600">{t("leadsIntro")}</p>
       </div>
 
       {/* Stats */}
@@ -369,8 +402,6 @@ export default function ResourcesPage() {
           />
         </div>
       )}
-
-      <EstimateNotice />
 
       {/* Visual Overview Charts */}
       <ResourceChartsSection
@@ -504,7 +535,7 @@ export default function ResourcesPage() {
           title="Upgrade to see individual resource details"
         >
           <ResourceList
-            resources={resources}
+            resources={leads}
             render={(resource) => (
               <ResourceCard
                 resource={resource}

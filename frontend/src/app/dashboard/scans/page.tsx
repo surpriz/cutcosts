@@ -5,6 +5,7 @@ import { useAccountStore } from "@/stores/useAccountStore";
 import { useScanStore } from "@/stores/useScanStore";
 import { ScanProgressModal } from "@/components/dashboard/ScanProgressModal";
 import { NoWasteNotice } from "@/components/scans/NoWasteNotice";
+import { apiDate } from "@/lib/dates";
 import { ScanIssueNotice } from "@/components/scans/ScanIssueNotice";
 import { scansAPI } from "@/lib/api";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
@@ -581,8 +582,8 @@ function ScanRow({ scan, onViewProgress }: any) {
           </div>
           <div className="w-32 text-right text-gray-500">
             {scan.completed_at
-              ? new Date(scan.completed_at).toLocaleString()
-              : new Date(scan.created_at).toLocaleString()}
+              ? apiDate(scan.completed_at).toLocaleString()
+              : apiDate(scan.created_at).toLocaleString()}
           </div>
 
           {/* View Progress Button for in_progress scans */}

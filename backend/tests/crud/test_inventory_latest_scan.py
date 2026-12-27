@@ -59,3 +59,20 @@ async def test_only_the_latest_inventory_is_listed_and_summed(db_session: AsyncS
     assert stats["potential_monthly_savings"] == 5.0
     assert stats["by_type"] == {"s3_bucket": 1}
     assert [line["count"] for line in breakdown["by_type"] + breakdown["by_region"]] == [1, 1]
+
+
+async def test_the_inventory_is_pending_until_the_worker_is_done(db_session: AsyncSession) -> None:
+    tenant = await make_tenant(db_session, "a@example.com")
+    account, now = tenant.account.id, datetime(2026, 12, 27, 19, 0)
+    assert not await crud.is_inventory_pending(db_session, account, now)
+
+    scan = Scan(cloud_account_id=account, status="completed", created_at=now - timedelta(minutes=5))
+    db_session.add(scan)
+    await db_session.commit()
+    assert await crud.is_inventory_pending(db_session, account, now)
+    # A worker that died must not leave the screen waiting for ever.
+    assert not await crud.is_inventory_pending(db_session, account, now + timedelta(hours=2))
+
+    scan.duration_seconds = 600
+    await db_session.commit()
+    assert not await crud.is_inventory_pending(db_session, account, now)

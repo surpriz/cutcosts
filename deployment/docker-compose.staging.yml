@@ -132,6 +132,13 @@ services:
         condition: service_started
       redis:
         condition: service_healthy
+    # The image checks the API by default, which beat does not serve.
+    healthcheck:
+      test: ["CMD-SHELL", "ps aux | grep '[c]elery.*beat' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
     # Loading the tasks alone takes about 265 MB: at 256m it was killed on every start.
     mem_limit: 384m
     networks:

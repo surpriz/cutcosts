@@ -7,6 +7,7 @@ import { useResourceStore } from "@/stores/useResourceStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useInventoryStore } from "@/stores/useInventoryStore";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
+import { apiDate } from "@/lib/dates";
 import { SavingsSummary } from "@/components/findings/SavingsSummary";
 import { WasteTeaserBanner } from "@/components/dashboard/WasteTeaserBanner";
 import {
@@ -75,7 +76,7 @@ function formatResourceType(type: string): string {
 // Get time ago string
 function getTimeAgo(dateString: string | null): string {
   if (!dateString) return "Never";
-  const date = new Date(dateString);
+  const date = apiDate(dateString);
   const now = new Date();
   const diff = now.getTime() - date.getTime();
   const hours = Math.floor(diff / (1000 * 60 * 60));

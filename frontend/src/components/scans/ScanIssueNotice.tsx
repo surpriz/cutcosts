@@ -4,11 +4,13 @@ import { RoleUpdateSteps } from "@/components/scans/RoleUpdateSteps";
 import type { Scan } from "@/types";
 
 const DENIED = /AccessDenied|UnauthorizedOperation|Unauthorized/;
+/** Encrypted with a key of the customer: expected, and nothing to update. */
+const CUSTOMER_KEY = /CustomerManagedKey/;
 /**
  * Checks whose permission is written in our template and came after its first
  * version. Refused, they mean one thing: the customer's stack is out of date.
  */
-const OUTDATED_ROLE = /\b(AWS-20) \([^)]*(?:AccessDenied|Unauthorized)/g;
+const OUTDATED_ROLE = /\b(AWS-12|AWS-20) \([^)]*(?:AccessDenied|Unauthorized)/g;
 
 /**
  * What went wrong in a scan. A completed scan can carry a message too: its
@@ -45,6 +47,7 @@ export function ScanIssueNotice({
       <div className="ml-6 mt-1 space-y-1">
         <p>{t("resultsStand")}</p>
         {DENIED.test(scan.error_message) && <p>{t("denied")}</p>}
+        {CUSTOMER_KEY.test(scan.error_message) && <p>{t("customerKey")}</p>}
         {outdated.length > 0 && (
           <RoleUpdateSteps accountId={scan.cloud_account_id} controls={outdated.join(", ")} />
         )}

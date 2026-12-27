@@ -507,6 +507,18 @@ class TestLambdaSecrets:
         assert raised.value.code == "KMSAccessDeniedException"
         assert "secret detail" not in str(raised.value)
 
+    async def test_a_customer_key_is_not_blamed_on_the_role(self) -> None:
+        encrypted = {
+            "FunctionName": "f",
+            "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:f",
+            "KMSKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/customer",
+            "Environment": {"Error": {"ErrorCode": "AccessDeniedException"}},
+        }
+        aws = _lambda({}).on("lambda", "get_function_configuration", encrypted)
+        with pytest.raises(CheckFailedError) as raised:
+            await LambdaPlaintextSecretCheck().run(context(aws))
+        assert raised.value.code == "CustomerManagedKey"
+
     async def test_unreadable_function_does_not_hide_the_others(
         self, db_session: AsyncSession
     ) -> None:

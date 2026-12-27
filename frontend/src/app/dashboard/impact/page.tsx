@@ -774,14 +774,10 @@ export default function ImpactDashboardPage() {
 
       {/* Footer Stats */}
       <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl p-8 shadow-lg text-white">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-center">
           <div>
             <p className="text-white/80 mb-2">Days Since First Scan</p>
             <p className="text-4xl font-bold">{summary.days_since_first_scan}</p>
-          </div>
-          <div>
-            <p className="text-white/80 mb-2">Already Wasted (Total)</p>
-            <p className="text-4xl font-bold">${summary.already_wasted_total.toFixed(2)}</p>
           </div>
           <div>
             <p className="text-white/80 mb-2">Resources Ignored</p>

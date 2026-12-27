@@ -4921,6 +4921,11 @@ class AWSProvider(CloudProviderBase):
 
                         family = instance_type.split('.')[0]
 
+                        # The nodes of an EKS cluster are changed all at once, by
+                        # their node group: see AWS-22.
+                        if any(t['Key'] == 'eks:nodegroup-name' for t in instance.get('Tags', [])):
+                            continue
+
                         if family in old_generations:
                             size = instance_type.split('.')[1] if '.' in instance_type else 'large'
                             new_family = generation_mapping.get(family, family)
@@ -5131,8 +5136,7 @@ class AWSProvider(CloudProviderBase):
 
                         if is_nonprod:
                             monthly_cost = self._estimate_ec2_instance_cost(instance_type)
-                            # Savings assuming 67% reduction (business hours only)
-                            savings = monthly_cost * 0.67
+                            savings = 0.0  # which hours it can be stopped is not measured
 
                             orphans.append(OrphanResourceData(
                                 resource_type="ec2_instance_dev_test_24_7",
@@ -5305,8 +5309,7 @@ class AWSProvider(CloudProviderBase):
                             # Low variance = stable workload = Spot-eligible
                             if std_dev < cpu_variance_threshold:
                                 current_cost = self._estimate_ec2_instance_cost(instance_type)
-                                spot_cost = current_cost * 0.3  # Spot typically 70% cheaper
-                                savings = current_cost - spot_cost
+                                savings = 0.0  # Spot prices are not read here (see AWS-22)
 
                                 orphans.append(OrphanResourceData(
                                     resource_type="ec2_instance_spot_eligible",
@@ -5321,9 +5324,7 @@ class AWSProvider(CloudProviderBase):
                                         'cpu_std_dev': round(std_dev, 1),
                                         'workload_stability': 'high' if std_dev < 10 else 'medium',
                                         'current_monthly_cost': current_cost,
-                                        'spot_monthly_cost': round(spot_cost, 2),
                                         'monthly_savings': round(savings, 2),
-                                        'savings_percent': 70,
                                         'recommendation': 'Migrate to Spot instances',
                                         'confidence': 'high',
                                         'scenario': 'ec2_instance_spot_opportunity',
@@ -5407,8 +5408,7 @@ class AWSProvider(CloudProviderBase):
                                 # Flag if non-business hours CPU is very low
                                 if avg_non_business < cpu_threshold and avg_business > (cpu_threshold * 2):
                                     current_cost = self._estimate_ec2_instance_cost(instance_type)
-                                    # Savings assuming 67% reduction (running only 45h/week vs 168h/week)
-                                    savings = current_cost * 0.73
+                                    savings = 0.0  # what a schedule would save is not measured
 
                                     orphans.append(OrphanResourceData(
                                         resource_type="ec2_instance_scheduled_unused",
@@ -5421,7 +5421,6 @@ class AWSProvider(CloudProviderBase):
                                             'avg_cpu_business_hours': round(avg_business, 1),
                                             'avg_cpu_non_business': round(avg_non_business, 1),
                                             'current_monthly_cost': current_cost,
-                                            'scheduled_monthly_cost': round(current_cost * 0.27, 2),
                                             'monthly_savings': round(savings, 2),
                                             'recommendation': f'Schedule on/off: {business_start}AM-{business_end}PM weekdays only',
                                             'confidence': 'high',
@@ -7110,10 +7109,7 @@ class AWSProvider(CloudProviderBase):
                                     orphan_type = "low_iops_utilization"
                                     confidence = "low"  # Low confidence (IOPS may spike)
 
-                                    # Estimate potential savings (not precise without provisioned IOPS data)
-                                    monthly_cost = storage_capacity * self.PRICING.get(f"fsx_{fs_type.lower()}_per_gb", 0.14) * 0.3  # 30% waste estimate
-                                    if is_multi_az:
-                                        monthly_cost *= 2
+                                    monthly_cost = 0.0  # a remark: provisioned IOPS are not read
 
                                     reason = f"Low IOPS utilization: {avg_iops_utilization:.1f}% average over {iops_lookback_days} days - over-provisioned IOPS"
 
@@ -8956,7 +8952,7 @@ class AWSProvider(CloudProviderBase):
                                     orphan_type = "underutilized"
                                     orphan_reason = f"Stream under-utilized: {utilization_percent:.2f}% capacity used ({shard_count} shards) - {incoming_bytes / (1024**3):.2f} GB over {underutilized_lookback_days} days"
                                     confidence = "medium" if age_days >= confidence_threshold_days else "low"
-                                    monthly_cost = self.PRICING["kinesis_shard"] * shard_count * 0.8  # 80% waste estimate
+                                    monthly_cost = 0.0  # a remark: peaks are not measured
                                     print(f"🌊 [DEBUG] ✅ {stream_name} detected as ORPHAN: type={orphan_type}, confidence={confidence}, utilization={utilization_percent:.2f}%")
 
                             except ClientError as e:
@@ -9058,7 +9054,7 @@ class AWSProvider(CloudProviderBase):
                                     orphan_type = "overprovisioned"
                                     orphan_reason = f"{shard_count} shards provisioned but only using {actual_bytes_per_day / (1024**3):.2f} GB/day ({capacity_ratio:.1f}x over-provisioned)"
                                     confidence = "low"
-                                    monthly_cost = self.PRICING["kinesis_shard"] * shard_count * 0.7  # 70% waste estimate
+                                    monthly_cost = 0.0  # a remark: peaks are not measured
                                     print(f"🌊 [DEBUG] ✅ {stream_name} detected as ORPHAN: type={orphan_type}, confidence={confidence}, ratio={capacity_ratio:.1f}x")
 
                             except ClientError as e:
@@ -10691,12 +10687,11 @@ class AWSProvider(CloudProviderBase):
                                     if ttl_status == "DISABLED" and item_count > 0:
                                         # Table with temporal data pattern but no TTL
                                         table_size_gb = table_size_bytes / (1024 ** 3) if table_size_bytes > 0 else 0
-                                        storage_cost = table_size_gb * 0.25  # $0.25/GB/month
 
                                         orphan_type = "ttl_disabled_temporal"
                                         orphan_reason = f"Temporal data table '{table_name}' without TTL ({item_count} items, {table_size_gb:.2f}GB) - enable TTL to auto-cleanup expired data"
                                         confidence = "medium"  # Medium based on naming pattern
-                                        monthly_cost = storage_cost * 0.5  # Estimate 50% data could be expired
+                                        monthly_cost = 0.0  # how much could expire is unknown
                                         print(f"🗃️ [DEBUG] ✅ {table_name} detected as ORPHAN: type={orphan_type}, size={table_size_gb:.2f}GB")
                             except Exception:
                                 pass  # TTL check failed

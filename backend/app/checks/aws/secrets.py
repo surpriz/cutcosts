@@ -125,6 +125,9 @@ def detect_secret(name: str, value: str) -> str | None:
     return None
 
 
+CUSTOMER_KEY = "CustomerManagedKey"
+
+
 class LambdaPlaintextSecretCheck(AwsCheck):
     spec = ControlSpec(
         id="AWS-12",
@@ -168,9 +171,11 @@ class LambdaPlaintextSecretCheck(AwsCheck):
                         drafts.append(self._draft(context, region, config, matches))
         if unreadable:
             # One function we cannot read must not hide the secrets of the others.
+            # An outdated role comes first: it is the one the customer can fix.
+            code = next((c for c in unreadable if c != CUSTOMER_KEY), CUSTOMER_KEY)
             raise CheckFailedError(
                 self.spec.id,
-                unreadable[0],
+                code,
                 f"{len(unreadable)} function(s) with unreadable variables",
                 partial=drafts,
             )
@@ -181,11 +186,14 @@ class LambdaPlaintextSecretCheck(AwsCheck):
         """Why AWS could not return the variables (e.g. a customer KMS key).
 
         Must not look like "no secret". Only the AWS error code is kept,
-        never the message.
+        never the message. A function encrypted with the customer's own key is
+        named apart: nothing is wrong with the role, CutCosts never gets it.
         """
         environment = config.get("Environment") or {}
         error = environment.get("Error")
         if error and not environment.get("Variables"):
+            if config.get("KMSKeyArn"):
+                return CUSTOMER_KEY
             code = re.sub(r"[^A-Za-z0-9]", "", str(error.get("ErrorCode") or ""))[:64]
             return code or "EnvironmentError"
         return None

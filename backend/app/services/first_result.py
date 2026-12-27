@@ -23,7 +23,7 @@ FIRST_RESULT_TARGET_SECONDS = 600
 
 @dataclass(frozen=True)
 class FirstResultTimeline:
-    """Milestones of one customer, up to the first scan of its first AWS account."""
+    """Milestones of one customer, up to the first scan of an AWS account."""
 
     signed_up_at: datetime | None = None
     role_issued_at: datetime | None = None
@@ -75,6 +75,38 @@ async def _first_display(
     return next((at for at, details in rows if (details or {}).get("returned", 0) > 0), None)
 
 
+async def first_scan(db: AsyncSession, organization_id: uuid.UUID) -> Scan | None:
+    """The oldest scan of any AWS account of the organization.
+
+    Not the oldest scan of the oldest account: that one may never have been
+    scanned, or its scans may have been deleted.
+    """
+    return (
+        await db.execute(
+            select(Scan)
+            .join(CloudAccount, CloudAccount.id == Scan.cloud_account_id)
+            .where(
+                CloudAccount.organization_id == organization_id,
+                CloudAccount.provider == "aws",
+                Scan.scan_type != ScanType.INVENTORY.value,
+            )
+            .order_by(Scan.created_at)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
+async def _first_account(db: AsyncSession, organization_id: uuid.UUID) -> uuid.UUID | None:
+    return (
+        await db.execute(
+            select(CloudAccount.id)
+            .where(CloudAccount.organization_id == organization_id, CloudAccount.provider == "aws")
+            .order_by(CloudAccount.created_at)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
 async def first_result_timeline(
     db: AsyncSession, organization_id: uuid.UUID
 ) -> FirstResultTimeline:
@@ -86,28 +118,10 @@ async def first_result_timeline(
         )
     ).scalar_one_or_none()
 
-    account_id = (
-        await db.execute(
-            select(CloudAccount.id)
-            .where(CloudAccount.organization_id == organization_id, CloudAccount.provider == "aws")
-            .order_by(CloudAccount.created_at)
-            .limit(1)
-        )
-    ).scalar_one_or_none()
+    scan = await first_scan(db, organization_id)
+    account_id = scan.cloud_account_id if scan else await _first_account(db, organization_id)
     if account_id is None:
         return FirstResultTimeline(signed_up_at=signed_up_at)
-
-    scan = (
-        await db.execute(
-            select(Scan)
-            .where(
-                Scan.cloud_account_id == account_id,
-                Scan.scan_type != ScanType.INVENTORY.value,
-            )
-            .order_by(Scan.created_at)
-            .limit(1)
-        )
-    ).scalar_one_or_none()
     first_finding_at = scan.first_finding_at if scan else None
 
     return FirstResultTimeline(
