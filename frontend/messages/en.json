@@ -621,5 +621,13 @@
     "signUp": "Scan my cloud for free",
     "pricing": "Pricing",
     "unavailable": "The demo is not available right now. You can scan your own cloud for free."
+  },
+  "inventory": {
+    "pendingTitle": "Listing your resources…",
+    "pendingEmpty": "Your scan is done. The full inventory takes a few more minutes, and this page fills in by itself.",
+    "pendingOlder": "A new inventory is running. The figures below come from the previous one, and will update by themselves.",
+    "emptyTitle": "No resource listed yet",
+    "emptyBody": "Run a scan of this account to list its resources and what they cost.",
+    "scan": "Go to scans"
   }
 }

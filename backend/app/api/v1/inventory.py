@@ -55,6 +55,7 @@ async def get_inventory_stats(
 
     # Add by_provider (derived from account)
     stats["by_provider"] = {account.provider: stats["total_resources"]}
+    stats["inventory_pending"] = await crud_inventory.is_inventory_pending(db, cloud_account_id)
 
     return stats
 

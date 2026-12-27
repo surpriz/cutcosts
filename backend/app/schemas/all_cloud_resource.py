@@ -90,6 +90,8 @@ class InventoryStats(BaseModel):
     potential_monthly_savings: float
     potential_annual_savings: float
     high_cost_resources: int  # Resources > $100/month
+    # The last scan is still listing resources: figures are missing or older.
+    inventory_pending: bool = False
 
 
 class CostBreakdown(BaseModel):

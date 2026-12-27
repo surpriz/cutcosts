@@ -681,6 +681,8 @@ export interface InventoryStats {
   potential_monthly_savings: number;
   potential_annual_savings: number;
   high_cost_resources: number;
+  /** The last scan is still listing resources. */
+  inventory_pending: boolean;
 }
 
 export interface CostBreakdown {

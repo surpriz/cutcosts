@@ -68,6 +68,7 @@ import {
 import type { ResourceType } from "@/types";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { PaywallOverlay } from "@/components/subscription";
+import { InventoryStatus } from "@/components/inventory/InventoryStatus";
 import { EstimateNotice } from "@/components/findings/EstimateNotice";
 import { actionLabel, effectivePriority, hasSavings } from "@/lib/optimization";
 
@@ -255,16 +256,12 @@ export default function CostIntelligencePage() {
     }
   }, [accounts, selectedAccountId]);
 
-  useEffect(() => {
-    if (selectedAccountId) {
-      fetchStats(selectedAccountId);
-      fetchCostBreakdown(selectedAccountId);
-      fetchHighCostResources(selectedAccountId, minCostFilter, 10);
-      fetchAllResources({
-        cloud_account_id: selectedAccountId,
-        limit: 100,
-      });
-    }
+  const refresh = React.useCallback(() => {
+    if (!selectedAccountId) return;
+    fetchStats(selectedAccountId);
+    fetchCostBreakdown(selectedAccountId);
+    fetchHighCostResources(selectedAccountId, minCostFilter, 10);
+    fetchAllResources({ cloud_account_id: selectedAccountId, limit: 100 });
   }, [
     selectedAccountId,
     minCostFilter,
@@ -273,6 +270,8 @@ export default function CostIntelligencePage() {
     fetchHighCostResources,
     fetchAllResources,
   ]);
+
+  useEffect(refresh, [refresh]);
 
   // Get resource color based on status
   const getResourceColor = (resource: any) => {
@@ -295,7 +294,7 @@ export default function CostIntelligencePage() {
         bg: "from-green-50 to-emerald-50",
         border: "border-green-200",
         badge: "bg-green-100 text-green-700",
-        label: "Optimized",
+        label: "No advice",
       };
     }
   };
@@ -432,6 +431,14 @@ export default function CostIntelligencePage() {
       )}
 
       <EstimateNotice />
+
+      {stats && (
+        <InventoryStatus
+          pending={stats.inventory_pending}
+          empty={stats.total_resources === 0}
+          onRefresh={refresh}
+        />
+      )}
 
       {/* Stats Cards */}
       {stats && (
@@ -847,34 +854,6 @@ export default function CostIntelligencePage() {
         </PaywallOverlay>
       )}
 
-      {/* Empty State */}
-      {!isLoading && stats && stats.total_resources === 0 && (
-        <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-lg">
-          <BarChart3 className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-xl font-bold text-gray-900 mb-2">
-            No Resources Found
-          </h3>
-          <p className="text-gray-600 mb-6">
-            No resources found for this account.
-            {accounts.length > 1 && (
-              <span className="block mt-2">
-                Try selecting a different account above, or run a scan to discover resources.
-              </span>
-            )}
-            {accounts.length === 1 && (
-              <span className="block mt-2">
-                Run a scan to discover your cloud resources and costs.
-              </span>
-            )}
-          </p>
-          <a
-            href="/dashboard/scans"
-            className="inline-flex items-center px-6 py-3 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors"
-          >
-            Run Your First Scan
-          </a>
-        </div>
-      )}
     </div>
   );
 }
