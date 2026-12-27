@@ -233,7 +233,7 @@ class TestFlow:
         assert body["account"]["connection_status"] == "pending"
         assert body["deploy_url"] is None
         assert body["consent_url"].startswith(
-            "https://login.microsoftonline.com/organizations/v2.0/adminconsent?"
+            f"https://login.microsoftonline.com/{TENANT}/v2.0/adminconsent?"
         )
 
         accepted = (await consent(authenticated_async_client, body)).json()
@@ -308,8 +308,51 @@ class TestFlow:
         self, azure: FakeAzure, authenticated_async_client: AsyncClient
     ) -> None:
         body = await start(authenticated_async_client)
+        azure.calls.clear()
         assert (await verify(authenticated_async_client, body)).status_code == 400
         assert azure.calls == []
+
+
+class TestSubscription:
+    async def test_a_tenant_id_is_refused_before_anything_is_stored(
+        self, azure: FakeAzure, authenticated_async_client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        response = await authenticated_async_client.post(
+            START_URL, json={"subscription_id": TENANT, "account_name": "Prod"}
+        )
+        assert response.status_code == 404
+        assert "not the Tenant ID" in response.json()["detail"]
+        assert (await db_session.execute(select(CloudAccount))).first() is None
+
+    async def test_an_azure_outage_stores_nothing(
+        self, azure: FakeAzure, authenticated_async_client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        azure.anonymous_status = 503
+        response = await authenticated_async_client.post(
+            START_URL, json={"subscription_id": SUBSCRIPTION, "account_name": "Prod"}
+        )
+        assert response.status_code == 502
+        assert (await db_session.execute(select(CloudAccount))).first() is None
+
+    async def test_an_account_started_before_the_tenant_was_known_can_resume(
+        self, azure: FakeAzure, authenticated_async_client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        await start(authenticated_async_client)
+        account = await stored(db_session)
+        account.azure_tenant_id = None
+        await db_session.commit()
+
+        assert TENANT in (await start(authenticated_async_client))["consent_url"]
+
+    async def test_a_consent_from_another_tenant_is_refused(
+        self, azure: FakeAzure, authenticated_async_client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        body = await start(authenticated_async_client)
+        response = await authenticated_async_client.post(
+            CONSENT_URL, json={"tenant": PRINCIPAL, "state": state_of(body)}
+        )
+        assert response.status_code == 400
+        assert (await stored(db_session)).azure_principal_id is None
 
 
 class TestState:
@@ -355,6 +398,7 @@ class TestIsolation:
     ) -> None:
         body = await start(authenticated_async_client)
         headers = await other_user_headers(db_session)
+        azure.calls.clear()
         assert (await consent(authenticated_async_client, body, headers=headers)).status_code == 400
         assert (await verify(authenticated_async_client, body, headers=headers)).status_code == 404
         assert azure.calls == []

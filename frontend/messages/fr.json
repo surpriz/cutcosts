@@ -694,7 +694,7 @@
     "accountName": "Nom dans CutCosts",
     "accountNamePlaceholder": "Production",
     "subscriptionId": "ID de l'abonnement",
-    "subscriptionIdHelp": "Dans le portail Azure, ouvrez Abonnements et copiez l'ID.",
+    "subscriptionIdHelp": "Dans le portail Azure, ouvrez Abonnements (icône de clé jaune) et copiez l'ID d'abonnement. Ce n'est pas l'ID de locataire affiché dans Microsoft Entra.",
     "subscriptionIdInvalid": "Un ID d'abonnement ressemble à 00000000-0000-0000-0000-000000000000.",
     "regions": "Régions à analyser",
     "regionsHelp": "Séparées par des virgules. Laissez vide pour les régions par défaut.",
@@ -720,7 +720,8 @@
       "failed": "La connexion n'a pas pu continuer.",
       "missing": "Cette page s'ouvre après l'accord donné chez Microsoft.",
       "back": "Retour aux comptes cloud"
-    }
+    },
+    "subscriptionUnknown": "Azure ne connaît pas cet abonnement. Vérifiez que vous avez copié l'ID d'abonnement, et non l'ID de locataire."
   },
   "inventory": {
     "pendingTitle": "Inventaire en cours…",

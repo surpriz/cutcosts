@@ -694,7 +694,7 @@
     "accountName": "Name in CutCosts",
     "accountNamePlaceholder": "Production",
     "subscriptionId": "Subscription ID",
-    "subscriptionIdHelp": "In the Azure portal, open Subscriptions and copy the ID.",
+    "subscriptionIdHelp": "In the Azure portal, open Subscriptions (yellow key icon) and copy the Subscription ID. It is not the Tenant ID shown in Microsoft Entra.",
     "subscriptionIdInvalid": "A subscription ID looks like 00000000-0000-0000-0000-000000000000.",
     "regions": "Regions to scan",
     "regionsHelp": "Separated by commas. Leave empty for the default regions.",
@@ -720,7 +720,8 @@
       "failed": "The connection could not continue.",
       "missing": "This page opens after the Microsoft consent.",
       "back": "Back to cloud accounts"
-    }
+    },
+    "subscriptionUnknown": "Azure does not know this subscription. Check that you copied the Subscription ID, not the Tenant ID."
   },
   "inventory": {
     "pendingTitle": "Listing your resources…",

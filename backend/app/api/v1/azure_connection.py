@@ -39,6 +39,7 @@ from app.models.organization import Organization
 from app.models.user import User
 from app.providers.azure_session import (
     PORTAL_URL,
+    AzureAccessRefusedError,
     AzureConnectionError,
     azure_target_for,
     consent_url,
@@ -46,6 +47,7 @@ from app.providers.azure_session import (
     filled_template,
     is_configured,
     principal_in_tenant,
+    tenant_of_subscription,
     verify_access,
 )
 from app.schemas.cloud_account import AzureConnectionStart, CloudAccount
@@ -107,11 +109,24 @@ def _next_step(account: CloudAccountModel, user: User) -> AzureConnectionStart:
     link = None
     if account.azure_principal_id:
         link = deploy_url(_sign(TEMPLATE_TOKEN, TEMPLATE_LIFETIME, account=str(account.id)))
+    assert account.azure_tenant_id is not None
     return AzureConnectionStart(
         account=CloudAccount.model_validate(account),
-        consent_url=consent_url(state),
+        consent_url=consent_url(account.azure_tenant_id, state),
         deploy_url=link,
     )
+
+
+async def _find_tenant(subscription_id: str) -> str:
+    try:
+        return await tenant_of_subscription(subscription_id)
+    except AzureAccessRefusedError as exc:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            f"{exc}. Copy the Subscription ID, not the Tenant ID (or Directory ID).",
+        ) from exc
+    except AzureConnectionError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{exc}. Try again.") from exc
 
 
 def _is_pending(account: CloudAccountModel) -> bool:
@@ -152,10 +167,18 @@ async def start_azure_connection(
         )
     ).scalar_one_or_none()
     if existing is not None:
-        if _is_pending(existing):
-            return _next_step(existing, current_user)
-        raise HTTPException(status.HTTP_409_CONFLICT, "This subscription is already connected")
+        if not _is_pending(existing):
+            raise HTTPException(status.HTTP_409_CONFLICT, "This subscription is already connected")
+        tenant_id = await _find_tenant(subscription_id)
+        if existing.azure_tenant_id != tenant_id:
+            # Never asked before, or the subscription moved to another tenant.
+            existing.azure_tenant_id = tenant_id
+            existing.azure_principal_id = None
+            await db.commit()
+            await db.refresh(existing)
+        return _next_step(existing, current_user)
 
+    tenant_id = await _find_tenant(subscription_id)
     default_client = await get_default_client(db, organization.id)
     account = CloudAccountModel(
         user_id=current_user.id,
@@ -167,6 +190,7 @@ async def start_azure_connection(
         connection_method=ConnectionMethod.APP_CONSENT.value,
         connection_status=ConnectionStatus.PENDING.value,
         external_id=secrets.token_urlsafe(CONNECTION_CODE_BYTES),
+        azure_tenant_id=tenant_id,
         credentials_encrypted=None,
         regions=body.regions,
         description=body.description,
@@ -217,6 +241,11 @@ async def receive_azure_consent(
         raise HTTPException(status.HTTP_409_CONFLICT, "This subscription is already connected")
 
     tenant_id = str(body.tenant)
+    if tenant_id != account.azure_tenant_id:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "The consent was given in another tenant than the one of this subscription.",
+        )
     try:
         principal_id = await principal_in_tenant(tenant_id)
     except AzureConnectionError as exc:
@@ -225,7 +254,6 @@ async def receive_azure_consent(
             f"CutCosts is not available in your tenant yet: {exc}. Try again in a minute.",
         ) from exc
 
-    account.azure_tenant_id = tenant_id
     account.azure_principal_id = principal_id
     await audit.record(
         db,

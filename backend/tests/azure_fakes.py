@@ -35,6 +35,7 @@ class FakeAzure:
 
     tenant_id: str = TENANT
     subscription_status: int = 200
+    anonymous_status: int = 401
     assignments: list[dict[str, Any]] = field(default_factory=list)
     next_link: str | None = None
     calls: list[str] = field(default_factory=list)
@@ -57,6 +58,14 @@ class FakeAzure:
         self.calls.append(unquote(str(request.url)))
         assert request.url.host == "management.azure.com"
         assert request.method == "GET"
+        if "authorization" not in request.headers:
+            # What Azure answers to anyone: the sign-in address of the owner tenant.
+            if request.url.path != f"/subscriptions/{SUBSCRIPTION}":
+                return httpx.Response(404, json={"error": {"code": "SubscriptionNotFound"}})
+            address = f'Bearer authorization_uri="https://login.windows.net/{self.tenant_id}"'
+            return httpx.Response(
+                self.anonymous_status, headers={"www-authenticate": f'{address}, error="invalid"'}
+            )
         if request.url.path.endswith("/roleAssignments"):
             body: dict[str, Any] = {"value": [{"properties": item} for item in self.assignments]}
             if self.next_link:

@@ -91,6 +91,21 @@ describe("Azure connection", () => {
   });
 });
 
+describe("wrong subscription id", () => {
+  it("explains the mix-up with the tenant id", async () => {
+    startAzure.mockRejectedValue(Object.assign(new Error("raw"), { status: 404 }));
+    show(
+      <azureModule.AzureConnect
+        onClose={jest.fn()}
+        initial={{ subscriptionId: SUBSCRIPTION, accountName: "Prod" }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: en.azureTransparency.continue }));
+    fireEvent.click(screen.getByRole("button", { name: text.start }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(text.subscriptionUnknown);
+  });
+});
+
 describe("return from Microsoft", () => {
   it("sends the consent once and offers the role to deploy", async () => {
     query = "admin_consent=True&tenant=t1&state=s1";

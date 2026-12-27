@@ -14,7 +14,7 @@ The template lives under `backend/` because the backend image serves it, filled 
 
 `*/read`, no data action, minus the operations listed in `notActions`: logs, keys, connection strings, images, scripts, deployment values. Never assign Reader, Security Reader or Cost Management Reader next to it: permissions add up, and they would give those reads back.
 
-`*/read` also covers the read operations Microsoft adds later. **Review the exclusions every quarter** against the [official list](https://learn.microsoft.com/azure/role-based-access-control/resource-provider-operations) (last review: 27/12/2026). After any change:
+`*/read` also covers the read operations Microsoft adds later. **Review the exclusions every quarter** against the [official list](https://learn.microsoft.com/azure/role-based-access-control/resource-provider-operations) (last review: 27/12/2026). That page lists names Azure does not know, and one unknown name makes the whole deployment fail: always run `backend/scripts/check_azure_role_exclusions.py` against the live list (the command is at the top of the script). After any change:
 
 ```bash
 cd backend && python scripts/sync_azure_role_permissions.py
@@ -61,7 +61,7 @@ It opens every connected subscription, read-only.
 
 Nothing here has run against a real tenant yet. With a CutCosts tenant and a second tenant holding a test subscription, check that:
 
-- the consent page works with the `openid` scope alone and creates the application in the customer tenant;
+- the consent page (opened on the tenant of the subscription, found from the public sign-in address Azure returns) works with the `openid` scope alone and creates the application in the customer tenant;
 - the sign-in token holds the object id of the application (`oid`);
 - the portal loads the filled template (CORS) and creates the role and its assignment in one deployment;
 - `description` comes back on the role assignment;

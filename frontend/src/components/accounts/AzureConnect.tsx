@@ -163,7 +163,9 @@ function AzureConnectForm({ onClose, initial }: AzureConnectProps) {
       );
       await fetchAccounts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const unknown = (err as { status?: number }).status === 404;
+      if (unknown) setError(t("subscriptionUnknown"));
+      else setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
