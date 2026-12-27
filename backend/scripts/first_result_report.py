@@ -18,12 +18,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import select  # noqa: E402
 
 from app.core.database import AsyncSessionLocal  # noqa: E402
-from app.models.cloud_account import CloudAccount  # noqa: E402
 from app.models.organization import Organization  # noqa: E402
 from app.models.scan import Scan  # noqa: E402
 from app.services.first_result import (  # noqa: E402
     FIRST_RESULT_TARGET_SECONDS,
     first_result_timeline,
+    first_scan,
 )
 
 
@@ -34,6 +34,8 @@ def _show(seconds: float | None) -> str:
 def _print_steps(scan: Scan) -> None:
     timings = sorted(scan.step_timings or [], key=lambda t: -t["seconds"])
     print(f"  scan {scan.id} ({scan.status}), worker busy {_show(scan.duration_seconds)}")
+    if not timings:
+        print("    steps are stored once the inventory ends, a few minutes after the scan")
     for timing in timings:
         flag = "" if timing["ok"] else "  FAILED"
         print(
@@ -66,14 +68,8 @@ async def main(show_steps: bool) -> None:
             if delay is not None:
                 delays.append(delay)
             if show_steps:
-                scans = await db.execute(
-                    select(Scan)
-                    .join(CloudAccount, CloudAccount.id == Scan.cloud_account_id)
-                    .where(CloudAccount.organization_id == organization_id)
-                    .order_by(Scan.created_at)
-                    .limit(1)
-                )
-                for scan in scans.scalars():
+                scan = await first_scan(db, organization_id)
+                if scan is not None:
                     _print_steps(scan)
 
     print(f"\nMeasured customers: {len(delays)} of {len(organizations)}")
