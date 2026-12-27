@@ -549,17 +549,8 @@ class AWSInventoryScanner:
                             "details": f"EIP is not associated with any resource. Release to save ${potential_savings:.2f}/month",
                             "priority": "critical",
                         })
-                    elif network_interface_id and not instance_id:
-                        # Associated with ENI but not instance - might be detached
-                        is_optimizable = True
-                        optimization_score = 70
-                        priority = "high"
-                        potential_savings = monthly_cost
-                        recommendations.append({
-                            "action": "Review EIP on detached ENI",
-                            "details": "EIP is attached to ENI but not directly to instance. Verify if ENI is in use",
-                            "priority": "high",
-                        })
+                    # An address on a network interface without an instance is in use:
+                    # that is how load balancers and NAT gateways hold theirs.
 
                     # Check if EIP is also detected as orphan
                     is_orphan = not is_associated

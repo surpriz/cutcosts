@@ -115,3 +115,12 @@ def test_a_guess_is_never_an_amount() -> None:
     low_cpu = {"InstanceType": "t3.large"}
     result = scanner(FakeAws())._calculate_ec2_optimization(low_cpu, 3.0, 100.0, "running")
     assert result[0] is True and result[3] == 0.0
+
+
+async def test_a_public_address_in_use_costs_money_but_is_not_a_saving() -> None:
+    """Load balancers and NAT gateways hold theirs without any instance."""
+    used = {"AllocationId": "eip-1", "AssociationId": "a", "NetworkInterfaceId": "eni-1"}
+    aws = FakeAws().on("ec2", "describe_addresses", {"Addresses": [used]})
+    [address] = await scanner(aws).scan_elastic_ips(REGION)
+    assert address.estimated_monthly_cost == pytest.approx(3.65)
+    assert (address.is_optimizable, address.potential_monthly_savings) == (False, 0.0)

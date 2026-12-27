@@ -9,16 +9,16 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Montants legacy en `Float` | `orphan_resources`, `scans.estimated_monthly_waste`, tables ML : à convertir au moment du rattachement | V0-07 |
 | `$` et `€` écrits en dur | ~47 endroits dans le frontend, à remplacer par `formatMoney` écran par écran | au fil de V0 |
 | Textes d'interface en dur | Seul l'écran de choix du fournisseur est traduit. Le reste suit, écran par écran | au fil de V0, fin en V1-12 |
-| Modèle de rôle v2 sur les serveurs | `AWS_ROLE_TEMPLATE_URL` est à passer en v2 dans `.env.staging` et `.env.prod` (les exemples le sont). Tant que ce n'est pas fait, les nouveaux comptes reçoivent la v1. Un compte en v1 voit AWS-20 « non exécuté », avec les étapes pour mettre à jour sa stack | V0-11 |
+| Modèle de rôle v3 sur les serveurs | À publier dans le bucket des templates, puis `AWS_ROLE_TEMPLATE_URL` à passer en v3 dans `.env.staging` et `.env.prod` (les exemples le sont). Un compte en v1 ou v2 voit AWS-12 « non exécuté », avec les étapes pour mettre à jour sa stack | V0-11 |
 | Détections AWS legacy hors AWS-14 à AWS-19 | ~50 types (gp2→gp3, NAT, RDS inutilisée, S3, Lambda…) restent dans `orphan_resources` seulement. À rattacher contrôle par contrôle, avec un `ControlSpec` et un `fix_guidance` | V1-01 |
 | Limites d'AWS-21 et AWS-22 | Services en autoscaling, tâches hors service et groupes de nœuds avec plusieurs types d'instance sont ignorés, sans le dire. Une réservation (RI) n'est jamais comptée comme une économie | V1-01 |
 | Noms de plans restants | `subscription_dependencies.py` (scans illimités si plan `free`) et les messages « Pro or Enterprise » de `subscription_service.py` : hors frontière des constats, à passer sur des capacités | V1-11 |
-| Interface sur `findings` | « Actions prioritaires » et les totaux du tableau de bord lisent `findings`. Restent sur `orphan_resources` : « Waste Detection », « Impact » et les listes du tableau de bord. Les basculer, puis arrêter l'écriture legacy | V1-01 |
+| Interface sur `findings` | « Actions prioritaires », les totaux du tableau de bord et le haut de « Waste Detection » lisent `findings`. Restent sur `orphan_resources` : les « autres pistes » de « Waste Detection », « Impact » et les listes du tableau de bord. Les basculer, puis arrêter l'écriture legacy | V1-01 |
 | Autres pistes de coût à mesurer | AWS-21 (taille Fargate) et AWS-22 (EKS hors production sans Spot) remplacent les estimations. Sur un compte réel, les plus gros postes restants ne sont couverts par aucun contrôle : DocumentDB, Client VPN, métriques CloudWatch lues par un outil externe, services Fargate presque toujours inactifs | V1-01 |
 | Économies « réalisées » à tort | `resolve_missing` date l'économie comme réalisée dès qu'un constat disparaît, même s'il disparaît parce que la règle a été corrigée. À distinguer avant tout chiffre public ou calcul de garantie | V1-11 |
-| Prix Lambda | Le coût estimé d'une Lambda est à comparer à une facture réelle | V1-01 |
-| Score marqué incomplet pour toujours | AWS-12 est refusé quand une Lambda est chiffrée avec une clé du client : le score garde alors son avertissement. Distinguer un refus normal d'un rôle pas à jour | V1-02 |
-| Page « Impact » | Affiche encore « Already Wasted (Total) », tiré des estimations | V1-02 |
+| Coûts de l'inventaire | EC2, RDS et Fargate sont au prix catalogue de la région. Les autres services utilisent encore une table de prix américains, et le trafic, les requêtes et les métriques n'ont pas de ligne. La vraie facture est affichée à côté | V1-01 |
+| Score marqué incomplet pour toujours | Avec le rôle v3, AWS-12 n'est plus refusé que pour une Lambda chiffrée avec une clé du client. L'écran le dit, mais le score garde son avertissement | V1-02 |
+| Page « Impact » | Ses économies viennent encore des estimations legacy. Le total « Already Wasted », non prouvé, est retiré | V1-02 |
 | Icônes de « Waste Detection » | « Marquer pour suppression » et « Supprimer l'enregistrement » ont la même icône | V1-12 |
 | Compteur public et garantie | Pas encore codés. Ils doivent lire `services/savings.py` (`identified_savings`), qui exclut la démo, et jamais sommer `savings_ledger` directement | V1-11 pour la garantie |
 | Démo publique limitée aux actions | `/demo` ne montre que « Actions prioritaires ». Ajouter les autres écrans quand ils sont traduits et en euros. Les types de ressources s'y affichent encore bruts (« ebs volume ») | V1-12 |
@@ -29,7 +29,6 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
 | Premier résultat en production | Pas encore relevé : il faut un accès au serveur. Après la mise en production et un premier scan : `docker exec cloudwaste_backend python scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
-| Inventaire limité à 3 régions | Le scan de gaspillage AWS couvre toutes les régions, l'inventaire (« All resources ») seulement les 3 premières. Il occupe encore le worker après la fin du scan | V1 |
 | Reprises des clients AWS legacy | Beaucoup de détections legacy ouvrent leurs clients sans `AWSProvider.config` (reprises adaptatives). À corriger au rattachement de chaque détection | V1-01 |
 | Abonnement affiché lu sur l'utilisateur | L'API lit la capacité `has_finding_details` sur les propriétaires de l'organisation. `/subscriptions/current`, le chat, l'impact et les quotas lisent encore l'abonnement du membre : à basculer quand on pourra inviter des membres. `Organization.tier` n'est lu nulle part | V1-11 |
 
