@@ -14,7 +14,7 @@ const CATEGORIES: [string, RegExp][] = [
   ["code", /runbooks\/content|configurations\/content|deploymentScripts|contentItems/i],
   [
     "keys",
-    /keys?\/|token|secret|credential|appsettings|connectionstrings|publishxml|publishingusers|hostruntime|namedValues|variables|passwordHashes/i,
+    /keys?\/|token|secret|credential|appsettings|connectionstrings|publishxml|publishingusers|hostruntime|namedValues|variables|password/i,
   ],
   ["logs", /logs?\/|logFiles|query|queries|snapshots|jobs\/|watchers|syncjobs|reports\/content/i],
 ];

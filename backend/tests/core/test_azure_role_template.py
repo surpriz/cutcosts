@@ -4,6 +4,7 @@ import json
 import re
 
 from app.providers.azure_session import CONNECTION_LABEL, ROLE_TEMPLATE, filled_template, role_id
+from scripts.check_azure_role_exclusions import check, control_reads
 from scripts.sync_azure_role_permissions import OUTPUT, TEMPLATE, render
 
 DOCUMENT = json.loads(TEMPLATE.read_text(encoding="utf-8"))
@@ -28,8 +29,26 @@ def test_only_reads_and_no_data_action() -> None:
 def test_exclusions_are_valid_and_unique() -> None:
     names = [name.lower() for name in PERMISSION["notActions"]]
     assert len(set(names)) == len(names)
-    assert all(name.startswith("microsoft.") and name.endswith("/read") for name in names)
+    assert all(name.endswith("/read") for name in names)
     assert all(name.count("*") <= 1 for name in names)  # Azure allows one wildcard
+
+
+def test_the_live_check_finds_unknown_names_and_forgotten_keys() -> None:
+    names = ("A/x/read", "A/x/apiKeys/read", "A/y/read", "A/x/write")
+    catalogue = {
+        "value": [
+            {
+                "operations": [{"name": "A/data/read", "isDataAction": True}],
+                "resourceTypes": [{"operations": [{"name": name} for name in names]}],
+            }
+        ]
+    }
+    reads = control_reads(catalogue)
+    assert reads == {"A/x/read", "A/x/apiKeys/read", "A/y/read"}
+    assert check(["A/Y/read", "A/gone/read", "A/gone/*/read"], reads) == (
+        ["A/gone/read", "A/gone/*/read"],
+        ["A/x/apiKeys/read"],
+    )
 
 
 def test_content_and_keys_are_excluded() -> None:

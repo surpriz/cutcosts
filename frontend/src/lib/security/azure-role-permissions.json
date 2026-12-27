@@ -23,8 +23,6 @@
     "Microsoft.Sql/servers/databases/queryStore/queryTexts/read",
     "Microsoft.Sql/servers/databases/dataWarehouseQueries/read",
     "Microsoft.Sql/servers/databases/dataWarehouseQueries/*/read",
-    "Microsoft.Synapse/workspaces/sqlPools/dataWarehouseQueries/read",
-    "Microsoft.Synapse/workspaces/sqlPools/dataWarehouseQueries/*/read",
     "Microsoft.ADHybridHealthService/logs/contents/read",
     "Microsoft.OperationalInsights/workspaces/sharedKeys/read",
     "Microsoft.OperationalInsights/workspaces/listKeys/read",
@@ -77,7 +75,14 @@
     "Microsoft.Automation/automationAccounts/sourceControls/sourceControlSyncJobs/streams/read",
     "Microsoft.Resources/deploymentScripts/read",
     "Microsoft.Resources/deploymentScripts/logs/read",
-    "Microsoft.ApiManagement/service/contentTypes/contentItems/read"
+    "Microsoft.ApiManagement/service/contentTypes/contentItems/read",
+    "Microsoft.ApiManagement/service/apiKeys/read",
+    "Microsoft.ApiManagement/aigateways/apiKeys/read",
+    "Microsoft.Confluent/organizations/apiKeys/read",
+    "NGINX.NGINXPLUS/nginxDeployments/apiKeys/Read",
+    "Microsoft.Web/sites/instances/logs/read",
+    "Microsoft.Sql/servers/databases/syncGroups/logs/read",
+    "Microsoft.ADHybridHealthService/reports/badpassworduseridipfrequency/read"
   ],
   "dataActions": []
 }
