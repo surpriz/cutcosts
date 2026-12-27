@@ -89,5 +89,10 @@ La page `/security` (V0-03) affiche des faits tirés de `frontend/src/lib/securi
 | Suppression sous 30 jours | Pas de suppression de compte en libre-service ni de purge planifiée : traitée à la main sur demande. Les sauvegardes de base, s'il y en a, ne sont pas couvertes |
 | Permissions AWS à vérifier | ECS et EKS sont couverts par `SecurityAudit` et `ViewOnlyAccess` (vérifié le 26/12/2026). Restent à vérifier pour le scanner legacy : CloudWatch Logs (`DescribeLogGroups`), Backup, CloudFront, WorkSpaces, Secrets Manager (`ListSecrets`), Transfer, Kendra, CloudFormation, SageMaker notebooks. Ajouter seulement des actions de métadonnées, dans le modèle de rôle |
 | `LEGACY_KEYS_IN_USE` | Passer à `false` quand le dernier compte `legacy_keys` a migré, avec un texte pour la connexion par rôle |
-| Permissions Azure, Microsoft 365, GCP | À publier sur la page avant la réouverture des connexions (V1-10, V2-13, V3-04) |
+| Permissions Microsoft 365, GCP | À publier sur la page avant la réouverture des connexions (V2-13, V3-04) |
+| Permissions Azure | Prêtes, affichées seulement quand Azure est ouvert. Les textes `security.connection` sont à réécrire à ce moment-là : ils disent encore qu'Azure se connecte par secret |
+| Réouverture d'Azure (V1-10) | Connexion sans secret codée le 27/12/2026, jamais essayée sur un vrai tenant. Liste des essais dans `infra/azure/README.md` |
+| Clés lues par le scanner Azure `legacy_keys` | Si le secret du client a des droits larges, le scan demande le kubeconfig administrateur AKS et les clés des comptes de stockage (`providers/azure.py`). Bloqué sur les nouvelles connexions, inchangé sur les anciennes |
+| Contrôles Azure non exécutés sans secret | Comptes de stockage, partages de fichiers, charges AKS. À réécrire avec les métriques Azure Monitor et l'API de gestion, sans lire les données |
+| Exclusions du rôle Azure | `*/read` inclut les futures lectures ajoutées par Microsoft : relire la liste chaque trimestre |
 | Données ML anonymisées | Rétention de 3 ans prévue par `cleanup_old_ml_data`, mais la tâche n'est pas planifiée. Durée non affichée tant qu'elle n'est pas appliquée (question ouverte 13) |
