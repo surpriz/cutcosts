@@ -34,7 +34,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cutcosts}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cutcosts} -d ${POSTGRES_DB:-cutcosts_staging}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -128,7 +128,8 @@ services:
         condition: service_started
       redis:
         condition: service_healthy
-    mem_limit: 256m
+    # Loading the tasks alone takes about 265 MB: at 256m it was killed on every start.
+    mem_limit: 384m
     networks:
       - internal
 

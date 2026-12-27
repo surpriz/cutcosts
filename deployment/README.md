@@ -246,6 +246,15 @@ docker logs -f cutcosts_staging_backend
 docker compose -f deployment/docker-compose.staging.yml down      # libère la RAM, la prod continue
 ```
 
+Après une modification de `.env.staging`, charger le fichier avant de relancer. Sans lui, le mot de passe Postgres est vide et toutes les requêtes en base échouent :
+
+```bash
+cd /opt/cutcosts-staging
+( set -a; source .env.staging; set +a; docker compose -f deployment/docker-compose.staging.yml up -d )
+```
+
+Les parenthèses gardent ces variables hors du terminal : elles ne doivent jamais servir à relancer la prod.
+
 Remettre la base staging à zéro : `down -v` puis redéployer. **Ne jamais lancer `down -v` dans `/opt/cloudwaste`.**
 
 ---
@@ -434,6 +443,19 @@ docker stats
 ```bash
 docker compose -f deployment/docker-compose.prod.yml restart backend
 ```
+
+### Apply a Change in .env.prod
+
+`restart` does not re-read the env file: the containers must be recreated. They then get new IPs, and nginx keeps the old ones until it restarts (502 on the API):
+
+```bash
+cd /opt/cloudwaste
+( set -a; source .env.prod; set +a; docker compose -f deployment/docker-compose.prod.yml up -d )
+docker compose -f deployment/docker-compose.prod.yml restart nginx
+sleep 10; curl -s https://cutcosts.tech/api/v1/health
+```
+
+Restart nginx too after rebuilding a single service.
 
 ### Access Container Shell
 
