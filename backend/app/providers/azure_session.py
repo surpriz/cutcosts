@@ -96,6 +96,30 @@ async def _arm_token(credential: Any) -> str:
     return str(token.token)
 
 
+async def tenant_of_subscription(subscription_id: str) -> str:
+    """Tenant of a subscription, from the sign-in address Azure gives to anyone.
+
+    The consent page must be the one of that tenant: the shared address refuses
+    the administrators who sign in with a personal Microsoft account.
+    """
+    url = f"{ARM_URL}/subscriptions/{subscription_id}?api-version=2022-12-01"
+    async with httpx.AsyncClient(timeout=30) as client:
+        try:
+            response = await client.get(url)
+        except httpx.HTTPError as exc:
+            raise AzureConnectionError(f"Azure did not answer ({type(exc).__name__})") from exc
+    if response.status_code == 404:
+        raise AzureAccessRefusedError("Azure does not know this subscription")
+    found = re.search(
+        r'authorization_uri="https://login\.[a-z.]+/([0-9a-f-]{36})"',
+        response.headers.get("www-authenticate", ""),
+        re.IGNORECASE,
+    )
+    if response.status_code != 401 or found is None:
+        raise AzureConnectionError("Azure did not say which tenant owns this subscription")
+    return found.group(1).lower()
+
+
 async def principal_in_tenant(tenant_id: str) -> str:
     """Object id of the CutCosts application in the customer tenant.
 
@@ -260,7 +284,7 @@ def consent_redirect_uri() -> str:
     return f"{settings.FRONTEND_URL.rstrip('/')}/dashboard/accounts/azure"
 
 
-def consent_url(state: str) -> str:
+def consent_url(tenant_id: str, state: str) -> str:
     query = urlencode(
         {
             "client_id": settings.CUTCOSTS_AZURE_CLIENT_ID,
@@ -269,7 +293,7 @@ def consent_url(state: str) -> str:
             "state": state,
         }
     )
-    return f"{LOGIN_URL}/organizations/v2.0/adminconsent?{query}"
+    return f"{LOGIN_URL}/{tenant_id}/v2.0/adminconsent?{query}"
 
 
 def deploy_url(template_token: str) -> str:

@@ -61,7 +61,7 @@ It opens every connected subscription, read-only.
 
 Nothing here has run against a real tenant yet. With a CutCosts tenant and a second tenant holding a test subscription, check that:
 
-- the consent page works with the `openid` scope alone and creates the application in the customer tenant;
+- the consent page (opened on the tenant of the subscription, found from the public sign-in address Azure returns) works with the `openid` scope alone and creates the application in the customer tenant;
 - the sign-in token holds the object id of the application (`oid`);
 - the portal loads the filled template (CORS) and creates the role and its assignment in one deployment;
 - `description` comes back on the role assignment;
