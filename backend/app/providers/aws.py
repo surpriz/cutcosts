@@ -4921,6 +4921,11 @@ class AWSProvider(CloudProviderBase):
 
                         family = instance_type.split('.')[0]
 
+                        # The nodes of an EKS cluster are changed all at once, by
+                        # their node group: see AWS-22.
+                        if any(t['Key'] == 'eks:nodegroup-name' for t in instance.get('Tags', [])):
+                            continue
+
                         if family in old_generations:
                             size = instance_type.split('.')[1] if '.' in instance_type else 'large'
                             new_family = generation_mapping.get(family, family)

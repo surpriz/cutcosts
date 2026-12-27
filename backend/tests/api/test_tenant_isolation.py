@@ -7,7 +7,8 @@ the first one's data.
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
@@ -19,6 +20,7 @@ from app.core.rate_limit import limiter
 from app.core.security import create_access_token
 from app.models.all_cloud_resource import AllCloudResource
 from app.models.cloud_account import CloudAccount
+from app.models.cloud_bill import CloudBill
 from app.models.organization import Member
 from app.models.orphan_resource import OrphanResource, ResourceStatus
 from app.models.scan import Scan, ScanStatus, ScanType
@@ -526,6 +528,34 @@ class TestChat:
         assert foreign.total_orphan_resources == 0
         assert foreign.top_resources == []
         assert foreign.last_scan_date is None
+
+
+class TestInventoryBill:
+    async def test_the_bill_is_the_one_of_the_account(
+        self, pair: Pair, db_session: AsyncSession
+    ) -> None:
+        for tenant, amount in ((pair.owner, "5451.10"), (pair.intruder, "12.00")):
+            for month in (10, 11):
+                db_session.add(
+                    CloudBill(
+                        organization_id=tenant.organization.id,
+                        cloud_account_id=tenant.account.id,
+                        month=date(2026, month, 1),
+                        amount=Decimal(amount) if month == 11 else Decimal("1"),
+                        currency="USD",
+                        fetched_at=datetime.utcnow(),
+                    )
+                )
+        await db_session.commit()
+
+        url = f"/api/v1/inventory/stats?cloud_account_id={pair.owner.account.id}"
+        bill = (await pair.as_owner("GET", url)).json()["last_bill"]
+        assert (bill["month"], Decimal(bill["amount"]), bill["currency"]) == (
+            "2026-11-01",
+            Decimal("5451.10"),
+            "USD",
+        )
+        assert (await pair.as_intruder("GET", url)).status_code == 404
 
 
 class TestOnboarding:

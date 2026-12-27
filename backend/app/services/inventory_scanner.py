@@ -49,6 +49,7 @@ def safe_get_value(obj: Any, default: Any = None) -> Any:
 
 
 HOURS_PER_MONTH = 730
+PUBLIC_IPV4_HOUR = 0.005
 
 
 def _total(points: list[dict[str, Any]]) -> float:
@@ -515,9 +516,9 @@ class AWSInventoryScanner:
                     is_associated = bool(association_id or instance_id or network_interface_id)
 
                     # Calculate monthly cost
-                    # Unassociated EIPs cost $3.60/month, associated are free
+                    # Since February 2024, AWS bills every public IPv4 address, used or not
                     if is_associated:
-                        monthly_cost = 0.0
+                        monthly_cost = PUBLIC_IPV4_HOUR * HOURS_PER_MONTH
                         utilization_status = "active"
                         state = "associated"
                     else:

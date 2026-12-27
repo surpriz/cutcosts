@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.checks.aws.client import AWS_CONFIG, GLOBAL_REGION, AwsCaller
 from app.checks.engine.base import CheckFailedError
+from app.core.tenancy import scoped
 from app.domain.findings_service import utcnow
 from app.domain.money import Money
 from app.models.cloud_account import CloudAccount
@@ -104,3 +105,16 @@ async def refresh_aws_bill(
     stored.fetched_at = current
     await db.flush()
     return stored
+
+
+async def latest_bill(
+    db: AsyncSession, organization_id: uuid.UUID, cloud_account_id: uuid.UUID
+) -> CloudBill | None:
+    """The most recent monthly bill stored for one account of the organization."""
+    result = await db.execute(
+        scoped(select(CloudBill), CloudBill, organization_id)
+        .where(CloudBill.cloud_account_id == cloud_account_id)
+        .order_by(CloudBill.month.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()

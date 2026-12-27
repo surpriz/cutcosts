@@ -628,6 +628,31 @@
     "pendingOlder": "A new inventory is running. The figures below come from the previous one, and will update by themselves.",
     "emptyTitle": "No resource listed yet",
     "emptyBody": "Run a scan of this account to list its resources and what they cost.",
-    "scan": "Go to scans"
+    "scan": "Go to scans",
+    "bill": "Billed by AWS in {month}",
+    "billNote": "Before tax. Listed resources never add up to it: some services are billed without a resource to show."
+  },
+  "verifiedSavings": {
+    "title": "Verified savings",
+    "intro": "Measured on two weeks of usage and on your bill where a price depends on it. Same figures as the priority actions.",
+    "none": "No verified saving at the moment. Your account wastes little on what CutCosts checks.",
+    "monthly": "You can save each month",
+    "yearly": "Over a year",
+    "lost": "Lost since we found it",
+    "lostNote": "Counted from the first scan that saw it, never before.",
+    "unknown": "Unknown",
+    "count": "{count, plural, one {# resource} other {# resources}}",
+    "byType": "Savings by type of resource",
+    "byRegion": "Savings by region",
+    "perMonth": "{amount}/month",
+    "since": "Seen since {date}: {amount} lost so far.",
+    "sinceToday": "First seen on {date}.",
+    "fix": "See how to fix them",
+    "seeAll": "See the priority actions"
+  },
+  "wasteDetection": {
+    "intro": "Where your money goes, why, and since when.",
+    "leadsTitle": "Other leads to check",
+    "leadsIntro": "Older checks with rough amounts, not counted in the savings above. Verify them before acting."
   }
 }

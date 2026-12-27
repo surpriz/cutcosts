@@ -68,6 +68,7 @@ import {
 import type { ResourceType } from "@/types";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { PaywallOverlay } from "@/components/subscription";
+import { BillCard } from "@/components/inventory/BillCard";
 import { InventoryStatus } from "@/components/inventory/InventoryStatus";
 import { EstimateNotice } from "@/components/findings/EstimateNotice";
 import { actionLabel, effectivePriority, hasSavings } from "@/lib/optimization";
@@ -439,6 +440,7 @@ export default function CostIntelligencePage() {
           onRefresh={refresh}
         />
       )}
+      {stats && <BillCard bill={stats.last_bill} />}
 
       {/* Stats Cards */}
       {stats && (

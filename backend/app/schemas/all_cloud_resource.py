@@ -1,7 +1,8 @@
 """All cloud resources Pydantic schemas (inventory mode)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -76,6 +77,14 @@ class AllCloudResource(AllCloudResourceBase):
     updated_at: datetime
 
 
+class BillOut(BaseModel):
+    """Last closed month as the provider billed it, before tax and credits."""
+
+    month: date
+    amount: Decimal
+    currency: str
+
+
 class InventoryStats(BaseModel):
     """Schema for inventory statistics (all resources)."""
 
@@ -92,6 +101,9 @@ class InventoryStats(BaseModel):
     high_cost_resources: int  # Resources > $100/month
     # The last scan is still listing resources: figures are missing or older.
     inventory_pending: bool = False
+    # None until a scan could read it. Listed resources never add up to it:
+    # some services are billed without a resource to show.
+    last_bill: BillOut | None = None
 
 
 class CostBreakdown(BaseModel):

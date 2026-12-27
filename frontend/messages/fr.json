@@ -628,6 +628,31 @@
     "pendingOlder": "Un nouvel inventaire est en cours. Les chiffres ci-dessous viennent du précédent et se mettront à jour tout seuls.",
     "emptyTitle": "Aucune ressource listée pour l'instant",
     "emptyBody": "Lancez un scan de ce compte pour lister ses ressources et leur coût.",
-    "scan": "Aller aux scans"
+    "scan": "Aller aux scans",
+    "bill": "Facturé par AWS en {month}",
+    "billNote": "Hors taxes. Les ressources listées ne font jamais le total : certains services sont facturés sans ressource à montrer."
+  },
+  "verifiedSavings": {
+    "title": "Économies vérifiées",
+    "intro": "Mesurées sur deux semaines d'usage, et sur votre facture quand le prix en dépend. Mêmes chiffres que les actions prioritaires.",
+    "none": "Aucune économie vérifiée pour l'instant. Votre compte gaspille peu sur ce que CutCosts contrôle.",
+    "monthly": "À économiser chaque mois",
+    "yearly": "Sur un an",
+    "lost": "Perdu depuis la détection",
+    "lostNote": "Compté à partir du premier scan qui l'a vu, jamais avant.",
+    "unknown": "Inconnu",
+    "count": "{count, plural, one {# ressource} other {# ressources}}",
+    "byType": "Économies par type de ressource",
+    "byRegion": "Économies par région",
+    "perMonth": "{amount}/mois",
+    "since": "Vu depuis le {date} : {amount} déjà perdus.",
+    "sinceToday": "Vu pour la première fois le {date}.",
+    "fix": "Voir comment les corriger",
+    "seeAll": "Voir les actions prioritaires"
+  },
+  "wasteDetection": {
+    "intro": "Où part votre argent, pourquoi, et depuis quand.",
+    "leadsTitle": "Autres pistes à vérifier",
+    "leadsIntro": "D'anciens contrôles aux montants approximatifs, non comptés dans les économies ci-dessus. À vérifier avant d'agir."
   }
 }

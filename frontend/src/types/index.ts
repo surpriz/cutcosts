@@ -683,6 +683,8 @@ export interface InventoryStats {
   high_cost_resources: number;
   /** The last scan is still listing resources. */
   inventory_pending: boolean;
+  /** Last closed month as AWS billed it, before tax. */
+  last_bill: { month: string; amount: string; currency: string } | null;
 }
 
 export interface CostBreakdown {
