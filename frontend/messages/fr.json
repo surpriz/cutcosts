@@ -162,7 +162,7 @@
       },
       "secrets": {
         "title": "Vos secrets stockés",
-        "body": "Les valeurs de Secrets Manager et Parameter Store, le déchiffrement KMS, les mots de passe des connexions Glue, les templates et sorties CloudFormation."
+        "body": "Les valeurs de Secrets Manager et Parameter Store, les mots de passe des connexions Glue, les templates et sorties CloudFormation, et tout ce qui est chiffré avec vos propres clés KMS."
       },
       "logs": {
         "title": "Vos journaux et messages",
@@ -341,7 +341,7 @@
     "metaDescription": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où il est hébergé et pendant combien de temps.",
     "title": "Sécurité et données",
     "intro": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où et pendant combien de temps. Cette page décrit le produit tel qu'il fonctionne aujourd'hui, pas tel qu'il fonctionnera.",
-    "lastUpdated": "Dernière mise à jour : 24 décembre 2026",
+    "lastUpdated": "Dernière mise à jour : 27 décembre 2026",
     "connection": {
       "title": "Comment CutCosts se connecte à votre cloud",
       "current": "Vous connectez un compte AWS en créant, en un clic, un rôle IAM en lecture seule que CutCosts endosse avec un External ID propre à votre compte. Aucune clé d'accès n'est demandée. Les comptes Azure, Microsoft 365 et Google Cloud se connectent avec un secret d'application ou une clé de compte de service.",
@@ -360,7 +360,7 @@
       "managedBody": "ViewOnlyAccess liste et décrit les ressources, SecurityAudit lit leur configuration de sécurité. Nous n'utilisons jamais ReadOnlyAccess, qui peut lire vos fichiers et les lignes de vos tables.",
       "addedTitle": "Lectures que nous ajoutons",
       "deniedTitle": "Lectures que nous refusons explicitement",
-      "deniedBody": "Un refus explicite l'emporte sur toute autre permission, y compris si AWS élargit ses policies plus tard.",
+      "deniedBody": "Un refus explicite l'emporte sur toute autre permission, y compris si AWS élargit ses policies plus tard. kms:Decrypt a une seule exception : via Lambda, pour que CutCosts puisse chercher les mots de passe laissés en clair dans les variables des fonctions.",
       "configValues": "Quelques lectures autorisées peuvent renvoyer des valeurs que vous avez mises en configuration : variables d'environnement Lambda, définitions de tâches ECS et user data EC2. CutCosts ne conserve pas ces valeurs."
     },
     "hosting": {
@@ -529,7 +529,7 @@
     "failed": "Le scan a échoué",
     "incomplete": "{count, plural, one {Scan terminé, sauf # contrôle} other {Scan terminé, sauf # contrôles}}",
     "resultsStand": "Les autres résultats sont valables. Rien n'est conclu de ce qui n'a pas pu être vérifié.",
-    "denied": "AWS a refusé une lecture. Soit le rôle CutCosts n'est pas à jour, soit la donnée est chiffrée avec votre propre clé, que CutCosts ne déchiffre jamais.",
+    "denied": "AWS a refusé une lecture : il manque une permission au rôle CutCosts.",
     "roleUpdate": {
       "title": "Mettez à jour le rôle CutCosts pour exécuter {controls}",
       "why": "Ce contrôle a besoin d'une permission ajoutée à notre modèle après votre connexion. S'il n'a rien trouvé, c'est qu'il n'a pas tourné.",
@@ -540,7 +540,8 @@
       "copy": "Copier",
       "copied": "Copié",
       "unavailable": "Le lien de mise à jour n'a pas pu être chargé. Écrivez à support@cutcosts.tech."
-    }
+    },
+    "customerKey": "Des fonctions Lambda sont chiffrées avec votre propre clé. CutCosts ne la déchiffre jamais : leurs variables n'ont donc pas été vérifiées."
   },
   "priorityActions": {
     "account": {

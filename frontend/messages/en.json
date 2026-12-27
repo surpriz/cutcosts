@@ -162,7 +162,7 @@
       },
       "secrets": {
         "title": "Your stored secrets",
-        "body": "Values in Secrets Manager and Parameter Store, KMS decryption, Glue connection passwords, CloudFormation templates and outputs."
+        "body": "Values in Secrets Manager and Parameter Store, Glue connection passwords, CloudFormation templates and outputs, and anything encrypted with your own KMS keys."
       },
       "logs": {
         "title": "Your logs and messages",
@@ -341,7 +341,7 @@
     "metaDescription": "What CutCosts reads in your cloud, what it stores, where it is hosted and for how long.",
     "title": "Security & data",
     "intro": "What CutCosts reads in your cloud, what it stores, where, and for how long. This page describes the product as it works today, not as it will.",
-    "lastUpdated": "Last updated: 24 December 2026",
+    "lastUpdated": "Last updated: 27 December 2026",
     "connection": {
       "title": "How CutCosts connects to your cloud",
       "current": "You connect an AWS account by creating, in one click, a read-only IAM role that CutCosts assumes with an External ID unique to your account. No access key is asked for. Azure, Microsoft 365 and Google Cloud accounts connect with an application secret or a service account key.",
@@ -360,7 +360,7 @@
       "managedBody": "ViewOnlyAccess lists and describes resources, SecurityAudit reads their security configuration. We never use ReadOnlyAccess, which can read your files and table rows.",
       "addedTitle": "Reads we add",
       "deniedTitle": "Reads we explicitly deny",
-      "deniedBody": "An explicit deny wins over every other permission, including if AWS widens its policies later.",
+      "deniedBody": "An explicit deny wins over any other permission, including if AWS widens its policies later. kms:Decrypt has one exception: through Lambda, so that CutCosts can look for passwords left in plain text in function variables.",
       "configValues": "A few allowed reads can return values you put in configuration: Lambda environment variables, ECS task definitions and EC2 user data. CutCosts does not store those values."
     },
     "hosting": {
@@ -529,7 +529,7 @@
     "failed": "Scan failed",
     "incomplete": "{count, plural, one {Scan complete, except for # check} other {Scan complete, except for # checks}}",
     "resultsStand": "The other results are valid. Nothing is concluded from what could not be checked.",
-    "denied": "AWS refused a read. Either the CutCosts role is out of date, or the data is encrypted with your own key, which CutCosts never decrypts.",
+    "denied": "AWS refused a read: the CutCosts role does not have a permission it needs.",
     "roleUpdate": {
       "title": "Update the CutCosts role to run {controls}",
       "why": "This check needs a permission added to our template after you connected. It found nothing because it did not run.",
@@ -540,7 +540,8 @@
       "copy": "Copy",
       "copied": "Copied",
       "unavailable": "The update link could not be loaded. Write to support@cutcosts.tech."
-    }
+    },
+    "customerKey": "Some Lambda functions are encrypted with your own key. CutCosts never decrypts it, so their variables were not checked."
   },
   "priorityActions": {
     "account": {

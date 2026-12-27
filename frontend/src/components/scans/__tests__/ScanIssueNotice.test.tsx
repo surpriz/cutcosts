@@ -7,7 +7,7 @@ import { ScanIssueNotice } from "../ScanIssueNotice";
 
 jest.mock("@/lib/api", () => ({ accountsAPI: { awsRoleUpdate: jest.fn() } }));
 const awsRoleUpdate = accountsAPI.awsRoleUpdate as jest.Mock;
-const TEMPLATE = "https://templates.example/cutcosts-readonly-role-v2.yaml";
+const TEMPLATE = "https://templates.example/cutcosts-readonly-role-v3.yaml";
 
 beforeEach(() => {
   awsRoleUpdate.mockReset().mockResolvedValue({
@@ -51,10 +51,20 @@ it("shows how to update a role that is out of date", async () => {
   expect(awsRoleUpdate).toHaveBeenCalledWith("acc-1");
 });
 
+it("shows it for the Lambda secrets check too", async () => {
+  show("completed", "Controls that could not run: AWS-12 (AccessDeniedException)");
+  expect(await screen.findByText(TEMPLATE)).toBeInTheDocument();
+});
+
 it.each([
-  "Controls that could not run: AWS-12 (AccessDeniedException)",
-  "Controls that could not run: AWS-20 (Throttling), AWS-12 (AccessDeniedException)",
+  "Controls that could not run: AWS-20 (Throttling), AWS-03 (AccessDeniedException)",
+  "Controls that could not run: AWS-12 (CustomerManagedKey)",
 ])("does not blame the role for something else: %s", (message) => {
   show("completed", message);
   expect(awsRoleUpdate).not.toHaveBeenCalled();
+});
+
+it("explains a function encrypted with the customer's key", () => {
+  show("completed", "Controls that could not run: AWS-12 (CustomerManagedKey)");
+  expect(screen.getByText(fr.scanIssue.customerKey)).toBeInTheDocument();
 });

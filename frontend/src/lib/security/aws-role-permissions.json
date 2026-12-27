@@ -31,7 +31,6 @@
     "ssm:GetParameter",
     "ssm:GetParameters",
     "ssm:GetParametersByPath",
-    "kms:Decrypt",
     "logs:GetLogEvents",
     "logs:FilterLogEvents",
     "logs:StartQuery",
@@ -54,6 +53,7 @@
     "ecr:BatchGetImage",
     "codecommit:GetFile",
     "codecommit:GetBlob",
+    "kms:Decrypt",
     "config:DeliverConfigSnapshot",
     "aws-external-anthropic:CallWithBearerToken",
     "bedrock-mantle:CallWithBearerToken"
