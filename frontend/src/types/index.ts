@@ -55,7 +55,7 @@ export interface CloudAccount {
   provider: "aws" | "azure" | "gcp" | "microsoft365";
   account_name: string;
   account_identifier: string;
-  connection_method?: "legacy_keys" | "role";
+  connection_method?: "legacy_keys" | "role" | "app_consent";
   connection_status?: "pending" | "connected" | "error";
   role_arn?: string | null;
   regions: string[] | null;
@@ -86,6 +86,14 @@ export interface AWSRoleConnectionStart {
   template_url: string | null;
   cutcosts_principal_arn: string | null;
   role_name: string;
+}
+
+/** Next step of a pending Azure connection. */
+export interface AzureConnectionStart {
+  account: CloudAccount;
+  consent_url: string;
+  /** Null until the customer has accepted the CutCosts application. */
+  deploy_url: string | null;
 }
 
 export interface CloudAccountCreate {

@@ -89,6 +89,7 @@ class ConnectionMethod(str, Enum):
 
     LEGACY_KEYS = "legacy_keys"  # stored long-lived keys, being phased out (rule 7.2)
     ROLE = "role"  # sts:AssumeRole + ExternalId, nothing secret stored
+    APP_CONSENT = "app_consent"  # Azure: CutCosts application + custom role, same rule
 
 class ConnectionStatus(str, Enum):
     """Whether CutCosts can currently reach a cloud account."""

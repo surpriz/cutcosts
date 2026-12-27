@@ -112,6 +112,15 @@ class Settings(BaseSettings):
     AWS_ROLE_STACK_NAME: str = "CutCostsReadOnly"
     AWS_ROLE_LAUNCH_REGION: str = "eu-west-3"
 
+    # Azure connection without a customer secret (V1-10). CutCosts signs in with
+    # its own certificate: a PEM file (certificate and private key) mounted
+    # read-only, never in the database or the repository.
+    CUTCOSTS_AZURE_CLIENT_ID: str = ""  # multi-tenant application of CutCosts
+    CUTCOSTS_AZURE_CERTIFICATE_PATH: str = ""
+    # Public address of this API, which serves the role template to the Azure
+    # portal. Empty: same address as the website.
+    CUTCOSTS_API_URL: str = ""
+
     # AWS SES (Optional - for cold email monitoring)
     AWS_SES_REGION: str = "eu-north-1"
     AWS_SES_ACCESS_KEY_ID: str = ""  # Optional, uses AWS_ACCESS_KEY_ID if empty

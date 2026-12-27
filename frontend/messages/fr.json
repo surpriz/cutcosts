@@ -361,7 +361,11 @@
       "addedTitle": "Lectures que nous ajoutons",
       "deniedTitle": "Lectures que nous refusons explicitement",
       "deniedBody": "Un refus explicite l'emporte sur toute autre permission, y compris si AWS élargit ses policies plus tard. kms:Decrypt a une seule exception : via Lambda, pour que CutCosts puisse chercher les mots de passe laissés en clair dans les variables des fonctions.",
-      "configValues": "Quelques lectures autorisées peuvent renvoyer des valeurs que vous avez mises en configuration : variables d'environnement Lambda, définitions de tâches ECS et user data EC2. CutCosts ne conserve pas ces valeurs."
+      "configValues": "Quelques lectures autorisées peuvent renvoyer des valeurs que vous avez mises en configuration : variables d'environnement Lambda, définitions de tâches ECS et user data EC2. CutCosts ne conserve pas ces valeurs.",
+      "azureTitle": "Azure : le rôle que vous déployez",
+      "azureIntro": "CutCosts reçoit un seul rôle personnalisé sur l'abonnement : toutes les lectures de configuration, moins les opérations ci-dessous. Il n'a aucune action d'écriture et aucun accès aux données stockées.",
+      "azureExcluded": "Opérations exclues",
+      "otherProvidersOpen": "Les permissions Microsoft 365 et Google Cloud seront publiées ici avant la réouverture des connexions."
     },
     "hosting": {
       "title": "Où vos données sont hébergées",
@@ -621,6 +625,102 @@
     "signUp": "Scanner mon cloud gratuitement",
     "pricing": "Tarifs",
     "unavailable": "La démo n'est pas disponible pour le moment. Vous pouvez scanner votre propre cloud gratuitement."
+  },
+  "azureTransparency": {
+    "title": "Avant de connecter : ce que CutCosts lit, et ce qu'il ne touche jamais",
+    "intro": "Cette liste vient directement du modèle de rôle que vous allez déployer.",
+    "readsTitle": "Ce que CutCosts lit",
+    "neverTitle": "Ce que CutCosts ne touche jamais",
+    "showOperations": "{count, plural, one {Voir l'opération Azure} other {Voir les # opérations Azure}}",
+    "permission": "Permission Azure : {name}",
+    "reads": {
+      "inventory": {
+        "title": "L'inventaire de vos ressources",
+        "body": "Quelles machines, disques, bases de données et réseaux existent, et comment ils sont réglés."
+      },
+      "security": {
+        "title": "Vos réglages de sécurité",
+        "body": "Droits d'accès, chiffrement, règles réseau et recommandations de Microsoft Defender for Cloud."
+      },
+      "costs": {
+        "title": "Vos coûts Azure et les métriques d'usage",
+        "body": "Les dépenses, et des chiffres comme le CPU ou le trafic, pour distinguer une ressource inactive d'une ressource utilisée."
+      }
+    },
+    "readsNote": "Certains réglages peuvent contenir une valeur saisie en clair, comme une variable d'environnement. La lecture des nouveaux types de ressources Azure est incluse : nous relisons cette liste quand Azure évolue.",
+    "never": {
+      "write": {
+        "title": "Vos ressources",
+        "body": "Le rôle ne peut rien créer, modifier ni supprimer."
+      },
+      "data": {
+        "title": "Vos fichiers et vos bases",
+        "body": "Le rôle n'a pas accès à ce qui est stocké dans vos comptes de stockage, bases de données ou coffres de clés."
+      },
+      "logs": {
+        "title": "Vos journaux",
+        "body": "Log Analytics, Application Insights, conteneurs, journaux de bases et textes de requêtes."
+      },
+      "keys": {
+        "title": "Vos clés et mots de passe",
+        "body": "Clés partagées, chaînes de connexion, paramètres d'application, jetons et profils de publication."
+      },
+      "images": {
+        "title": "Vos images de conteneurs",
+        "body": "CutCosts voit qu'un registre existe, pas les images qu'il contient."
+      },
+      "code": {
+        "title": "Vos scripts",
+        "body": "Les runbooks Automation et les scripts de déploiement."
+      },
+      "deployments": {
+        "title": "Votre historique de déploiement",
+        "body": "Ses paramètres et ses sorties peuvent contenir des secrets."
+      },
+      "other": {
+        "title": "Autres contenus",
+        "body": "Opérations listées ci-dessous."
+      }
+    },
+    "neverNote": "Les contrôles qui demanderaient une clé ou un accès à vos données ne sont pas exécutés. Le scan les nomme.",
+    "details": "Voir la liste complète et ce que nous conservons",
+    "continue": "J'ai lu, continuer",
+    "cancel": "Annuler"
+  },
+  "azureConnect": {
+    "title": "Connecter un abonnement Azure",
+    "intro": "Aucun secret à créer ni à coller. Vous acceptez l'application CutCosts, puis vous lui donnez un rôle en lecture seule, que vous retirez quand vous voulez.",
+    "step1": "1. Votre abonnement",
+    "accountName": "Nom dans CutCosts",
+    "accountNamePlaceholder": "Production",
+    "subscriptionId": "ID de l'abonnement",
+    "subscriptionIdHelp": "Dans le portail Azure, ouvrez Abonnements et copiez l'ID.",
+    "subscriptionIdInvalid": "Un ID d'abonnement ressemble à 00000000-0000-0000-0000-000000000000.",
+    "regions": "Régions à analyser",
+    "regionsHelp": "Séparées par des virgules. Laissez vide pour les régions par défaut.",
+    "start": "Continuer",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "step2": "2. Accepter l'application CutCosts",
+    "consent": "Accepter chez Microsoft",
+    "consentHelp": "Il faut être administrateur d'applications de votre tenant Microsoft Entra. Cette étape seule ne donne aucun accès à votre abonnement. Microsoft vous renvoie ensuite ici.",
+    "step3": "3. Déployer le rôle en lecture seule",
+    "deploy": "Ouvrir le portail Azure",
+    "deployHelp": "Choisissez l'abonnement {subscriptionId}, gardez les valeurs déjà remplies, puis cliquez sur Vérifier + créer et Créer. Il faut être Propriétaire de l'abonnement.",
+    "step4": "4. Vérifier la connexion",
+    "verify": "Vérifier la connexion",
+    "verifying": "Vérification…",
+    "verifyFailed": "Pas encore connecté. Attendez qu'Azure annonce la fin du déploiement, puis réessayez. Un nouveau rôle peut mettre quelques minutes à fonctionner.",
+    "connected": "Abonnement connecté. Vous pouvez lancer votre premier scan.",
+    "revokeTitle": "Comment retirer l'accès plus tard",
+    "revoke": "Dans l'abonnement, ouvrez Contrôle d'accès (IAM), puis Attributions de rôles, et supprimez la ligne CutCosts. Vous pouvez ensuite supprimer le rôle « CutCosts Read Only », puis l'application CutCosts dans Applications d'entreprise de Microsoft Entra ID.",
+    "return": {
+      "working": "Recherche de CutCosts dans votre tenant…",
+      "refused": "Microsoft n'a pas enregistré votre accord. Un administrateur d'applications doit accepter.",
+      "failed": "La connexion n'a pas pu continuer.",
+      "missing": "Cette page s'ouvre après l'accord donné chez Microsoft.",
+      "back": "Retour aux comptes cloud"
+    }
   },
   "inventory": {
     "pendingTitle": "Inventaire en cours…",

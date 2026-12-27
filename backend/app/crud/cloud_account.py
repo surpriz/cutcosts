@@ -236,9 +236,9 @@ async def update_cloud_account(
 
     if (
         "credentials_encrypted" in update_data
-        and db_account.connection_method == ConnectionMethod.ROLE.value
+        and db_account.connection_method != ConnectionMethod.LEGACY_KEYS.value
     ):
-        raise ValueError("An account connected by role cannot store credentials")
+        raise ValueError("An account connected without keys cannot store credentials")
 
     # Update fields
     for field, value in update_data.items():

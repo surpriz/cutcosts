@@ -4,11 +4,14 @@ import { LandingNav } from "@/components/landing";
 import { Footer } from "@/components/layout/Footer";
 import {
   AWS_ROLE,
+  AZURE_ROLE,
   HOSTING,
   LEGACY_KEYS_IN_USE,
   RETENTION_DAYS_AFTER_DELETION,
   awsActionsByService,
 } from "@/lib/security/facts";
+import { azureExclusions } from "@/lib/security/azure-transparency";
+import { isProviderEnabled } from "@/lib/providers";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("security");
@@ -77,6 +80,7 @@ function ActionTable({
 
 export default async function SecurityPage() {
   const t = await getTranslations("security");
+  const tAzure = await getTranslations("azureTransparency");
   const locale = await getLocale();
   const country = new Intl.DisplayNames([locale], { type: "region" }).of(HOSTING.countryCode);
 
@@ -129,7 +133,24 @@ export default async function SecurityPage() {
 
           <p>{t("permissions.configValues")}</p>
           {LEGACY_KEYS_IN_USE && <p>{t("permissions.olderPolicy")}</p>}
-          <p>{t("permissions.otherProviders")}</p>
+          {isProviderEnabled("azure") ? (
+            <>
+              <h3 className="font-medium text-zinc-200">{t("permissions.azureTitle")}</h3>
+              <p>{t("permissions.azureIntro")}</p>
+              <p className="font-mono text-sm text-zinc-200">{AZURE_ROLE.actions.join(", ")}</p>
+              <ActionTable
+                rows={azureExclusions().map(([category, list]): [string, string[]] => [
+                  tAzure(`never.${category}.title`),
+                  list,
+                ])}
+                service={t("permissions.azureExcluded")}
+                actions={t("permissions.actions")}
+              />
+              <p>{t("permissions.otherProvidersOpen")}</p>
+            </>
+          ) : (
+            <p>{t("permissions.otherProviders")}</p>
+          )}
         </Section>
 
         <Section title={t("hosting.title")}>

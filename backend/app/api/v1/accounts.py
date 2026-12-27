@@ -13,6 +13,7 @@ from app.core.subscription_dependencies import check_cloud_account_limit
 from app.core.tenancy import get_owned_or_404
 from app.crud import cloud_account as cloud_account_crud
 from app.domain.enums import ConnectionMethod
+from app.providers.azure_session import AzureConnectionError, azure_target_for, verify_access
 from app.providers.aws_session import AWSRoleError, role_target_for, verify_role
 from app.models.cloud_account import CloudAccount as CloudAccountModel
 from app.models.organization import Organization
@@ -39,6 +40,10 @@ router = APIRouter()
 AWS_KEYS_RETIRED = (
     "AWS accounts no longer connect with access keys. "
     "Use the one-click role connection: POST /api/v1/accounts/aws/role."
+)
+AZURE_KEYS_RETIRED = (
+    "Azure subscriptions connect by consent: no application secret is accepted. "
+    "Start with POST /accounts/azure/app."
 )
 
 
@@ -185,36 +190,8 @@ async def create_cloud_account(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=AWS_KEYS_RETIRED)
 
     elif account_in.provider == "azure":
-        if (
-            not account_in.azure_tenant_id
-            or not account_in.azure_client_id
-            or not account_in.azure_client_secret
-            or not account_in.azure_subscription_id
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Azure Tenant ID, Client ID, Client Secret, and Subscription ID are required for Azure accounts",
-            )
-
-        # Validate Azure credentials
-        try:
-            credentials = AzureCredentials(
-                tenant_id=account_in.azure_tenant_id,
-                client_id=account_in.azure_client_id,
-                client_secret=account_in.azure_client_secret,
-                subscription_id=account_in.azure_subscription_id,
-            )
-            subscription_info = await validate_azure_credentials(credentials)
-
-            # Optionally update account_identifier with subscription ID
-            if not account_in.account_identifier:
-                account_in.account_identifier = subscription_info["subscription_id"]
-
-        except AzureValidationError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Azure credentials validation failed: {str(e)}",
-            )
+        # Without a customer secret only (V1-10): api/v1/azure_connection.py.
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=AZURE_KEYS_RETIRED)
 
     elif account_in.provider == "gcp":
         if not account_in.gcp_project_id or not account_in.gcp_service_account_json:
@@ -371,38 +348,7 @@ async def validate_credentials_before_creation(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=AWS_KEYS_RETIRED)
 
     elif credentials_data.provider == "azure":
-        if not all([
-            credentials_data.azure_tenant_id,
-            credentials_data.azure_client_id,
-            credentials_data.azure_client_secret,
-            credentials_data.azure_subscription_id,
-        ]):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Azure Tenant ID, Client ID, Client Secret, and Subscription ID are required",
-            )
-
-        credentials = AzureCredentials(
-            tenant_id=credentials_data.azure_tenant_id,
-            client_id=credentials_data.azure_client_id,
-            client_secret=credentials_data.azure_client_secret,
-            subscription_id=credentials_data.azure_subscription_id,
-        )
-
-        try:
-            subscription_info = await validate_azure_credentials(credentials)
-            return {
-                "valid": True,
-                "provider": "azure",
-                "subscription_id": subscription_info["subscription_id"],
-                "subscription_name": subscription_info.get("subscription_name", "N/A"),
-                "message": f"✅ Azure credentials are valid! Subscription: {subscription_info.get('subscription_name', subscription_info['subscription_id'])}",
-            }
-        except AzureValidationError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"❌ Azure validation failed: {str(e)}",
-            )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=AZURE_KEYS_RETIRED)
 
     elif credentials_data.provider == "gcp":
         if not credentials_data.gcp_project_id or not credentials_data.gcp_service_account_json:
@@ -709,17 +655,17 @@ async def update_cloud_account(
         db, CloudAccountModel, account_id, organization.id, detail="Cloud account not found"
     )
 
-    # An account connected by role never receives a stored secret (rule 7.2).
+    # An account connected without keys never receives a stored secret (rule 7.2).
     secret_fields = {
         name
         for name in account_in.model_fields_set
         if name.startswith(("aws_", "azure_", "gcp_", "microsoft365_"))
         and getattr(account_in, name)
     }
-    if account.connection_method == ConnectionMethod.ROLE.value and secret_fields:
+    if account.connection_method != ConnectionMethod.LEGACY_KEYS.value and secret_fields:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This account is connected by role and takes no credentials.",
+            detail="This account is connected without keys and takes no credentials.",
         )
 
     # Legacy key accounts may still rotate their keys until they move to a role.
@@ -935,6 +881,16 @@ async def validate_cloud_account(
                 detail=f"Validation failed: {e}",
             )
         return {"status": "valid", "provider": "aws", "account_info": account_info}
+
+    if account.connection_method == ConnectionMethod.APP_CONSENT.value:
+        try:
+            subscription_info = await verify_access(azure_target_for(account))
+        except AzureConnectionError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Validation failed: {e}",
+            )
+        return {"status": "valid", "provider": "azure", "subscription_info": subscription_info}
 
     # Get decrypted credentials (internal use only)
     account_with_creds = await cloud_account_crud.get_decrypted_credentials(account)

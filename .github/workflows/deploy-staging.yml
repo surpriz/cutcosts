@@ -58,6 +58,7 @@ jobs:
             ${{ matrix.app == 'frontend' && 'NEXT_PUBLIC_APP_NAME=CutCosts' || '' }}
             ${{ matrix.app == 'frontend' && format('NEXT_PUBLIC_SENTRY_DSN={0}', vars.STAGING_SENTRY_DSN) || '' }}
             ${{ matrix.app == 'frontend' && 'NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging' || '' }}
+            ${{ matrix.app == 'frontend' && format('NEXT_PUBLIC_ENABLED_PROVIDERS={0}', vars.STAGING_ENABLED_PROVIDERS) || '' }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
 
