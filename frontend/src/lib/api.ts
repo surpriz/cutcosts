@@ -5,6 +5,7 @@
 import type {
   AWSRoleConnectionStart,
   AWSRoleUpdate,
+  AzureConnectionStart,
   AuthTokens,
   CloudAccount,
   CloudAccountCreate,
@@ -360,6 +361,28 @@ export const accountsAPI = {
 
   async awsRoleUpdate(id: string): Promise<AWSRoleUpdate> {
     return fetchAPI<AWSRoleUpdate>(`/api/v1/accounts/${id}/aws/role/update`);
+  },
+
+  async startAzure(data: {
+    subscription_id: string;
+    account_name: string;
+    regions?: string[];
+  }): Promise<AzureConnectionStart> {
+    return fetchAPI<AzureConnectionStart>("/api/v1/accounts/azure/app", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async sendAzureConsent(data: { tenant: string; state: string }): Promise<AzureConnectionStart> {
+    return fetchAPI<AzureConnectionStart>("/api/v1/accounts/azure/consent", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async verifyAzure(id: string): Promise<CloudAccount> {
+    return fetchAPI<CloudAccount>(`/api/v1/accounts/${id}/azure/verify`, { method: "POST" });
   },
 
   async validateCredentials(data: CloudAccountCreate): Promise<{

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { AlertCircle, ArrowRight, Check, Loader2, Search } from "lucide-react";
 import { scansAPI } from "@/lib/api";
+import { connectsWithoutKeys } from "@/lib/providers";
 import { useAccountStore } from "@/stores/useAccountStore";
 import { useScanStore } from "@/stores/useScanStore";
 import type { ScanProgress } from "@/types";
@@ -33,9 +34,9 @@ export function RunScanStep({ onNext, onBack }: RunScanStepProps) {
     fetchScans();
   }, [fetchAccounts, fetchScans]);
 
-  // An AWS account whose role is not verified yet cannot be scanned.
+  // An account whose role is not verified yet cannot be scanned.
   const account = accounts.find(
-    (a) => a.connection_method !== "role" || a.connection_status === "connected"
+    (a) => !connectsWithoutKeys(a) || a.connection_status === "connected"
   );
   const activeScanId = scans.find(
     (s) => s.status === "pending" || s.status === "in_progress"

@@ -24,3 +24,8 @@ export const ENABLED_PROVIDERS: CloudProvider[] = parseEnabledProviders(
 export function isProviderEnabled(provider: string): boolean {
   return ENABLED_PROVIDERS.includes(provider as CloudProvider);
 }
+
+/** True for an account that stores no key: AWS by role, Azure by consent. */
+export function connectsWithoutKeys(account: { connection_method?: string }): boolean {
+  return (account.connection_method ?? "legacy_keys") !== "legacy_keys";
+}

@@ -14,6 +14,8 @@ ACCOUNT_CONNECTED = "cloud_account.connected"
 ACCOUNT_DELETED = "cloud_account.deleted"
 ACCOUNT_CONNECTION_REFUSED = "cloud_account.connection_refused"
 ACCOUNT_ROLE_ISSUED = "cloud_account.role_issued"  # ExternalId issued, role pending
+ACCOUNT_CONSENT_REQUESTED = "cloud_account.consent_requested"  # Azure, app not accepted yet
+ACCOUNT_CONSENT_RECEIVED = "cloud_account.consent_received"
 ACCOUNT_VERIFICATION_FAILED = "cloud_account.verification_failed"
 ACTIONS_LISTED = "action.listed"
 FINDINGS_LISTED = "finding.listed"
@@ -23,6 +25,7 @@ FINDING_SNOOZE_EXPIRED = "finding.snooze_expired"
 RESOURCE_CORRECTED = "resource.corrected"
 
 SCHEDULER_ACTOR = "system:scheduler"
+SCAN_ACTOR = "system:scan"
 
 
 def _scrub(details: dict[str, Any] | None) -> dict[str, Any] | None:

@@ -25,8 +25,10 @@ from app.domain.scan_timing import ScanTimer
 from app.providers.aws import AWSProvider
 from app.providers.aws_session import build_aws_session
 from app.providers.azure import AzureProvider
+from app.providers.azure_session import AzureAccessRefusedError, azure_provider_args
 from app.providers.gcp import GCPProvider
 from app.providers.microsoft365 import Microsoft365Provider
+from app.services import audit
 from app.services.email_service import send_scan_summary_email
 from app.services.findings_sync import (
     legacy_sources_complete,
@@ -139,6 +141,42 @@ async def _store_timings_safely(scan_id: str, timer: ScanTimer) -> None:
         )
 
 
+PROVIDER_LABELS = {"aws": "AWS", "azure": "Azure"}
+
+# What a scan says about the Azure checks it leaves out on purpose.
+AZURE_BLOCKED_CHECKS = {
+    "aks_workloads": "AKS workloads",
+    "file_shares": "file shares",
+    "function_app_settings": "function app activity",
+    "storage_accounts": "storage accounts",
+}
+
+
+def _blocked_checks_note(provider: AzureProvider) -> str | None:
+    """Same place as a failed AWS control: the scan is not presented as clean."""
+    names = [AZURE_BLOCKED_CHECKS.get(name, name) for name in sorted(provider.blocked_checks)]
+    if not names:
+        return None
+    return f"Not checked, because it would need keys or access to your data: {', '.join(names)}."
+
+
+async def _mark_access_refused(
+    db: AsyncSession, account: CloudAccount, error: AzureAccessRefusedError
+) -> None:
+    """The customer removed the role, or it never was theirs: say so on the account."""
+    account.connection_status = ConnectionStatus.ERROR.value
+    account.scheduled_scan_enabled = False
+    await audit.record(
+        db,
+        organization_id=account.organization_id,
+        actor=audit.SCAN_ACTOR,
+        action=audit.ACCOUNT_VERIFICATION_FAILED,
+        target=str(account.id),
+        details={"provider": account.provider, "reason": str(error)},
+    )
+    await db.commit()
+
+
 async def _run_scan(
     task: Any, scan_id: str, cloud_account_id: str, timer: ScanTimer
 ) -> dict[str, Any]:
@@ -192,16 +230,16 @@ async def _run_scan(
                 await db.commit()
                 return {"error": scan.error_message}
 
-            # AWS reaches the account through its session factory (role or
-            # legacy keys). The other providers still use stored secrets.
+            # AWS and Azure reach the account through their session factory. The
+            # other providers still use stored secrets.
             credentials: dict[str, Any] = {}
-            if account.provider != "aws":
+            if account.provider not in ("aws", "azure"):
                 credentials = json.loads(
                     credential_encryption.decrypt(account.credentials_encrypted)
                 )
             elif account.connection_status != ConnectionStatus.CONNECTED.value:
                 scan.status = ScanStatus.FAILED.value
-                scan.error_message = "AWS account is not connected yet"
+                scan.error_message = f"{PROVIDER_LABELS[account.provider]} account is not connected"
                 scan.completed_at = utcnow()
                 await db.commit()
                 return {"error": scan.error_message}
@@ -883,11 +921,15 @@ async def _run_scan(
                 }
 
             elif account.provider == "azure":
+                # Checks again that the subscription was given to this account.
+                try:
+                    azure_args = await azure_provider_args(account)
+                except AzureAccessRefusedError as exc:
+                    await _mark_access_refused(db, account, exc)
+                    raise
+
                 provider = AzureProvider(
-                    tenant_id=credentials["tenant_id"],
-                    client_id=credentials["client_id"],
-                    client_secret=credentials["client_secret"],
-                    subscription_id=credentials["subscription_id"],
+                    **azure_args,
                     regions=account.regions if account.regions else None,
                     resource_groups=account.resource_groups if account.resource_groups else None,
                 )
@@ -951,6 +993,7 @@ async def _run_scan(
                 scan.total_resources_scanned = total_resources
                 scan.orphan_resources_found = len(all_orphans)
                 scan.estimated_monthly_waste = total_waste
+                scan.error_message = _blocked_checks_note(provider)
                 scan.completed_at = utcnow()
 
                 # Update account last_scan_at

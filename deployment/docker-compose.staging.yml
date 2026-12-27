@@ -71,6 +71,8 @@ services:
     volumes:
       - encryption_key:/encryption_key_data
       - ../init_encryption.sh:/app/init_encryption.sh:ro
+      # Certificate of the CutCosts Azure application (infra/azure/README.md)
+      - /etc/cutcosts/azure-staging:/run/cutcosts-azure:ro
     <<: *backend-env
     depends_on:
       postgres:
@@ -96,6 +98,8 @@ services:
     volumes:
       - encryption_key:/encryption_key_data
       - ../init_encryption.sh:/app/init_encryption.sh:ro
+      # Certificate of the CutCosts Azure application (infra/azure/README.md)
+      - /etc/cutcosts/azure-staging:/run/cutcosts-azure:ro
     <<: *backend-env
     depends_on:
       staging-backend:
@@ -142,6 +146,7 @@ services:
         NEXT_PUBLIC_APP_NAME: CutCosts
         NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
         NEXT_PUBLIC_SENTRY_ENVIRONMENT: staging
+        NEXT_PUBLIC_ENABLED_PROVIDERS: ${ENABLED_PROVIDERS:-aws}
     image: cutcosts_staging-staging-frontend
     container_name: cutcosts_staging_frontend
     restart: unless-stopped
