@@ -16,6 +16,8 @@ import {
 } from "recharts";
 import { formatDay, readFixGuidance } from "@/lib/actions";
 import { CHART_COLORS } from "@/lib/chartHelpers";
+import { providerName } from "@/lib/providers";
+import { useResourceTypeName } from "@/lib/useResourceTypeName";
 import { formatMoney } from "@/lib/money";
 import { HOME_PATH } from "@/lib/routes";
 import { byRegion, verifiedSavings, type VerifiedSaving } from "@/lib/verifiedSavings";
@@ -39,13 +41,14 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
  */
 export function VerifiedSavings({ page }: { page: ActionPage }) {
   const t = useTranslations("verifiedSavings");
+  const typeName = useResourceTypeName();
   const locale = useLocale();
   const money = (amount: number) => formatMoney(amount, page.currency, locale);
   const savings = verifiedSavings(page);
   const types = page.saving_by_resource_type
     .filter((line) => Number(line.monthly_saving) > 0)
     .map((line) => ({
-      name: line.resource_type.replace(/_/g, " "),
+      name: typeName(line.resource_type),
       value: Number(line.monthly_saving),
     }));
   const regions = byRegion(savings);
@@ -152,6 +155,7 @@ function SavingRow({
   money: (amount: number) => string;
 }) {
   const t = useTranslations("verifiedSavings");
+  const typeName = useResourceTypeName();
   const locale = useLocale();
   const { finding } = saving.action;
   const title = locale === "fr" ? finding.title_fr : finding.title_en;
@@ -166,7 +170,7 @@ function SavingRow({
             {finding.redacted ? title : (finding.resource_name ?? finding.resource_identifier)}
           </p>
           <p className="text-sm text-gray-600">
-            {finding.resource_type.replace(/_/g, " ")}
+            {providerName(finding.provider)} · {typeName(finding.resource_type)}
             {!finding.redacted && finding.region && ` · ${finding.region}`}
           </p>
         </div>

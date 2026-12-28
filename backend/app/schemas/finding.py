@@ -25,6 +25,7 @@ MASKED_IDENTIFIER: Literal["••••••••"] = "•••••••�
 class _FindingCommon(BaseModel):
     id: uuid.UUID
     cloud_account_id: uuid.UUID
+    provider: str
     resource_type: str
     control_id: str
     title_en: str

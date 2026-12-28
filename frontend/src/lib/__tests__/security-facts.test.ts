@@ -88,6 +88,13 @@ describe("security page facts", () => {
     expect(JSON.stringify(en.security).toLowerCase()).not.toMatch(/no secret (is )?stored|never store(s)? (your )?(keys|secrets|credentials)/);
   });
 
+  it("describes Azure by role once Azure is open, and still admits older secrets", () => {
+    const { currentAzure, storedAzure, frozenAzure } = en.security.connection;
+    expect(currentAzure).toMatch(/own certificate/);
+    expect(storedAzure).toMatch(/AWS and Azure accounts connected before .* still have their keys/);
+    expect(frozenAzure).not.toMatch(/Azure/);
+  });
+
   it("does not claim certifications CutCosts does not hold", () => {
     expect(JSON.stringify(en.security)).not.toMatch(/ISO 27001|SOC 2/);
   });

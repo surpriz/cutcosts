@@ -12,6 +12,8 @@ import {
 } from "@/lib/findings";
 import { formatMoney } from "@/lib/money";
 import { readFixGuidance } from "@/lib/actions";
+import { providerName } from "@/lib/providers";
+import { useResourceTypeName } from "@/lib/useResourceTypeName";
 import type { PriorityAction } from "@/types/actions";
 import type {
   CorrectedResource,
@@ -64,6 +66,7 @@ export function FindingCard({
 }: FindingCardProps) {
   const t = useTranslations("findings");
   const tAction = useTranslations("priorityActions");
+  const typeName = useResourceTypeName();
   const locale = useLocale();
   const [pending, setPending] = useState<Pending>(null);
   const [snoozeDays, setSnoozeDays] = useState<number>(SNOOZE_DAYS[0]);
@@ -159,7 +162,7 @@ export function FindingCard({
           </h3>
           {guidance && <p className="text-sm text-gray-700">{title}</p>}
           <p className="text-sm text-gray-600 break-all">
-            {finding.resource_type} ·{" "}
+            {providerName(finding.provider)} · {typeName(finding.resource_type)} ·{" "}
             {detail ? (
               resourceLabel(detail)
             ) : (
