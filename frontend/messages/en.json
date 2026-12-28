@@ -545,7 +545,8 @@
       "copied": "Copied",
       "unavailable": "The update link could not be loaded. Write to support@cutcosts.tech."
     },
-    "customerKey": "Some Lambda functions are encrypted with your own key. CutCosts never decrypts it, so their variables were not checked."
+    "customerKey": "Some Lambda functions are encrypted with your own key. CutCosts never decrypts it, so their variables were not checked.",
+    "interrupted": "The scan was interrupted on our side. Nothing is wrong with your account: run it again."
   },
   "priorityActions": {
     "account": {
@@ -731,7 +732,8 @@
     "emptyBody": "Run a scan of this account to list its resources and what they cost.",
     "scan": "Go to scans",
     "bill": "Billed by AWS in {month}",
-    "billNote": "Before tax. Listed resources never add up to it: some services are billed without a resource to show."
+    "billNote": "Before tax. Listed resources never add up to it: some services are billed without a resource to show.",
+    "notMeasured": "Saving not measured"
   },
   "verifiedSavings": {
     "title": "Verified savings",

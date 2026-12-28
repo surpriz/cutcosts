@@ -94,7 +94,7 @@ services:
     image: cutcosts_staging-backend
     container_name: cutcosts_staging_celery_worker
     restart: unless-stopped
-    command: sh -c "./init_encryption.sh && celery -A app.workers.celery_app worker --loglevel=info --concurrency=1"
+    command: sh -c "./init_encryption.sh && exec celery -A app.workers.celery_app worker --loglevel=info --concurrency=1"
     volumes:
       - encryption_key:/encryption_key_data
       - ../init_encryption.sh:/app/init_encryption.sh:ro

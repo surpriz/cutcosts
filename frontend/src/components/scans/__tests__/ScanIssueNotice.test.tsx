@@ -68,3 +68,9 @@ it("explains a function encrypted with the customer's key", () => {
   show("completed", "Controls that could not run: AWS-12 (CustomerManagedKey)");
   expect(screen.getByText(fr.scanIssue.customerKey)).toBeInTheDocument();
 });
+
+it("explains in plain words a scan interrupted on our side", () => {
+  // Written by backend/app/services/interrupted_scans.py.
+  show("failed", "Interrupted on our side before the end. Please run the scan again.");
+  expect(screen.getByText(fr.scanIssue.interrupted)).toBeInTheDocument();
+});

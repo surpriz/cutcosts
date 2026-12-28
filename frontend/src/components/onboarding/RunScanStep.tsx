@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { AlertCircle, ArrowRight, Check, Loader2, Search } from "lucide-react";
+import { INTERRUPTED } from "@/components/scans/ScanIssueNotice";
 import { scansAPI } from "@/lib/api";
 import { connectsWithoutKeys } from "@/lib/providers";
 import { useAccountStore } from "@/stores/useAccountStore";
@@ -23,6 +24,7 @@ const POLL_MS = 3000;
  */
 export function RunScanStep({ onNext, onBack }: RunScanStepProps) {
   const t = useTranslations("onboarding.runScan");
+  const tIssue = useTranslations("scanIssue");
   const { accounts, fetchAccounts } = useAccountStore();
   const { scans, fetchScans, fetchSummary, createScan } = useScanStore();
   const [progress, setProgress] = useState<ScanProgress | null>(null);
@@ -109,7 +111,11 @@ export function RunScanStep({ onNext, onBack }: RunScanStepProps) {
           role="alert"
           className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
-          {t("failed")} {error ?? scans[0]?.error_message}
+          {t("failed")}{" "}
+          {error ??
+            (INTERRUPTED.test(scans[0]?.error_message ?? "")
+              ? tIssue("interrupted")
+              : scans[0]?.error_message)}
         </div>
       )}
 
