@@ -16,6 +16,7 @@ ACCOUNT_CONNECTION_REFUSED = "cloud_account.connection_refused"
 ACCOUNT_ROLE_ISSUED = "cloud_account.role_issued"  # ExternalId issued, role pending
 ACCOUNT_CONSENT_REQUESTED = "cloud_account.consent_requested"  # Azure, app not accepted yet
 ACCOUNT_CONSENT_RECEIVED = "cloud_account.consent_received"
+ACCOUNT_SECRET_REMOVED = "cloud_account.secret_removed"  # legacy keys erased after a reconnection
 ACCOUNT_VERIFICATION_FAILED = "cloud_account.verification_failed"
 ACTIONS_LISTED = "action.listed"
 FINDINGS_LISTED = "finding.listed"

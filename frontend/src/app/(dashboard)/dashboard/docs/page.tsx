@@ -229,13 +229,14 @@ function GettingStartedSection() {
             </div>
 
             <div className="border-t pt-4">
-              <p className="font-semibold text-gray-900 mb-2">🔷 Azure - Required Service Principal Roles:</p>
+              <p className="font-semibold text-gray-900 mb-2">🔷 Azure - One Custom Role, No Secret:</p>
               <ul className="list-disc list-inside space-y-1 ml-4">
-                <li><strong>Reader</strong> role on subscription (for listing resources)</li>
-                <li><strong>Monitoring Reader</strong> role (for Azure Monitor metrics)</li>
+                <li>You accept the CutCosts application in your Microsoft Entra tenant</li>
+                <li>You deploy one read-only role on the subscription, from a template we fill in for you</li>
+                <li>The full list of what it leaves out is on the <strong>Security & data</strong> page</li>
               </ul>
               <p className="mt-2 text-blue-600">
-                💡 <strong>Tip:</strong> Create a Service Principal with <code className="bg-gray-100 px-1">az ad sp create-for-rbac</code>
+                💡 <strong>Tip:</strong> Remove the CutCosts line in Access control (IAM) at any time to revoke access.
               </p>
             </div>
 
@@ -799,7 +800,7 @@ function FAQSection() {
     },
     {
       q: "Is my cloud data secure?",
-      a: "Yes. AWS accounts connect through a read-only IAM role: no access key is stored. Older connections (Azure, GCP, Microsoft 365) keep encrypted credentials until they move to a keyless connection. Your data never leaves our secure infrastructure except for AWS, Azure & GCP API calls."
+      a: "Yes. AWS accounts and Azure subscriptions connect through a read-only role: no key or secret is stored. Older connections, GCP and Microsoft 365 keep encrypted credentials until they move to a keyless connection. Your data never leaves our secure infrastructure except for AWS, Azure & GCP API calls."
     },
   ];
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Cloud, Check, ArrowRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ENABLED_PROVIDERS, type CloudProvider } from "@/lib/providers";
+import { ENABLED_PROVIDERS, isProviderEnabled, type CloudProvider } from "@/lib/providers";
 import { useAccountStore } from "@/stores/useAccountStore";
 
 interface AddAccountStepProps {
@@ -41,6 +41,7 @@ export function AddAccountStep({ onNext, onSkip }: AddAccountStepProps) {
     description: tProviders(`${id}.description`),
     popular: id === "aws",
   }));
+  const azure = isProviderEnabled("azure");
   const someProvidersFrozen = ENABLED_PROVIDERS.length < 3;
 
   return (
@@ -167,8 +168,8 @@ export function AddAccountStep({ onNext, onSkip }: AddAccountStepProps) {
           {/* Security note */}
           <div className="mt-6 rounded-xl bg-blue-50 border border-blue-200 p-4">
             <p className="text-sm text-blue-800">
-              🔒 {t("securityNote")}
-              {someProvidersFrozen && <> {t("moreProvidersSoon")}</>}
+              🔒 {t(azure ? "securityNoteAzure" : "securityNote")}
+              {someProvidersFrozen && <> {t(azure ? "moreProvidersSoonAzure" : "moreProvidersSoon")}</>}
             </p>
           </div>
         </>

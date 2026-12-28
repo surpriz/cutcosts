@@ -57,6 +57,25 @@ It opens every connected subscription, read-only.
 4. Review the sign-ins of the application, and tell the customers concerned.
 5. Reactivate.
 
+## Move an account that still uses a secret
+
+Accounts connected before the freeze (`connection_method = legacy_keys`) keep the customer's application secret, encrypted. They move one by one, by their owner:
+
+1. Cloud Accounts shows "Reconnect without a secret" on the account, once Azure is open.
+2. The owner accepts the application and deploys the role, like for a new subscription. The account, its history and its corrected owners stay. It does not count against the plan.
+3. Until the role is verified, scans go on with the old secret. A failed check changes nothing.
+4. When the role is verified, the account switches and the secret is erased, in one transaction. The audit trail keeps `cloud_account.secret_removed`.
+5. The screen then asks the owner to delete the old application secret in Microsoft Entra: older database backups still hold its encrypted copy.
+
+Nothing moves without the customer: only an administrator of their tenant can accept. Accounts left:
+
+```sql
+SELECT provider, count(*) FROM cloud_accounts
+WHERE connection_method = 'legacy_keys' GROUP BY provider;
+```
+
+Suggested calendar: write to the owners the day Azure opens, remind them after 30 days, then after 60 days turn off the accounts not moved and erase their secret. The last step is a decision for that day: it is not coded. Once no Azure account is left, remove the secret path of `azure_provider_args` and the Azure fields of the account form.
+
 ## Before opening Azure
 
 Tested on staging against a real subscription on 28/12/2026:
@@ -76,6 +95,6 @@ Still to check before opening:
 - a Log Analytics query and an image pull are refused. Only the deployment history was tried: the exclusions work the same way, but these two were not exercised;
 - the Azure checks that fail quietly are fixed (see the backlog).
 
-Then: rewrite `security.connection` in the messages (it still says that Azure connects with a secret), and set `ENABLED_PROVIDERS=aws,azure` in `.env.prod`. The production build reads the same value for the frontend.
+Then set `ENABLED_PROVIDERS=aws,azure` in `.env.prod` and deploy: the production build reads the same value for the frontend. The /security page and the onboarding switch to their Azure texts by themselves.
 
 Staging builds its frontend on GitHub: to show Azure there, set `ENABLED_PROVIDERS=aws,azure` in `.env.staging` **and** the GitHub variable `STAGING_ENABLED_PROVIDERS` to the same value, then run Deploy to Staging.

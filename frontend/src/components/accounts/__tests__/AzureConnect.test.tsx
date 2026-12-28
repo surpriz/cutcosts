@@ -77,6 +77,20 @@ describe("Azure connection", () => {
     });
   });
 
+  it("says the old secret is gone once a legacy account is reconnected", async () => {
+    (accountsAPI.verifyAzure as jest.Mock).mockResolvedValue({});
+    const account = { ...pending.account, connection_method: "legacy_keys" };
+    show(
+      <azureModule.AzureRoleSteps
+        start={{ ...pending, account } as never}
+        deployUrl={DEPLOY_URL}
+        onClose={jest.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: text.verify }));
+    expect(await screen.findByRole("status")).toHaveTextContent(text.reconnected);
+  });
+
   it("refuses a malformed subscription id without calling the API", () => {
     show(
       <azureModule.AzureConnect

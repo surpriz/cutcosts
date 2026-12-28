@@ -78,6 +78,7 @@ def to_finding_out(
     common = {
         "id": finding.id,
         "cloud_account_id": finding.cloud_account_id,
+        "provider": control.provider,
         "resource_type": resource.resource_type,
         "control_id": finding.control_id,
         "title_en": control.title_en,

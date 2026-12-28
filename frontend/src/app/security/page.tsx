@@ -81,6 +81,7 @@ function ActionTable({
 export default async function SecurityPage() {
   const t = await getTranslations("security");
   const tAzure = await getTranslations("azureTransparency");
+  const azure = isProviderEnabled("azure");
   const locale = await getLocale();
   const country = new Intl.DisplayNames([locale], { type: "region" }).of(HOSTING.countryCode);
 
@@ -97,15 +98,15 @@ export default async function SecurityPage() {
         <Section title={t("connection.title")}>
           {LEGACY_KEYS_IN_USE && (
             <>
-              <p>{t("connection.current")}</p>
-              <p>{t("connection.stored")}</p>
-              <p>{t("connection.frozen")}</p>
+              <p>{t(azure ? "connection.currentAzure" : "connection.current")}</p>
+              <p>{t(azure ? "connection.storedAzure" : "connection.stored")}</p>
+              <p>{t(azure ? "connection.frozenAzure" : "connection.frozen")}</p>
             </>
           )}
-          <p>{t("connection.revoke")}</p>
+          <p>{t(azure ? "connection.revokeAzure" : "connection.revoke")}</p>
         </Section>
 
-        <Section title={t("permissions.title")}>
+        <Section title={t(azure ? "permissions.titleAzure" : "permissions.title")}>
           <p>{t("permissions.intro")}</p>
 
           <h3 className="font-medium text-zinc-200">{t("permissions.managedTitle")}</h3>
@@ -133,7 +134,7 @@ export default async function SecurityPage() {
 
           <p>{t("permissions.configValues")}</p>
           {LEGACY_KEYS_IN_USE && <p>{t("permissions.olderPolicy")}</p>}
-          {isProviderEnabled("azure") ? (
+          {azure ? (
             <>
               <h3 className="font-medium text-zinc-200">{t("permissions.azureTitle")}</h3>
               <p>{t("permissions.azureIntro")}</p>
@@ -146,6 +147,7 @@ export default async function SecurityPage() {
                 service={t("permissions.azureExcluded")}
                 actions={t("permissions.actions")}
               />
+              <p>{t("permissions.configValuesAzure")}</p>
               <p>{t("permissions.otherProvidersOpen")}</p>
             </>
           ) : (

@@ -442,7 +442,12 @@ export default function CostIntelligencePage() {
           onRefresh={refresh}
         />
       )}
-      {stats && <BillCard bill={stats.last_bill} />}
+      {stats && (
+        <BillCard
+          bill={stats.last_bill}
+          provider={accounts.find((a) => a.id === selectedAccountId)?.provider ?? "aws"}
+        />
+      )}
 
       {/* Stats Cards */}
       {stats && (

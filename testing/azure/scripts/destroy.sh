@@ -38,6 +38,7 @@ export TF_VAR_owner_email="${TF_VAR_owner_email}"
 export TF_VAR_enable_batch_1=true
 export TF_VAR_enable_batch_2=true
 export TF_VAR_enable_batch_3=true
+export TF_VAR_enable_batch_5=true
 
 # Unset Service Principal credentials to force az login usage
 unset ARM_CLIENT_ID

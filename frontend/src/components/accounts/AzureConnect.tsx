@@ -86,7 +86,7 @@ export function AzureRoleSteps({
             className="flex items-center gap-2 rounded-xl border-2 border-green-200 bg-green-50 p-4 text-sm font-medium text-green-700"
           >
             <CheckCircle aria-hidden className="h-5 w-5" />
-            {t("connected")}
+            {t(start.account.connection_method === "legacy_keys" ? "reconnected" : "connected")}
           </p>
         )}
         <div className="flex gap-3">
