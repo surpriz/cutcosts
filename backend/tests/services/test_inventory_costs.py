@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from app.providers.aws import AWSProvider
-from app.services.inventory_scanner import AWSInventoryScanner
+from app.services.inventory_scanner import AWSInventoryScanner, _mean
 from tests.checks.aws_fakes import FakeAws, price_list
 
 REGION = "eu-west-3"
@@ -124,3 +124,20 @@ async def test_a_public_address_in_use_costs_money_but_is_not_a_saving() -> None
     [address] = await scanner(aws).scan_elastic_ips(REGION)
     assert address.estimated_monthly_cost == pytest.approx(3.65)
     assert (address.is_optimizable, address.potential_monthly_savings) == (False, 0.0)
+
+
+@pytest.mark.parametrize("calls_in_the_short_point", [1, 100, 5_000])
+def test_an_average_does_not_move_with_the_hour_of_the_scan(calls_in_the_short_point: int) -> None:
+    """Thirty days come back as two unequal points: each weighs its samples."""
+    total_calls, total_time = 10_000, 10_000 * 200.0
+    short_time = calls_in_the_short_point * 900.0 if calls_in_the_short_point < 2_000 else 1_000_000
+    rest = total_calls - calls_in_the_short_point
+    points = [
+        {
+            "Average": short_time / calls_in_the_short_point,
+            "SampleCount": calls_in_the_short_point,
+        },
+        {"Average": (total_time - short_time) / rest, "SampleCount": rest},
+    ]
+    assert _mean(points) == pytest.approx(200.0)
+    assert _mean([]) == 0.0

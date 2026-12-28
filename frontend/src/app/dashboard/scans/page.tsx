@@ -179,11 +179,13 @@ export default function ScansPage() {
     }
   };
 
+  const tDelete = useTranslations("deleteScans");
+
   const handleDeleteAll = async () => {
     const confirmed = await showDestructiveConfirm({
-      title: "Delete All Scans",
-      message: "Are you sure you want to delete all scans? This action is irreversible.",
-      confirmText: "Delete All",
+      title: tDelete("title"),
+      message: tDelete("message"),
+      confirmText: tDelete("confirm"),
     });
 
     if (!confirmed) {
