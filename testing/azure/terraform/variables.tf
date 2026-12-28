@@ -55,3 +55,9 @@ variable "enable_batch_4" {
   type        = bool
   default     = false
 }
+
+variable "enable_batch_5" {
+  description = "Enable Batch 5 resources (one bad and one good case per CutCosts control, a few euros per day)"
+  type        = bool
+  default     = false
+}
