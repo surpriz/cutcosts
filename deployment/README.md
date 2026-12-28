@@ -189,13 +189,13 @@ flowchart LR
     dev[push develop] --> ws[deploy-staging.yml] --> st[/opt/cutcosts-staging<br/>stack cutcosts_staging/]
     main[push master] --> wp[deploy-production.yml] --> pr[/opt/cloudwaste<br/>stack prod/]
     nginx[nginx prod :443] -->|cutcosts.tech| pr
-    nginx -->|staging.cutcosts.tech<br/>basic auth + noindex| st
+    nginx -->|staging.cutcosts.tech<br/>public + noindex| st
 ```
 
 Tout tourne sur le même VPS :
 
 - Le staging a sa propre base, son Redis, ses volumes et ses secrets. Rien n'est partagé avec la prod.
-- C'est le nginx de prod qui sert le staging, via le réseau Docker `cutcosts_edge`. Le bloc `deployment/nginx/staging.conf` est copié dans `/etc/cutcosts/nginx/` par le **déploiement prod** (donc depuis `master`), seulement une fois le certificat et le htpasswd en place. Un push sur `develop` ne modifie jamais la config du nginx de prod.
+- C'est le nginx de prod qui sert le staging, via le réseau Docker `cutcosts_edge`. Le bloc `deployment/nginx/staging.conf` est copié dans `/etc/cutcosts/nginx/` par le **déploiement prod** (donc depuis `master`), seulement une fois le certificat en place. Un push sur `develop` ne modifie jamais la config du nginx de prod.
 - Si la stack staging est arrêtée, la prod n'est pas touchée : nginx résout les conteneurs staging à chaque requête et le staging répond juste en 502.
 - Les images staging sont construites par GitHub Actions et poussées sur GHCR (`cutcosts-staging-backend` et `cutcosts-staging-frontend`, taguées par commit). Le VPS les télécharge, il ne build plus. La prod, elle, build toujours sur le VPS.
 - La dernière version saine reste sur le VPS sous le tag `:stable`. En cas d'échec, le rollback la remet en place sans rebuild.
@@ -215,12 +215,12 @@ L'ordre compte : la prod doit d'abord tourner avec le nouveau compose (réseau `
    sudo mkdir -p /var/www/certbot
    sudo certbot certonly --webroot -w /var/www/certbot -d staging.cutcosts.tech
    ```
-4. **Basic auth** (dossier lisible par l'utilisateur de déploiement) :
+4. **Dossier du bloc nginx** (accessible en écriture par l'utilisateur de déploiement) :
    ```bash
    sudo mkdir -p /etc/cutcosts/nginx
    sudo chown $DEPLOY_USER /etc/cutcosts/nginx
-   printf "staging:%s\n" "$(openssl passwd -apr1 'UN_MOT_DE_PASSE')" > /etc/cutcosts/nginx/staging.htpasswd
    ```
+   Le staging est public, sans mot de passe (décision du 28/12/2026). Seul l'en-tête `noindex` le tient à l'écart des moteurs de recherche.
 5. **Clone staging** :
    ```bash
    sudo git clone <repo> /opt/cutcosts-staging && sudo chown -R $DEPLOY_USER /opt/cutcosts-staging
@@ -230,7 +230,7 @@ L'ordre compte : la prod doit d'abord tourner avec le nouveau compose (réseau `
    ```
 6. **Google OAuth** : ajouter `https://staging.cutcosts.tech/api/v1/auth/google/callback` aux redirect URIs du client.
 7. **Stripe (mode test)** : webhook vers `https://staging.cutcosts.tech/api/v1/subscriptions/webhooks/stripe`, secret dans `.env.staging`.
-8. **Activer le bloc nginx** : relancer le déploiement prod (Actions → Deploy to Production → Run workflow). Il installe le bloc staging maintenant que cert et htpasswd existent.
+8. **Activer le bloc nginx** : relancer le déploiement prod (Actions → Deploy to Production → Run workflow). Il installe le bloc staging maintenant que le certificat existe.
 9. **Premier déploiement staging** : push sur `develop`, ou Actions → Deploy to Staging → Run workflow.
 
 Aucun nouveau secret GitHub : le workflow réutilise `VPS_HOST`, `VPS_USER` et `VPS_SSH_PRIVATE_KEY`.

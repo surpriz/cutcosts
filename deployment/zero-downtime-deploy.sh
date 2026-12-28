@@ -162,14 +162,13 @@ rollback() {
 # Install/refresh the staging server block in the prod nginx.
 # Runs from the PROD deploy only, so the block always comes from master:
 # code pushed to develop never writes config that the prod nginx loads.
-# Skipped until the cert and htpasswd exist (otherwise nginx -t fails).
+# Skipped until the cert exists (otherwise nginx -t fails).
 install_staging_nginx() {
     local conf="$NGINX_EXTRA_DIR/staging.conf"
 
     # Checked from inside the nginx container: /etc/letsencrypt/live is root-only on the host
-    if ! docker exec "$PROD_NGINX_CONTAINER" test -f /etc/letsencrypt/live/staging.cutcosts.tech/fullchain.pem 2>/dev/null \
-        || [ ! -f "$NGINX_EXTRA_DIR/staging.htpasswd" ]; then
-        print_warning "Cert ou htpasswd staging absent : bloc nginx staging non installé (voir deployment/README.md)"
+    if ! docker exec "$PROD_NGINX_CONTAINER" test -f /etc/letsencrypt/live/staging.cutcosts.tech/fullchain.pem 2>/dev/null; then
+        print_warning "Cert staging absent : bloc nginx staging non installé (voir deployment/README.md)"
         return 0
     fi
 
@@ -401,7 +400,7 @@ else
     if [ -f "$NGINX_EXTRA_DIR/staging.conf" ]; then
         PUBLIC_ROUTE_READY="true"
     else
-        print_warning "Bloc nginx staging pas encore installé : relancer le déploiement prod une fois le cert et le htpasswd en place"
+        print_warning "Bloc nginx staging pas encore installé : relancer le déploiement prod une fois le cert en place"
     fi
 fi
 
@@ -415,7 +414,7 @@ else
 print_step "Vérification externe de l'application ($PUBLIC_URL)..."
 sleep 5
 
-# Staging sits behind basic auth: PUBLIC_CHECK_BASIC_AUTH=user:password in its env file
+# Optional: PUBLIC_CHECK_BASIC_AUTH=user:password if the site is ever put behind basic auth again
 CURL_AUTH=()
 if [ -n "$PUBLIC_CHECK_BASIC_AUTH" ]; then
     CURL_AUTH=(-u "$PUBLIC_CHECK_BASIC_AUTH")
