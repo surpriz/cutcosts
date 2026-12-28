@@ -545,7 +545,8 @@
       "copied": "Copié",
       "unavailable": "Le lien de mise à jour n'a pas pu être chargé. Écrivez à support@cutcosts.tech."
     },
-    "customerKey": "Des fonctions Lambda sont chiffrées avec votre propre clé. CutCosts ne la déchiffre jamais : leurs variables n'ont donc pas été vérifiées."
+    "customerKey": "Des fonctions Lambda sont chiffrées avec votre propre clé. CutCosts ne la déchiffre jamais : leurs variables n'ont donc pas été vérifiées.",
+    "interrupted": "Le scan a été interrompu de notre côté. Votre compte n'a aucun problème : relancez-le."
   },
   "priorityActions": {
     "account": {
@@ -731,7 +732,8 @@
     "emptyBody": "Lancez un scan de ce compte pour lister ses ressources et leur coût.",
     "scan": "Aller aux scans",
     "bill": "Facturé par AWS en {month}",
-    "billNote": "Hors taxes. Les ressources listées ne font jamais le total : certains services sont facturés sans ressource à montrer."
+    "billNote": "Hors taxes. Les ressources listées ne font jamais le total : certains services sont facturés sans ressource à montrer.",
+    "notMeasured": "Économie non mesurée"
   },
   "verifiedSavings": {
     "title": "Économies vérifiées",

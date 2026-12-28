@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
+from celery.signals import worker_init, worker_ready
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
@@ -2078,6 +2079,55 @@ async def wake_expired_snoozes_and_audit(db: AsyncSession) -> dict[str, Any]:
         )
     await db.commit()
     return {"woken": len(woken)}
+
+
+# Later than the hard limit of a task: no worker can still be on such a scan.
+INTERRUPTED_AFTER = timedelta(seconds=celery_app.conf.task_time_limit) + timedelta(minutes=5)
+
+
+@celery_app.task(name="app.workers.tasks.close_interrupted_scans")
+def close_interrupted_scans(started_before: str | None = None) -> dict[str, Any]:
+    """Fail the scans that no worker is running any more.
+
+    Args:
+        started_before: ISO date, naive UTC. Default: old enough to be certain.
+    """
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
+    cutoff = (
+        datetime.fromisoformat(started_before) if started_before else utcnow() - INTERRUPTED_AFTER
+    )
+    return loop.run_until_complete(_close_interrupted_scans_async(cutoff))
+
+
+async def _close_interrupted_scans_async(cutoff: datetime) -> dict[str, Any]:
+    from app.services.interrupted_scans import fail_interrupted_scans
+
+    async with AsyncSessionLocal() as db:
+        return {"closed": await fail_interrupted_scans(db, cutoff)}
+
+
+@worker_init.connect
+def _remember_worker_start(**_: Any) -> None:
+    global _worker_started_at
+    _worker_started_at = utcnow()
+
+
+@worker_ready.connect
+def _close_scans_of_the_previous_worker(**_: Any) -> None:
+    """There is one worker per environment: a scan older than it lost its own."""
+    if _worker_started_at is not None:
+        close_interrupted_scans.delay(_worker_started_at.isoformat())
+
+
+_worker_started_at: datetime | None = None
 
 
 @celery_app.task(name="app.workers.tasks.refresh_demo_data")

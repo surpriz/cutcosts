@@ -78,7 +78,7 @@ services:
       dockerfile: Dockerfile.prod
     container_name: cloudwaste_celery_worker
     restart: always
-    command: sh -c "./init_encryption.sh && celery -A app.workers.celery_app worker --loglevel=info --concurrency=4"
+    command: sh -c "./init_encryption.sh && exec celery -A app.workers.celery_app worker --loglevel=info --concurrency=4"
     volumes:
       - encryption_key:/encryption_key_data
       - ../init_encryption.sh:/app/init_encryption.sh:ro

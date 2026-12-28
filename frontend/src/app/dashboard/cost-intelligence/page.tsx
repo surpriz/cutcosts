@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useInventoryStore } from "@/stores/useInventoryStore";
 import { useAccountStore } from "@/stores/useAccountStore";
 import {
@@ -210,6 +211,7 @@ function formatResourceType(type: string): string {
 }
 
 export default function CostIntelligencePage() {
+  const t = useTranslations("inventory");
   const router = useRouter();
   const { accounts, fetchAccounts } = useAccountStore();
   const {
@@ -832,7 +834,7 @@ export default function CostIntelligencePage() {
                         </p>
                       </>
                     ) : resource.is_optimizable ? (
-                      <p className="text-sm font-medium text-gray-600">No savings</p>
+                      <p className="text-sm font-medium text-gray-600">{t("notMeasured")}</p>
                     ) : null}
                   </div>
                 </div>

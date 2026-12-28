@@ -3,6 +3,8 @@ import { AlertTriangle, XCircle } from "lucide-react";
 import { RoleUpdateSteps } from "@/components/scans/RoleUpdateSteps";
 import type { Scan } from "@/types";
 
+/** Written by backend/app/services/interrupted_scans.py. */
+export const INTERRUPTED = /^Interrupted on our side/;
 const DENIED = /AccessDenied|UnauthorizedOperation|Unauthorized/;
 /** Encrypted with a key of the customer: expected, and nothing to update. */
 const CUSTOMER_KEY = /CustomerManagedKey/;
@@ -31,7 +33,9 @@ export function ScanIssueNotice({
           <XCircle className="h-4 w-4" />
           {t("failed")}
         </p>
-        <p className="ml-6 mt-1">{scan.error_message}</p>
+        <p className="ml-6 mt-1">
+          {INTERRUPTED.test(scan.error_message) ? t("interrupted") : scan.error_message}
+        </p>
       </div>
     );
   }
