@@ -20,13 +20,19 @@ from app.services import audit
 # Indicator of the end of V0: first result in under ten minutes.
 FIRST_RESULT_TARGET_SECONDS = 600
 
+# What the audit trail records when a customer starts to connect an account.
+CONNECTION_STARTED = {
+    "aws": audit.ACCOUNT_ROLE_ISSUED,
+    "azure": audit.ACCOUNT_CONSENT_REQUESTED,
+}
+
 
 @dataclass(frozen=True)
 class FirstResultTimeline:
-    """Milestones of one customer, up to the first scan of an AWS account."""
+    """Milestones of one customer, up to the first scan of an account of one cloud."""
 
     signed_up_at: datetime | None = None
-    role_issued_at: datetime | None = None
+    role_issued_at: datetime | None = None  # Azure: consent asked for
     connected_at: datetime | None = None
     scan_requested_at: datetime | None = None
     scan_started_at: datetime | None = None
@@ -75,8 +81,10 @@ async def _first_display(
     return next((at for at, details in rows if (details or {}).get("returned", 0) > 0), None)
 
 
-async def first_scan(db: AsyncSession, organization_id: uuid.UUID) -> Scan | None:
-    """The oldest scan of any AWS account of the organization.
+async def first_scan(
+    db: AsyncSession, organization_id: uuid.UUID, provider: str = "aws"
+) -> Scan | None:
+    """The oldest scan of any account of the organization on one cloud.
 
     Not the oldest scan of the oldest account: that one may never have been
     scanned, or its scans may have been deleted.
@@ -87,7 +95,7 @@ async def first_scan(db: AsyncSession, organization_id: uuid.UUID) -> Scan | Non
             .join(CloudAccount, CloudAccount.id == Scan.cloud_account_id)
             .where(
                 CloudAccount.organization_id == organization_id,
-                CloudAccount.provider == "aws",
+                CloudAccount.provider == provider,
                 Scan.scan_type != ScanType.INVENTORY.value,
             )
             .order_by(Scan.created_at)
@@ -96,11 +104,16 @@ async def first_scan(db: AsyncSession, organization_id: uuid.UUID) -> Scan | Non
     ).scalar_one_or_none()
 
 
-async def _first_account(db: AsyncSession, organization_id: uuid.UUID) -> uuid.UUID | None:
+async def _first_account(
+    db: AsyncSession, organization_id: uuid.UUID, provider: str
+) -> uuid.UUID | None:
     return (
         await db.execute(
             select(CloudAccount.id)
-            .where(CloudAccount.organization_id == organization_id, CloudAccount.provider == "aws")
+            .where(
+                CloudAccount.organization_id == organization_id,
+                CloudAccount.provider == provider,
+            )
             .order_by(CloudAccount.created_at)
             .limit(1)
         )
@@ -108,7 +121,7 @@ async def _first_account(db: AsyncSession, organization_id: uuid.UUID) -> uuid.U
 
 
 async def first_result_timeline(
-    db: AsyncSession, organization_id: uuid.UUID
+    db: AsyncSession, organization_id: uuid.UUID, provider: str = "aws"
 ) -> FirstResultTimeline:
     signed_up_at = (
         await db.execute(
@@ -118,8 +131,10 @@ async def first_result_timeline(
         )
     ).scalar_one_or_none()
 
-    scan = await first_scan(db, organization_id)
-    account_id = scan.cloud_account_id if scan else await _first_account(db, organization_id)
+    scan = await first_scan(db, organization_id, provider)
+    account_id = (
+        scan.cloud_account_id if scan else await _first_account(db, organization_id, provider)
+    )
     if account_id is None:
         return FirstResultTimeline(signed_up_at=signed_up_at)
     first_finding_at = scan.first_finding_at if scan else None
@@ -127,7 +142,7 @@ async def first_result_timeline(
     return FirstResultTimeline(
         signed_up_at=signed_up_at,
         role_issued_at=await _first_audit(
-            db, organization_id, audit.ACCOUNT_ROLE_ISSUED, str(account_id)
+            db, organization_id, CONNECTION_STARTED[provider], str(account_id)
         ),
         connected_at=await _first_audit(
             db, organization_id, audit.ACCOUNT_CONNECTED, str(account_id)

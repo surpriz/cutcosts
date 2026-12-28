@@ -5,6 +5,7 @@ inside the backend container:
 
     python scripts/first_result_report.py              # every customer
     python scripts/first_result_report.py --steps      # plus the steps of each first scan
+    python scripts/first_result_report.py --provider azure
 """
 
 import argparse
@@ -21,6 +22,7 @@ from app.core.database import AsyncSessionLocal  # noqa: E402
 from app.models.organization import Organization  # noqa: E402
 from app.models.scan import Scan  # noqa: E402
 from app.services.first_result import (  # noqa: E402
+    CONNECTION_STARTED,
     FIRST_RESULT_TARGET_SECONDS,
     first_result_timeline,
     first_scan,
@@ -44,7 +46,7 @@ def _print_steps(scan: Scan) -> None:
         )
 
 
-async def main(show_steps: bool) -> None:
+async def main(show_steps: bool, provider: str) -> None:
     async with AsyncSessionLocal() as db:
         organizations = (
             (
@@ -59,7 +61,7 @@ async def main(show_steps: bool) -> None:
         )
         delays: list[float] = []
         for organization_id in organizations:
-            timeline = await first_result_timeline(db, organization_id)
+            timeline = await first_result_timeline(db, organization_id, provider)
             print(f"\n{organization_id}")
             for start, end, seconds in timeline.steps():
                 print(f"  {start:>18} -> {end:<18} {_show(seconds)}")
@@ -68,7 +70,7 @@ async def main(show_steps: bool) -> None:
             if delay is not None:
                 delays.append(delay)
             if show_steps:
-                scan = await first_scan(db, organization_id)
+                scan = await first_scan(db, organization_id, provider)
                 if scan is not None:
                     _print_steps(scan)
 
@@ -82,4 +84,6 @@ async def main(show_steps: bool) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--steps", action="store_true", help="show each step of the first scan")
-    asyncio.run(main(parser.parse_args().steps))
+    parser.add_argument("--provider", choices=sorted(CONNECTION_STARTED), default="aws")
+    options = parser.parse_args()
+    asyncio.run(main(options.steps, options.provider))
