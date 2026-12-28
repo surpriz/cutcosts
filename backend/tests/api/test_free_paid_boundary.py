@@ -65,7 +65,15 @@ PAID_KEYS = frozenset(
         "optimization_recommendations",
     }
 )
-SERVED_PREFIXES = ("findings", "actions", "assets", "resources", "scans", "inventory")
+SERVED_PREFIXES = (
+    "findings",
+    "actions",
+    "health-score",
+    "assets",
+    "resources",
+    "scans",
+    "inventory",
+)
 
 # (method, path, expected status on a free plan). 200 answers are inspected.
 CASES = [
@@ -79,6 +87,7 @@ CASES = [
     ("PATCH", "/assets/{asset}", 403),
     ("GET", "/actions", 200),
     ("GET", "/actions?limit=100&offset=3", 200),
+    ("GET", "/health-score/history", 200),
     ("GET", "/resources/", 200),
     ("GET", "/resources/?cloud_account_id={account}", 200),
     ("GET", "/resources/stats", 200),

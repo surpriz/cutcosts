@@ -7,6 +7,7 @@ import { RefreshCw } from "lucide-react";
 import { ActionsSummary } from "@/components/findings/ActionsSummary";
 import { FindingCard } from "@/components/findings/FindingCard";
 import { SavingsByType } from "@/components/findings/SavingsByType";
+import { ScoreHistory } from "@/components/findings/ScoreHistory";
 import { demoAPI, findingsAPI } from "@/lib/api";
 import { STATUS_VIEWS, type StatusView } from "@/lib/findings";
 import { useAccountStore } from "@/stores/useAccountStore";
@@ -165,6 +166,11 @@ export function PriorityActions({ demo = false }: { demo?: boolean }) {
       )}
 
       {summary && <ActionsSummary page={summary} />}
+      {!demo && summary?.health_score && (
+        <ScoreHistory
+          refreshKey={`${summary.health_score.date}:${summary.health_score.score}:${summary.redacted}`}
+        />
+      )}
       {summary && <SavingsByType page={summary} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">

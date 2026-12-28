@@ -835,6 +835,11 @@ export const findingsAPI = {
     return fetchAPI(`/api/v1/actions?limit=${limit}&offset=${offset}${account}`);
   },
 
+  /** One health score per week (V1-02). Free plans only get the latest one. */
+  async scoreHistory(): Promise<import("@/types/scoreHistory").ScoreHistory> {
+    return fetchAPI("/api/v1/health-score/history");
+  },
+
   async listFindings(
     filters: import("@/types/findings").FindingFilters = {}
   ): Promise<import("@/types/findings").FindingPage> {

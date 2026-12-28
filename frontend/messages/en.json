@@ -610,6 +610,39 @@
       "unknown": "Unknown: an exchange rate is missing"
     }
   },
+  "scoreHistory": {
+    "title": "Health score, week by week",
+    "outOf": "{score} out of 100",
+    "scanOf": "Scan of {date}",
+    "partial": "Partial score: the monthly cloud bill is unknown, so waste is not counted.",
+    "checksIncomplete": "Some checks could not run: the real score may be lower.",
+    "gap": "The line stops on weeks without a scan.",
+    "paidOnly": "Paid plans show how your score moves each week, and why.",
+    "loadError": "The score history could not be loaded.",
+    "delta": {
+      "up": "{count, plural, one {Up # point} other {Up # points}} from the week before",
+      "down": "{count, plural, one {Down # point} other {Down # points}} from the week before",
+      "same": "No change from the week before"
+    },
+    "comparison": {
+      "no_previous_week": "No scan the week before: nothing to compare with.",
+      "not_comparable": "Not comparable with the week before: the cloud bill is unknown for one of the two scores."
+    },
+    "reason": {
+      "findingsResolved": "Main reason: {count, plural, one {# finding resolved} other {# findings resolved}}.",
+      "newFindings": "Main reason: {count, plural, one {# new finding} other {# new findings}}.",
+      "savingsRealized": "Main reason: {amount} a month saved, as seen by the scan.",
+      "savingsUnknown": "Main reason: savings seen by the scan (amount unknown, an exchange rate is missing).",
+      "other": "No resolved or new finding explains most of this change. It can come from the cloud bill, a finding you ignored or that came back, or a corrected environment."
+    },
+    "table": {
+      "show": "See the figures",
+      "week": "Week of",
+      "scan": "Last scan",
+      "score": "Score",
+      "noScan": "No scan"
+    }
+  },
   "noWaste": {
     "title": "No waste found",
     "body": "This scan found no unused resource to delete. Security flaws are listed separately.",
