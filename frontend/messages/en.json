@@ -546,7 +546,9 @@
       "unavailable": "The update link could not be loaded. Write to support@cutcosts.tech."
     },
     "customerKey": "Some Lambda functions are encrypted with your own key. CutCosts never decrypts it, so their variables were not checked.",
-    "interrupted": "The scan was interrupted on our side. Nothing is wrong with your account: run it again."
+    "interrupted": "The scan was interrupted on our side. Nothing is wrong with your account: run it again.",
+    "leftOut": "These checks would need a key or access to your data, so CutCosts does not run them. Nothing is concluded about them.",
+    "azureRefused": "CutCosts no longer has access to this Azure subscription: the role was removed or is not the one of this account. To reconnect it, open Cloud Accounts and finish the setup."
   },
   "priorityActions": {
     "account": {

@@ -5,6 +5,10 @@ import type { Scan } from "@/types";
 
 /** Written by backend/app/services/interrupted_scans.py. */
 export const INTERRUPTED = /^Interrupted on our side/;
+/** Azure checks left out on purpose, written by _blocked_checks_note in tasks.py. */
+const LEFT_OUT = /^Not checked, because it would need keys or access to your data: (.+)\.$/;
+/** The customer removed the Azure role, or it is not the one of this account. */
+const AZURE_REFUSED = /has no access to this subscription|does not carry the code of this account/;
 const DENIED = /AccessDenied|UnauthorizedOperation|Unauthorized/;
 /** Encrypted with a key of the customer: expected, and nothing to update. */
 const CUSTOMER_KEY = /CustomerManagedKey/;
@@ -27,21 +31,23 @@ export function ScanIssueNotice({
   if (!scan.error_message) return null;
 
   if (scan.status !== "completed") {
+    let reason = scan.error_message;
+    if (INTERRUPTED.test(reason)) reason = t("interrupted");
+    else if (AZURE_REFUSED.test(reason)) reason = t("azureRefused");
     return (
       <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
         <p className="flex items-center gap-2 font-semibold">
           <XCircle className="h-4 w-4" />
           {t("failed")}
         </p>
-        <p className="ml-6 mt-1">
-          {INTERRUPTED.test(scan.error_message) ? t("interrupted") : scan.error_message}
-        </p>
+        <p className="ml-6 mt-1">{reason}</p>
       </div>
     );
   }
 
   const outdated = Array.from(scan.error_message.matchAll(OUTDATED_ROLE), (match) => match[1]);
-  const controls = scan.error_message.match(/\b[A-Z]+-\d+\b/g) ?? [];
+  const leftOut = scan.error_message.match(LEFT_OUT)?.[1]?.split(", ") ?? [];
+  const controls = scan.error_message.match(/\b[A-Z]+-\d+\b/g) ?? leftOut;
   return (
     <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
       <p className="flex items-center gap-2 font-semibold">
@@ -49,7 +55,7 @@ export function ScanIssueNotice({
         {t("incomplete", { count: controls.length || 1 })}
       </p>
       <div className="ml-6 mt-1 space-y-1">
-        <p>{t("resultsStand")}</p>
+        <p>{leftOut.length > 0 ? t("leftOut") : t("resultsStand")}</p>
         {DENIED.test(scan.error_message) && <p>{t("denied")}</p>}
         {CUSTOMER_KEY.test(scan.error_message) && <p>{t("customerKey")}</p>}
         {outdated.length > 0 && (
