@@ -43,6 +43,9 @@ class AzureProvider(CloudProviderBase):
                         stored secret. ``client_secret`` is then empty, and the calls
                         that return keys or data are never made.
         """
+        # (scan method, region) of the scans that missed a part because of an error.
+        self.incomplete_scans: set[tuple[str, str]] = set()
+
         # Azure uses different authentication than AWS, so we override the base class params
         self.tenant_id = tenant_id
         self.client_id = client_id
@@ -252,6 +255,7 @@ class AzureProvider(CloudProviderBase):
             # Log error but don't fail the entire scan
             print(f"Error scanning unattached disks in {region}: {str(e)}")
             # In production, use proper logging
+            self.incomplete_scans.add(("scan_unattached_volumes", region))
             # logger.error(f"Error scanning unattached disks in {region}: {str(e)}", exc_info=True)
 
         return orphans
@@ -1868,6 +1872,7 @@ class AzureProvider(CloudProviderBase):
             # Log error but don't fail the entire scan
             print(f"Error scanning unassociated Public IPs in {region}: {str(e)}")
             # In production, use proper logging
+            self.incomplete_scans.add(("scan_unassigned_ips", region))
             # logger.error(f"Error scanning unassociated Public IPs in {region}: {str(e)}", exc_info=True)
 
         return orphans
@@ -2133,6 +2138,7 @@ class AzureProvider(CloudProviderBase):
 
         except Exception as e:
             print(f"Error scanning orphaned snapshots in {region}: {str(e)}")
+            self.incomplete_scans.add(("scan_orphaned_snapshots", region))
 
         return orphans
 
@@ -4802,6 +4808,7 @@ class AzureProvider(CloudProviderBase):
 
         except Exception as e:
             print(f"Error scanning stopped (not deallocated) VMs in {region}: {str(e)}")
+            self.incomplete_scans.add(("scan_stopped_not_deallocated_vms", region))
 
         return orphans
 
@@ -5683,6 +5690,7 @@ class AzureProvider(CloudProviderBase):
                     )
                 except Exception as e:
                     print(f"Error getting instance view for VM {vm.name}: {str(e)}")
+                    self.incomplete_scans.add(("scan_underutilized_vms", region))
                     continue
 
                 # Check if VM is running
@@ -5802,10 +5810,12 @@ class AzureProvider(CloudProviderBase):
 
                 except Exception as e:
                     print(f"Error querying metrics for VM {vm.name}: {str(e)}")
+                    self.incomplete_scans.add(("scan_underutilized_vms", region))
                     continue
 
         except Exception as e:
             print(f"Error scanning underutilized VMs in {region}: {str(e)}")
+            self.incomplete_scans.add(("scan_underutilized_vms", region))
 
         return orphans
 
@@ -6291,8 +6301,8 @@ class AzureProvider(CloudProviderBase):
 
         except Exception as e:
             print(f"Error querying Azure Monitor metrics for VM {vm_id}: {str(e)}")
-            # Return zeros if metrics unavailable
-            return {name: 0.0 for name in metric_names}
+            # Never zeros: a machine we cannot measure is not an idle machine.
+            raise
 
     async def scan_idle_disks(
         self, region: str, detection_rules: dict | None = None
@@ -7172,6 +7182,7 @@ class AzureProvider(CloudProviderBase):
             print(
                 f"Error scanning Load Balancers without backend instances in {region}: {str(e)}"
             )
+            self.incomplete_scans.add(("scan_load_balancer_no_backend_instances", region))
 
         return orphans
 
