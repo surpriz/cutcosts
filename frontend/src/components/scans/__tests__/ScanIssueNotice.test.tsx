@@ -74,3 +74,21 @@ it("explains in plain words a scan interrupted on our side", () => {
   show("failed", "Interrupted on our side before the end. Please run the scan again.");
   expect(screen.getByText(fr.scanIssue.interrupted)).toBeInTheDocument();
 });
+
+it("counts the azure checks left out, and does not vouch for the others", () => {
+  show(
+    "completed",
+    "Not checked, because it would need keys or access to your data: file shares, storage accounts."
+  );
+  expect(screen.getByText("Scan terminé, sauf 2 contrôles")).toBeInTheDocument();
+  expect(screen.getByText(fr.scanIssue.leftOut)).toBeInTheDocument();
+  expect(screen.queryByText(fr.scanIssue.resultsStand)).not.toBeInTheDocument();
+});
+
+it("says how to reconnect when the azure role is gone", () => {
+  show(
+    "failed",
+    "CutCosts has no access to this subscription. The role is missing or was removed"
+  );
+  expect(screen.getByText(fr.scanIssue.azureRefused)).toBeInTheDocument();
+});

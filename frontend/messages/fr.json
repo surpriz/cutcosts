@@ -546,7 +546,9 @@
       "unavailable": "Le lien de mise à jour n'a pas pu être chargé. Écrivez à support@cutcosts.tech."
     },
     "customerKey": "Des fonctions Lambda sont chiffrées avec votre propre clé. CutCosts ne la déchiffre jamais : leurs variables n'ont donc pas été vérifiées.",
-    "interrupted": "Le scan a été interrompu de notre côté. Votre compte n'a aucun problème : relancez-le."
+    "interrupted": "Le scan a été interrompu de notre côté. Votre compte n'a aucun problème : relancez-le.",
+    "leftOut": "Ces contrôles demanderaient une clé ou un accès à vos données : CutCosts ne les exécute pas. Rien n'est conclu à leur sujet.",
+    "azureRefused": "CutCosts n'a plus accès à cet abonnement Azure : le rôle a été retiré, ou n'est pas celui de ce compte. Pour le reconnecter, ouvrez Cloud Accounts et terminez la configuration."
   },
   "priorityActions": {
     "account": {
