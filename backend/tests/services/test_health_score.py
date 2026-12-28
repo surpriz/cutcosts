@@ -266,12 +266,11 @@ async def test_azure_counts_like_aws_on_its_own_bill(
 @pytest.mark.parametrize(
     "azure",
     [
-        azure_bill(),
-        azure_bill([0, "EUR"]),
         azure_bill([10, "EUR"], [5, "USD"]),
+        azure_bill([-3, "EUR"]),
         FakeAzure().provide("Microsoft.CostManagement/query", error(403, "AuthorizationFailed")),
     ],
-    ids=["empty", "zero", "two-currencies", "refused"],
+    ids=["two-currencies", "refund", "refused"],
 )
 async def test_azure_without_a_bill_is_partial_never_estimated(
     db_session: AsyncSession, azure_tenant: Tenant, azure: FakeAzure
@@ -279,6 +278,43 @@ async def test_azure_without_a_bill_is_partial_never_estimated(
     row = await refresh(db_session, azure_tenant, azure.session())
     assert row is not None and (row.score, row.partial) == (90, True)
     assert (await db_session.execute(select(CloudBill))).first() is None
+
+
+@pytest.mark.parametrize("rows", [[], [[0, "EUR"]]], ids=["no-row", "zero"])
+async def test_an_empty_azure_subscription_does_not_hide_the_other_bills(
+    db_session: AsyncSession, tenant: Tenant, rows: list[list[Any]]
+) -> None:
+    """Seen on staging: one new subscription took the waste out of the whole score."""
+    await refresh(db_session, tenant, aws(bill("250")))
+    empty = CloudAccount(
+        user_id=tenant.user.id,
+        organization_id=tenant.organization.id,
+        client_id=tenant.client.id,
+        provider="azure",
+        account_name="new",
+        account_identifier=SUBSCRIPTION,
+        connection_method="app_consent",
+        connection_status="connected",
+    )
+    db_session.add(empty)
+    await db_session.commit()
+
+    row = await refresh_health_score_safely(
+        db_session,
+        account=empty,
+        session=azure_bill(*rows).session(),
+        fx=FX,
+        scan_complete=True,
+        now=NOW,
+    )
+    assert row is not None and (row.score, row.partial) == (80, False)
+
+
+async def test_a_bill_of_zero_alone_keeps_the_score_partial(
+    db_session: AsyncSession, azure_tenant: Tenant
+) -> None:
+    row = await refresh(db_session, azure_tenant, azure_bill().session())
+    assert row is not None and (row.score, row.partial) == (90, True)
 
 
 async def test_checks_left_out_on_purpose_do_not_flag_the_score(
