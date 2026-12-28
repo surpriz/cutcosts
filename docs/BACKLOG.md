@@ -22,7 +22,7 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Page « Impact » | Ses économies viennent encore des estimations legacy. Le total « Already Wasted », non prouvé, est retiré | V1-02 |
 | Icônes de « Waste Detection » | « Marquer pour suppression » et « Supprimer l'enregistrement » ont la même icône | V1-12 |
 | Compteur public et garantie | Pas encore codés. Ils doivent lire `services/savings.py` (`identified_savings`), qui exclut la démo, et jamais sommer `savings_ledger` directement | V1-11 pour la garantie |
-| Démo publique limitée aux actions | `/demo` ne montre que « Actions prioritaires ». Ajouter les autres écrans quand ils sont traduits et en euros. Les types de ressources s'y affichent encore bruts (« ebs volume ») | V1-12 |
+| Démo publique limitée aux actions | `/demo` ne montre que « Actions prioritaires ». Ajouter les autres écrans quand ils sont traduits et en euros. Les types de ressources s'y affichent encore bruts (« ebs volume »). L'historique du score (V1-02) n'y est pas : la démo n'a qu'un seul score | V1-12 |
 | Prérequis de correction en anglais seulement | `fix_guidance.prerequisites` n'a pas de version française, elle s'affiche en anglais sur l'écran « Actions prioritaires » | V1-12 |
 | Score après une modification | Changer un statut ou un environnement reclasse la liste tout de suite, mais le score attend le prochain scan complet | V1-02 |
 | Devise d'affichage | `organizations.display_currency` (EUR par défaut) n'est modifiable dans aucun écran | V1-11 |

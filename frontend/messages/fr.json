@@ -600,6 +600,39 @@
       "unknown": "Inconnu : un taux de change manque"
     }
   },
+  "scoreHistory": {
+    "title": "Score de santé, semaine par semaine",
+    "outOf": "{score} sur 100",
+    "scanOf": "Scan du {date}",
+    "partial": "Score partiel : la facture cloud mensuelle est inconnue, le gaspillage n'est pas compté.",
+    "checksIncomplete": "Des contrôles n'ont pas pu tourner : le vrai score peut être plus bas.",
+    "gap": "La ligne s'arrête sur les semaines sans scan.",
+    "paidOnly": "Les offres payantes montrent l'évolution de votre score chaque semaine, et pourquoi il change.",
+    "loadError": "L'historique du score n'a pas pu être chargé.",
+    "delta": {
+      "up": "{count, plural, one {# point} other {# points}} de plus que la semaine précédente",
+      "down": "{count, plural, one {# point} other {# points}} de moins que la semaine précédente",
+      "same": "Pas de changement par rapport à la semaine précédente"
+    },
+    "comparison": {
+      "no_previous_week": "Pas de scan la semaine précédente : rien à comparer.",
+      "not_comparable": "Non comparable avec la semaine précédente : la facture cloud est inconnue pour l'un des deux scores."
+    },
+    "reason": {
+      "findingsResolved": "Raison principale : {count, plural, one {# constat résolu} other {# constats résolus}}.",
+      "newFindings": "Raison principale : {count, plural, one {# nouveau constat} other {# nouveaux constats}}.",
+      "savingsRealized": "Raison principale : {amount} par mois d'économies constatées par le scan.",
+      "savingsUnknown": "Raison principale : des économies constatées par le scan (montant inconnu, il manque un taux de change).",
+      "other": "Aucun constat résolu ou nouveau n'explique l'essentiel de ce changement. Il peut venir de la facture cloud, d'un constat ignoré ou réapparu, ou d'un environnement corrigé."
+    },
+    "table": {
+      "show": "Voir les chiffres",
+      "week": "Semaine du",
+      "scan": "Dernier scan",
+      "score": "Score",
+      "noScan": "Pas de scan"
+    }
+  },
   "noWaste": {
     "title": "Aucun gaspillage trouvé",
     "body": "Ce scan n'a trouvé aucune ressource inutile à supprimer. Les failles de sécurité sont listées à part.",

@@ -15,6 +15,7 @@ jest.mock("@/lib/api", () => ({
   findingsAPI: {
     listFindings: jest.fn(),
     listPriorityActions: jest.fn(),
+    scoreHistory: jest.fn().mockResolvedValue({ redacted: true, points: [], change: null }),
     changeFindingStatus: jest.fn(),
     correctResource: jest.fn(),
   },
