@@ -178,9 +178,9 @@ resource "azurerm_subnet_network_security_group_association" "b5" {
 
 resource "azurerm_mssql_server" "b5" {
   count                        = local.b5
-  name                         = "cc-b5-${random_string.b5[0].result}"
+  name                         = "cc-b5-${var.sql_region}-${random_string.b5[0].result}"
   resource_group_name          = azurerm_resource_group.main.name
-  location                     = azurerm_resource_group.main.location
+  location                     = var.sql_region
   version                      = "12.0"
   administrator_login          = "cutcoststest"
   administrator_login_password = random_password.b5[0].result

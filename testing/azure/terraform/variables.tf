@@ -61,3 +61,15 @@ variable "enable_batch_5" {
   type        = bool
   default     = false
 }
+
+variable "ssh_public_key_path" {
+  description = "Public key of the Batch 1 VM. Read only when Batch 1 is enabled"
+  type        = string
+  default     = "~/.ssh/id_rsa.pub"
+}
+
+variable "sql_region" {
+  description = "Region of the Batch 5 SQL server. Azure closes some regions to new subscriptions"
+  type        = string
+  default     = "swedencentral"
+}

@@ -147,6 +147,10 @@ cd ../testing/azure && ./scripts/destroy.sh
 
 Le script ne fait que lire. Il liste les écarts et sort en erreur si un contrôle n'a pas pu tourner. `--ignore-ages` lève les délais (7 et 90 jours) pour des ressources créées le jour même ; la production les garde.
 
+**Résultats du 28/12/2026** (abonnement de test, compte propriétaire) : 14 contrôles sur 14 conformes, cas sains compris, en 16 secondes. Les commandes `az` de 12 correctifs ont été exécutées, puis le rescan a montré les problèmes fermés. Un bug de l'ancien scanner trouvé et corrigé : une VM désallouée faisait échouer la détection des disques. Pas essayé ce jour-là : le rôle CutCosts seul, un coût facturé, AZ-06 et AZ-07 en positif, AZ-19, AZ-20.
+
+Si Azure refuse le serveur SQL (« Provisioning is restricted in this region »), choisir une autre région : `TF_VAR_sql_region=francecentral`.
+
 Attendre 5 à 10 minutes après la création. À vérifier à la main :
 
 - **AZ-06, AZ-07** : comparer avec la page « Contrôle d'accès (IAM) » de l'abonnement.

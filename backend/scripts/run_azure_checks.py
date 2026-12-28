@@ -21,7 +21,9 @@ import argparse
 import asyncio
 import json
 import os
+import subprocess
 import sys
+import time
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -41,7 +43,7 @@ if "ENCRYPTION_KEY" not in os.environ:
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from azure.identity import AzureCliCredential  # noqa: E402
+from azure.core.credentials import AccessToken  # noqa: E402
 
 from app.checks.azure import AZURE_CHECKS, legacy_adapter, storage, waste  # noqa: E402
 from app.checks.azure.scan import azure_session  # noqa: E402
@@ -50,8 +52,32 @@ from app.providers.azure import AzureProvider  # noqa: E402
 from app.providers.azure_session import app_credential  # noqa: E402
 
 
+class CliCredential:
+    """Token of "az login" for one subscription.
+
+    ``AzureCliCredential`` follows the default account of "az", which can belong
+    to another company when several accounts are signed in.
+    """
+
+    def __init__(self, subscription_id: str) -> None:
+        self._command = ["az", "account", "get-access-token", "--output", "json"]
+        self._command += ["--subscription", subscription_id]
+        self._token: AccessToken | None = None
+
+    def get_token(self, *_scopes: str, **_options: Any) -> AccessToken:
+        if self._token is None or self._token.expires_on < time.time() + 300:
+            result = subprocess.run(self._command, capture_output=True, text=True, check=False)
+            if result.returncode:
+                raise SystemExit("az cannot sign in to this subscription: run az login")
+            answer = json.loads(result.stdout)
+            self._token = AccessToken(answer["accessToken"], int(answer["expires_on"]))
+        return self._token
+
+
 def _session(args: argparse.Namespace) -> Any:
-    credential = app_credential(args.app_tenant) if args.app_tenant else AzureCliCredential()
+    credential: Any = (
+        app_credential(args.app_tenant) if args.app_tenant else CliCredential(args.subscription)
+    )
     provider = AzureProvider(
         tenant_id=args.app_tenant or "",
         client_id="",
