@@ -190,6 +190,39 @@ async def test_scan_stops_when_the_code_is_gone(
     assert (entry.action, entry.actor) == ("cloud_account.verification_failed", "system:scan")
 
 
+async def test_progress_moves_during_a_region(
+    azure: FakeAzure, scan: Scan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    azure.deploy(CODE)
+    checks = ("scan_unattached_volumes", "scan_unassigned_ips", "scan_orphaned_snapshots")
+
+    async def check(self: AzureProvider, region: str) -> list[Any]:
+        return []
+
+    for name in checks:
+        monkeypatch.setattr(AzureProvider, name, check)
+
+    async def scan_all(self: AzureProvider, region: str, *_a: Any, **_k: Any) -> list[Any]:
+        for name in checks:
+            await getattr(self, name)(region)
+        return []
+
+    monkeypatch.setattr(AzureProvider, "scan_all_resources", scan_all)
+    monkeypatch.setattr(tasks.AzureScanProgress, "MIN_SECONDS_BETWEEN_REPORTS", 0)
+    monkeypatch.setattr(tasks, "AzureInventoryScanner", MagicMock(side_effect=RuntimeError("off")))
+    task = MagicMock()
+
+    await tasks._scan_cloud_account_async(task, scan.id, scan.cloud_account_id)
+
+    reports = [call.kwargs["meta"] for call in task.update_state.call_args_list]
+    assert [r["current_step"] for r in reports] == [
+        f"westeurope: {done} checks done" for done in range(4)
+    ]
+    percents = [r["percent"] for r in reports]
+    assert percents == sorted(percents) and percents[-1] <= 95
+    assert all({"elapsed_seconds", "resources_found", "region"} <= set(r) for r in reports)
+
+
 async def test_scan_says_what_it_did_not_check(
     azure: FakeAzure, scan: Scan, monkeypatch: pytest.MonkeyPatch
 ) -> None:

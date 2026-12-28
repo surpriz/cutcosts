@@ -1,9 +1,12 @@
 """Celery background tasks for cloud resource scanning."""
 
 import asyncio
+import inspect
 import json
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from functools import wraps
 from typing import Any
 
 from celery.signals import worker_init, worker_ready
@@ -160,6 +163,70 @@ def _blocked_checks_note(provider: AzureProvider) -> str | None:
     if not names:
         return None
     return f"Not checked, because it would need keys or access to your data: {', '.join(names)}."
+
+
+class AzureScanProgress:
+    """Report every Azure check, not only the change of region.
+
+    A region runs more than a hundred checks one after the other: without this,
+    the screen stays at 0% for minutes and the scan looks stuck.
+    """
+
+    MIN_SECONDS_BETWEEN_REPORTS = 1.0
+
+    def __init__(self, task: Any, provider: AzureProvider, regions: int, timer: ScanTimer) -> None:
+        self._task = task
+        self._timer = timer
+        self._regions = regions
+        self._region = ""
+        self._index = 0
+        self._done = 0
+        self._found = 0
+        self._last_report = float("-inf")
+        names = [
+            name
+            for name in dir(provider)
+            if name.startswith("scan_")
+            and name != "scan_all_resources"
+            and inspect.iscoroutinefunction(getattr(provider, name))
+        ]
+        self._expected = max(1, len(names))
+        for name in names:
+            setattr(provider, name, self._counted(getattr(provider, name)))
+
+    def _counted(self, check: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+        @wraps(check)
+        async def counted(*args: Any, **kwargs: Any) -> Any:
+            result = await check(*args, **kwargs)
+            self._done += 1
+            self._report()
+            return result
+
+        return counted
+
+    def start_region(self, index: int, region: str, found: int) -> None:
+        self._index, self._region, self._found, self._done = index, region, found, 0
+        self._report(force=True)
+
+    def _report(self, force: bool = False) -> None:
+        elapsed = self._timer.elapsed
+        if not force and elapsed - self._last_report < self.MIN_SECONDS_BETWEEN_REPORTS:
+            return
+        self._last_report = elapsed
+        # Later regions run fewer checks: they end early, never late.
+        in_region = min(self._done / self._expected, 1.0)
+        self._task.update_state(
+            state="PROGRESS",
+            meta={
+                "current": self._index + 1,
+                "total": self._regions,
+                "percent": int((self._index + in_region) / self._regions * 95),
+                "current_step": f"{self._region}: {self._done} checks done",
+                "region": self._region,
+                "resources_found": self._found,
+                "elapsed_seconds": int(elapsed),
+            },
+        )
 
 
 async def _mark_access_refused(
@@ -606,17 +673,10 @@ async def _run_scan(
                 # Scan all regions
                 all_orphans = []
                 total_resources = 0
+                progress = AzureScanProgress(task, provider, len(regions_to_scan), timer)
 
                 for i, region in enumerate(regions_to_scan):
-                    # Update task progress
-                    task.update_state(
-                        state="PROGRESS",
-                        meta={
-                            "current": i + 1,
-                            "total": len(regions_to_scan),
-                            "region": region,
-                        },
-                    )
+                    progress.start_region(i, region, len(all_orphans))
 
                     # Scan all resource types in this region
                     # Pass user's detection rules
