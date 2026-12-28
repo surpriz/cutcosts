@@ -222,7 +222,7 @@ class AzureProvider(CloudProviderBase):
                         'created_at': disk.time_created.isoformat() if disk.time_created else None,  # Renamed for consistency with AWS
                         'age_days': age_days,  # For "Already Wasted" calculation
                         'orphan_reason': orphan_reason,  # Display reason for frontend
-                        'os_type': disk.os_type.value if disk.os_type else None,
+                        'os_type': str(disk.os_type) if disk.os_type else None,  # a plain string in the SDK
                         'hyper_v_generation': disk.hyper_v_generation if hasattr(disk, 'hyper_v_generation') else None,
                         'bursting_enabled': disk.bursting_enabled if hasattr(disk, 'bursting_enabled') else False,
                         'network_access_policy': disk.network_access_policy if hasattr(disk, 'network_access_policy') else None,
@@ -7002,7 +7002,7 @@ class AzureProvider(CloudProviderBase):
                                 'vm_name': vm.name,
                                 'vm_size': vm.hardware_profile.vm_size,
                                 'power_state': 'running',
-                                'os_type': vm.storage_profile.os_disk.os_type.value if vm.storage_profile.os_disk.os_type else 'Unknown',
+                                'os_type': str(vm.storage_profile.os_disk.os_type) if vm.storage_profile.os_disk.os_type else 'Unknown',
                                 'avg_cpu_percent': round(avg_cpu_percent, 2),
                                 'avg_network_in_mb': round(network_in_mb, 2),
                                 'avg_network_out_mb': round(network_out_mb, 2),

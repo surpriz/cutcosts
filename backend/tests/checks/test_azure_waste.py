@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from azure.mgmt.compute.models import Disk
 
 from app.checks.azure.commitments import MissingReservation
 from app.checks.azure.waste import (
@@ -314,6 +315,26 @@ async def test_real_legacy_scans_record_their_failures(
     provider = AzureProvider("t", "c", "s", "sub")
     assert await getattr(provider, method)("westeurope") == []
     assert provider.incomplete_scans == {(method, "westeurope")}
+
+
+async def test_the_disk_of_a_deallocated_machine_does_not_break_the_scan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Seen on a real subscription: a system disk has an ``os_type``, a plain string."""
+    old = datetime.now(UTC) - timedelta(days=60)
+    disks = [
+        Disk(location="westeurope", os_type="Linux", disk_size_gb=30),
+        Disk(location="westeurope", disk_size_gb=4),
+    ]
+    for number, (item, state) in enumerate(zip(disks, ("Reserved", "Unattached"), strict=True)):
+        item.id, item.name = f"/disks/{number}", str(number)
+        item.disk_state, item.time_created = state, old
+    compute = MagicMock()
+    compute.disks.list.return_value = disks
+    monkeypatch.setattr("azure.mgmt.compute.ComputeManagementClient", lambda *_: compute)
+    provider = AzureProvider("t", "c", "s", "sub")
+    assert len(await provider.scan_unattached_volumes("westeurope")) == 2
+    assert provider.incomplete_scans == set()
 
 
 async def test_a_vm_whose_metrics_fail_is_not_an_idle_vm(monkeypatch: pytest.MonkeyPatch) -> None:
