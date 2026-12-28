@@ -31,6 +31,23 @@ it("does not call a completed scan a failure", () => {
   expect(screen.queryByText(fr.scanIssue.failed)).not.toBeInTheDocument();
 });
 
+it("names Azure when Azure is the one that refused", () => {
+  show("completed", "Controls that could not run: AZ-05 (AuthorizationFailed)");
+  expect(screen.getByText("Scan terminé, sauf 1 contrôle")).toBeInTheDocument();
+  expect(screen.getByText(fr.scanIssue.deniedAzure)).toBeInTheDocument();
+  expect(screen.queryByText(fr.scanIssue.denied)).not.toBeInTheDocument();
+});
+
+it("counts Azure refusals and checks left out on purpose together", () => {
+  show(
+    "completed",
+    "Controls that could not run: AZ-05 (AuthorizationFailed) Not checked, because it would need keys or access to your data: AKS workloads, file shares."
+  );
+  expect(screen.getByText("Scan terminé, sauf 3 contrôles")).toBeInTheDocument();
+  expect(screen.getByText(fr.scanIssue.resultsStand)).toBeInTheDocument();
+  expect(screen.getByText(fr.scanIssue.leftOut)).toBeInTheDocument();
+});
+
 it("still reports a scan that failed", () => {
   show("failed", "boom");
   expect(screen.getByText(fr.scanIssue.failed)).toBeInTheDocument();

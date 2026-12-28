@@ -121,6 +121,43 @@ terraform -chdir=terraform show | grep -A 5 "monthly_cost"
 - Détruire immédiatement après test avec `./scripts/destroy.sh`
 - La VM est automatiquement deallocated (€0/mois)
 
+## Lot 5 : vérifier les contrôles AZ-01 à AZ-20
+
+Un cas fautif et un cas sain par contrôle, quand c'est possible. Environ 3 € par jour (estimation). Certaines ressources sont **ouvertes à Internet exprès** : elles sont vides, à détruire le jour même. Utiliser un abonnement de test, jamais celui d'un client.
+
+```bash
+az login
+./scripts/register-providers.sh
+./scripts/create.sh --batch 5
+
+cd ../../backend
+terraform -chdir=../testing/azure/terraform output -json b5_expected > /tmp/b5.json
+
+# 1. Avec votre propre compte : les contrôles trouvent-ils ce qu'il faut ?
+python scripts/run_azure_checks.py --subscription <id> --expected /tmp/b5.json --ignore-ages
+
+# 2. Avec l'application CutCosts et son rôle : a-t-elle assez de droits ?
+#    (connexion décrite dans infra/azure/README.md)
+export CUTCOSTS_AZURE_CLIENT_ID=... CUTCOSTS_AZURE_CERTIFICATE_PATH=...
+python scripts/run_azure_checks.py --subscription <id> --app-tenant <tenant> \
+  --expected /tmp/b5.json --ignore-ages
+
+cd ../testing/azure && ./scripts/destroy.sh
+```
+
+Le script ne fait que lire. Il liste les écarts et sort en erreur si un contrôle n'a pas pu tourner. `--ignore-ages` lève les délais (7 et 90 jours) pour des ressources créées le jour même ; la production les garde.
+
+**Résultats du 28/12/2026** (abonnement de test, compte propriétaire) : 14 contrôles sur 14 conformes, cas sains compris, en 16 secondes. Les commandes `az` de 12 correctifs ont été exécutées, puis le rescan a montré les problèmes fermés. Un bug de l'ancien scanner trouvé et corrigé : une VM désallouée faisait échouer la détection des disques. Pas essayé ce jour-là : le rôle CutCosts seul, un coût facturé, AZ-06 et AZ-07 en positif, AZ-19, AZ-20.
+
+Si Azure refuse le serveur SQL (« Provisioning is restricted in this region »), choisir une autre région : `TF_VAR_sql_region=francecentral`.
+
+Attendre 5 à 10 minutes après la création. À vérifier à la main :
+
+- **AZ-06, AZ-07** : comparer avec la page « Contrôle d'accès (IAM) » de l'abonnement.
+- **AZ-09, AZ-10** : signalés sur un abonnement neuf, sauf export du journal ou Defender déjà actifs.
+- **AZ-19, AZ-20** : demandent des semaines d'usage réel. À essayer sur un abonnement qui travaille.
+- **Coûts** : la facture arrive avec un délai. Le premier jour, le statut attendu est `estimated` ou `unavailable`. Relancer le lendemain, avant destruction, pour voir `billed`.
+
 ## 🎯 Scénarios de Détection Testés
 
 ### Batch 1
@@ -276,6 +313,7 @@ terraform/
 ├── variables.tf     # Variables globales
 ├── outputs.tf       # Outputs (IDs, noms)
 ├── batch1.tf        # Ressources Batch 1
+├── batch5.tf        # Contrôles CutCosts AZ-01 à AZ-18
 └── versions.tf      # Versions Terraform/providers
 ```
 

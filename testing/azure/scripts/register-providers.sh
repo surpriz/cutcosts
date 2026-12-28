@@ -13,11 +13,14 @@ echo "Register Azure Resource Providers"
 echo "=========================================="
 echo ""
 
-# Required Resource Providers for Batch 1
+# Required Resource Providers for Batch 1 and Batch 5
 PROVIDERS=(
     "Microsoft.Compute"
     "Microsoft.Network"
     "Microsoft.Storage"
+    # Batch 5
+    "Microsoft.Sql"
+    "Microsoft.ContainerInstance"
 )
 
 echo "This script will register the following Resource Providers:"

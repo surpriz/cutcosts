@@ -534,6 +534,7 @@
     "incomplete": "{count, plural, one {Scan complete, except for # check} other {Scan complete, except for # checks}}",
     "resultsStand": "The other results are valid. Nothing is concluded from what could not be checked.",
     "denied": "AWS refused a read: the CutCosts role does not have a permission it needs.",
+    "deniedAzure": "Azure refused a read. The CutCosts role may have been changed or removed. Connect the subscription again to restore it.",
     "roleUpdate": {
       "title": "Update the CutCosts role to run {controls}",
       "why": "This check needs a permission added to our template after you connected. It found nothing because it did not run.",
