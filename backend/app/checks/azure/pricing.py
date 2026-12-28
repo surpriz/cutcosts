@@ -20,7 +20,7 @@ import httpx
 
 from app.checks.azure.client import AzureCaller, retry_delay
 from app.checks.engine.base import CheckFailedError
-from app.domain.money import Money
+from app.domain.money import DEFAULT_DISPLAY_CURRENCY, Money
 
 COST_API_VERSION = "2023-11-01"
 RETAIL_URL = "https://prices.azure.com/api/retail/prices"
@@ -75,7 +75,10 @@ def _column(names: list[str], *wanted: str) -> int:
 
 
 async def read_total(azure: AzureCaller, first: date, last: date) -> Money | None:
-    """Total cost of the subscription, or None when it is empty or unreadable."""
+    """Total cost of the subscription, or None when it cannot be read.
+
+    Azure answers without any row when nothing was billed: that is a known zero.
+    """
     answer = await _query_cost(azure, first, last, [])
     names = [str(column.get("name")) for column in answer.get("columns") or []]
     try:
@@ -83,6 +86,8 @@ async def read_total(azure: AzureCaller, first: date, last: date) -> Money | Non
         rows = [Money(Decimal(str(r[amount])), str(r[currency])) for r in answer["rows"]]
     except (StopIteration, InvalidOperation, ValueError, IndexError):
         return None
+    if not rows:
+        return Money.zero(DEFAULT_DISPLAY_CURRENCY)  # zero in every currency
     # Several currencies: no single amount is the bill.
     return rows[0] if len(rows) == 1 else None
 

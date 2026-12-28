@@ -78,7 +78,8 @@ async def read_azure_bill(session: AzureSession, month: date) -> Money | None:
     """Bill of ``month``, or None when Azure does not give a usable amount.
 
     Usage and purchases of the subscription, before tax and credits. The whole
-    subscription, even when the scan is limited to some resource groups.
+    subscription, even when the scan is limited to some resource groups. Zero is
+    a usable amount: a new subscription must not hide the bills of the others.
     """
     end = (month + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     try:
@@ -86,7 +87,7 @@ async def read_azure_bill(session: AzureSession, month: date) -> Money | None:
     except CheckFailedError as exc:
         logger.warning("cloud_bill.unavailable", error=exc.code)
         return None
-    return bill if bill is not None and bill.amount > 0 else None
+    return bill if bill is not None and bill.amount >= 0 else None
 
 
 async def refresh_bill(
