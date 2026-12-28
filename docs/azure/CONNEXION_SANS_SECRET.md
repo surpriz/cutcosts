@@ -1,6 +1,6 @@
 # Connexion Azure sans secret client (V1-10, partie 1)
 
-Statut : validée et codée le 27/12/2026. Rien n'a encore été essayé sur un vrai tenant. Exploitation : `infra/azure/README.md`.
+Statut : validée et codée le 27/12/2026. Validée sur un vrai abonnement le 28/12/2026 (résultats dans le README). Exploitation : `infra/azure/README.md`.
 
 ## But
 
@@ -103,11 +103,6 @@ Connexion commencée, consentement reçu, compte connecté (avec la durée), vé
 - `legacy_keys` : mêmes identifiants qu'avant, scan inchangé.
 - Appels interdits jamais émis en `app_consent`.
 
-## À vérifier sur un vrai tenant avant réouverture
+## Essais réels
 
-1. L'ID du principal est lisible dans le jeton de l'application (sinon, le client le colle).
-2. Le portail charge notre modèle et déploie rôle et attribution en une fois.
-3. Le rôle suffit au scanner, et les journaux et images sont bien refusés.
-4. Délai réel après déploiement et après révocation.
-
-Il faut pour cela un tenant Entra CutCosts avec l'application enregistrée, et un second tenant avec un abonnement de test. La vérification d'éditeur Microsoft est à prévoir avant l'ouverture au public.
+Résultats et points restants avant la production : `infra/azure/README.md`, section « Before opening Azure ».

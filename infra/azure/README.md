@@ -1,6 +1,6 @@
 # Azure connection without a customer secret (V1-10)
 
-Azure stays closed in `ENABLED_PROVIDERS` until the checks at the end of this page are done.
+Azure stays closed in production until the remaining checks at the end of this page are done. Staging has it open.
 
 ## How it works
 
@@ -59,14 +59,22 @@ It opens every connected subscription, read-only.
 
 ## Before opening Azure
 
-Nothing here has run against a real tenant yet. With a CutCosts tenant and a second tenant holding a test subscription, check that:
+Tested on staging against a real subscription on 28/12/2026:
 
-- the consent page (opened on the tenant of the subscription, found from the public sign-in address Azure returns) works with the `openid` scope alone and creates the application in the customer tenant;
-- the sign-in token holds the object id of the application (`oid`);
-- the portal loads the filled template (CORS) and creates the role and its assignment in one deployment;
-- `description` comes back on the role assignment;
-- the scanner works with this role, while a Log Analytics query and an image pull are refused;
-- how long access takes to start after the deployment, and to stop after the role is removed.
+| Check | Result |
+| --- | --- |
+| Consent with the `openid` scope alone, by an administrator with a personal Microsoft account | Works, on the page of the subscription's own tenant |
+| Portal loads the filled template, creates the role and its assignment | Works in one deployment |
+| Object id read from the token, code read back from the assignment | Works, account connected about a minute after the deployment |
+| Scan of two regions on an almost empty subscription | 4 min 14 s, names the checks it leaves out |
+| Exclusions enforced (deployment history) | List comes back empty, reading one deployment is refused (403) |
+| Role assignment removed | Next scan refused before any read, account in error |
+
+Still to check before opening:
+
+- a customer in **another tenant** than the CutCosts application (the test used the same one);
+- a Log Analytics query and an image pull are refused. Only the deployment history was tried: the exclusions work the same way, but these two were not exercised;
+- the Azure checks that fail quietly are fixed (see the backlog).
 
 Then: rewrite `security.connection` in the messages (it still says that Azure connects with a secret), and set `ENABLED_PROVIDERS=aws,azure` in `.env.prod`. The production build reads the same value for the frontend.
 
