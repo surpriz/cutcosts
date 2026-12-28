@@ -2,11 +2,13 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { formatMoney } from "@/lib/money";
+import { useResourceTypeName } from "@/lib/useResourceTypeName";
 import type { ActionPage } from "@/types/actions";
 
 /** Possible saving by type of resource. Same content on every plan. */
 export function SavingsByType({ page }: { page: ActionPage }) {
   const t = useTranslations("priorityActions.byType");
+  const typeName = useResourceTypeName();
   const locale = useLocale();
   if (page.saving_by_resource_type.length === 0) return null;
 
@@ -17,7 +19,7 @@ export function SavingsByType({ page }: { page: ActionPage }) {
         {page.saving_by_resource_type.map((line) => (
           <li key={line.resource_type} className="flex justify-between gap-4 py-2 text-sm">
             <span className="text-gray-700">
-              {line.resource_type.replace(/_/g, " ")} · {t("findings", { count: line.findings })}
+              {typeName(line.resource_type)} · {t("findings", { count: line.findings })}
             </span>
             <span className="font-semibold text-gray-900">
               {line.monthly_saving === null

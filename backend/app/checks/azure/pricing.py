@@ -142,6 +142,14 @@ class CostBook:
                 billed[key] = billed[key] + money if key in billed else money
         return {key: money for key, money in billed.items() if key and key not in mixed}
 
+    async def billing_currency(self, azure: AzureCaller) -> str | None:
+        """Currency Azure bills the subscription in, None when the bill cannot tell.
+
+        Read from the same query as the costs: no extra call.
+        """
+        currencies = {money.currency for money in (await self._load_bill(azure)).values()}
+        return currencies.pop() if len(currencies) == 1 else None
+
     async def billed(self, azure: AzureCaller, resource_id: str) -> CostEstimate:
         """What the resource was billed over the last 30 days."""
         money = (await self._load_bill(azure)).get(resource_id.lower())

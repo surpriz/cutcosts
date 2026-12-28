@@ -1,4 +1,5 @@
 import { Sparkles, DollarSign, Zap, Shield } from "lucide-react";
+import { isProviderEnabled } from "@/lib/providers";
 import { useTranslations } from "next-intl";
 
 interface WelcomeStepProps {
@@ -29,7 +30,7 @@ export function WelcomeStep({ onNext, onDismissPermanently }: WelcomeStepProps) 
     {
       icon: Shield,
       title: t("readOnly.title"),
-      description: t("readOnly.description"),
+      description: t(isProviderEnabled("azure") ? "readOnly.descriptionAzure" : "readOnly.description"),
       gradient: "from-blue-600 to-purple-600",
     },
   ];

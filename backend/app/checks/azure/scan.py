@@ -5,7 +5,8 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.checks.azure  # noqa: F401 - registers the Azure controls
-from app.checks.azure.client import AzureSession
+from app.checks.azure.client import AzureCaller, AzureSession
+from app.checks.azure.pricing import CostBook
 from app.checks.engine.base import ENGINE_VERSION, CheckContext
 from app.checks.engine.registry import CheckRegistry, registry
 from app.checks.engine.runner import (
@@ -53,15 +54,23 @@ async def run_azure_controls(
                 ControlRun(c.spec.id, ControlRunStatus.FAILED, error=reason) for c in azure_checks
             ]
         )
+    costs = CostBook(account.billing_currency or "USD", transport=session.transport)
     context = CheckContext(
         organization_id=account.organization_id,
         cloud_account_id=account.id,
         provider="azure",
         account_identifier=session.subscription_id,
         account_name=account.account_name,
-        billing_currency=account.billing_currency or "USD",
+        billing_currency=costs.currency,
         client_id=account.client_id,
         scan_id=scan.id,
         session=session,
+        shared={"azure.costs": costs},
     )
-    return await run_checks(db, context, azure_checks, fx, timer=timer, on_control=on_control)
+    result = await run_checks(db, context, azure_checks, fx, timer=timer, on_control=on_control)
+    # Last: Azure can slow this query down, and it must not delay the first finding.
+    # A billed cost already carries its own currency.
+    currency = await costs.billing_currency(AzureCaller("billing-currency", session))
+    if currency:
+        account.billing_currency = currency
+    return result

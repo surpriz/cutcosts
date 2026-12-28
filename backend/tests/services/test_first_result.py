@@ -62,6 +62,34 @@ async def test_timeline_goes_from_sign_up_to_first_display(db_session: AsyncSess
     assert timeline.seconds_between("role_issued_at", "connected_at") == 120
 
 
+async def test_azure_is_measured_on_its_own_scan(db_session: AsyncSession) -> None:
+    tenant = await make_tenant(db_session, "a@example.com")
+    azure = CloudAccount(
+        user_id=tenant.user.id,
+        organization_id=tenant.organization.id,
+        provider="azure",
+        account_name="azure",
+        account_identifier="sub",
+        connection_method="app_consent",
+    )
+    db_session.add(azure)
+    await db_session.flush()
+    db_session.add_all(
+        [
+            Scan(cloud_account_id=tenant.account.id, created_at=_at(1), first_finding_at=_at(9)),
+            _log(tenant, audit.ACCOUNT_CONSENT_REQUESTED, 10, str(azure.id)),
+            _log(tenant, audit.ACCOUNT_CONNECTED, 14, str(azure.id)),
+            Scan(cloud_account_id=azure.id, created_at=_at(15), first_finding_at=_at(15.5)),
+        ]
+    )
+    await db_session.commit()
+
+    timeline = await first_result_timeline(db_session, tenant.organization.id, "azure")
+
+    assert timeline.seconds_between("role_issued_at", "connected_at") == 240
+    assert timeline.seconds_between("scan_requested_at", "first_finding_at") == 30
+
+
 async def test_missing_milestones_are_not_estimated(db_session: AsyncSession) -> None:
     tenant = await make_tenant(db_session, "a@example.com")
     db_session.add(Scan(cloud_account_id=tenant.account.id, completed_at=_at(9)))

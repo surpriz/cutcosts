@@ -30,6 +30,7 @@ const correct = findingsAPI.correctResource as jest.Mock;
 const paid: FindingDetail = {
   id: "f1",
   cloud_account_id: "a1",
+  provider: "aws",
   resource_pk: "r1",
   resource_type: "ebs_volume",
   control_id: "AWS-14",
@@ -63,6 +64,7 @@ const paid: FindingDetail = {
 const free: FindingPreview = {
   id: "f1",
   cloud_account_id: "a1",
+  provider: "aws",
   resource_type: "ebs_volume",
   control_id: "AWS-14",
   title_en: "Unattached EBS volume",
@@ -317,7 +319,7 @@ describe("Priority actions page", () => {
     show(<FindingsPage />, "fr");
 
     expect(await screen.findByText(/^Dont 300\s€\/mois gaspillés/)).toBeInTheDocument();
-    expect(screen.getByText("ebs volume · 2 constats")).toBeInTheDocument();
+    expect(screen.getByText("Volume EBS · 2 constats")).toBeInTheDocument();
     expect(screen.getByText(/^112,00\s€\/mois$/)).toBeInTheDocument();
   });
 

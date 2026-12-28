@@ -33,12 +33,15 @@
       "goToSetup": "Go to Account Setup",
       "later": "I'll Do This Later",
       "securityNote": "CutCosts connects to AWS through a read-only role. No access key is asked for or stored.",
-      "moreProvidersSoon": "Azure and Google Cloud are coming back with a connection that stores no secret."
+      "moreProvidersSoon": "Azure and Google Cloud are coming back with a connection that stores no secret.",
+      "securityNoteAzure": "CutCosts connects through a read-only access that you create and can remove. No access key or secret is asked for.",
+      "moreProvidersSoonAzure": "Google Cloud is coming back with a connection that stores no secret."
     },
     "welcome": {
       "readOnly": {
         "title": "Read-only",
-        "description": "On AWS, CutCosts connects through a role that cannot create, change or delete any of your resources"
+        "description": "On AWS, CutCosts connects through a role that cannot create, change or delete any of your resources",
+        "descriptionAzure": "CutCosts connects through a role that cannot create, change or delete any of your resources"
       }
     },
     "runScan": {
@@ -341,13 +344,17 @@
     "metaDescription": "What CutCosts reads in your cloud, what it stores, where it is hosted and for how long.",
     "title": "Security & data",
     "intro": "What CutCosts reads in your cloud, what it stores, where, and for how long. This page describes the product as it works today, not as it will.",
-    "lastUpdated": "Last updated: 27 December 2026",
+    "lastUpdated": "Last updated: 28 December 2026",
     "connection": {
       "title": "How CutCosts connects to your cloud",
       "current": "You connect an AWS account by creating, in one click, a read-only IAM role that CutCosts assumes with an External ID unique to your account. No access key is asked for. Azure, Microsoft 365 and Google Cloud accounts connect with an application secret or a service account key.",
       "stored": "AWS accounts connected before the role existed, and Azure, Microsoft 365 and Google Cloud accounts, still have their keys or secrets stored in our database, encrypted with Fernet (AES-128 and HMAC-SHA256), because the scanner needs them to run. For an AWS account connected by role, nothing secret is stored.",
       "frozen": "New Azure, Microsoft 365 and Google Cloud connections are paused until they can work without a stored secret. Accounts already connected are still scanned.",
-      "revoke": "You can cut access at any time by deleting the CutCosts CloudFormation stack in your AWS account (or the access key, for older connections), or the secret at your provider. Deleting the cloud account in CutCosts also deletes its stored keys."
+      "revoke": "You can cut access at any time by deleting the CutCosts CloudFormation stack in your AWS account (or the access key, for older connections), or the secret at your provider. Deleting the cloud account in CutCosts also deletes its stored keys.",
+      "currentAzure": "You connect an AWS account by creating, in one click, a read-only IAM role that CutCosts assumes with an External ID unique to your account. You connect an Azure subscription by accepting the CutCosts application in your Microsoft Entra tenant, then deploying a read-only role for it. No access key or application secret is asked for: on Azure, CutCosts signs in with its own certificate, and checks before each scan that the role carries the code of your account.",
+      "storedAzure": "AWS and Azure accounts connected before these roles existed, and Microsoft 365 and Google Cloud accounts, still have their keys or secrets stored in our database, encrypted with Fernet (AES-128 and HMAC-SHA256), because the scanner needs them to run. For an account connected by role, nothing secret is stored. When you reconnect an older Azure account by role, its secret is erased from the database as soon as the new role is verified.",
+      "frozenAzure": "New Microsoft 365 and Google Cloud connections are paused until they can work without a stored secret. Accounts already connected are still scanned.",
+      "revokeAzure": "You can cut access at any time: delete the CutCosts CloudFormation stack in your AWS account, or remove the CutCosts line under Access control (IAM) in your Azure subscription. For older connections, delete the access key or the secret at your provider. Deleting the cloud account in CutCosts also deletes its stored keys."
     },
     "permissions": {
       "title": "Permissions requested on AWS",
@@ -365,7 +372,9 @@
       "azureTitle": "Azure: the role you deploy",
       "azureIntro": "CutCosts gets one custom role on the subscription: every configuration read, minus the operations below. It has no write action and no access to stored data.",
       "azureExcluded": "Operations left out",
-      "otherProvidersOpen": "Permissions for Microsoft 365 and Google Cloud will be published here before new connections reopen."
+      "otherProvidersOpen": "Permissions for Microsoft 365 and Google Cloud will be published here before new connections reopen.",
+      "titleAzure": "Permissions requested on AWS and Azure",
+      "configValuesAzure": "On Azure too, some allowed reads can return a value typed in clear text. CutCosts looks for passwords in the variables of your containers, and keeps the name of the variable, never its value."
     },
     "hosting": {
       "title": "Where your data is hosted",
@@ -380,7 +389,7 @@
     "stored": {
       "title": "What we store",
       "account": "Your account: email address, name, and a password hash (or your Google sign-in identifier).",
-      "cloudAccounts": "Your cloud accounts: provider, account ID, and either the role ARN and its External ID, or the encrypted keys described above.",
+      "cloudAccounts": "Your cloud accounts: provider, account ID and billing currency. Then, depending on the connection: the role ARN and its External ID (AWS), the tenant ID, the object ID of the CutCosts application and the connection code (Azure), or the encrypted keys described above.",
       "resources": "Scan results: resource type, ID, name, region, tags, configuration, usage metrics and estimated cost.",
       "findings": "Findings and scan history, so you can follow what was fixed.",
       "chat": "Your conversations with the assistant, if you use it.",
@@ -644,7 +653,7 @@
       },
       "security": {
         "title": "Your security settings",
-        "body": "Access rights, encryption, network rules and Microsoft Defender for Cloud recommendations."
+        "body": "Access rights, encryption, network rules, and which Microsoft Defender for Cloud plans are on."
       },
       "costs": {
         "title": "Your Azure costs and usage metrics",
@@ -725,7 +734,10 @@
       "missing": "This page opens after the Microsoft consent.",
       "back": "Back to cloud accounts"
     },
-    "subscriptionUnknown": "Azure does not know this subscription. Check that you copied the Subscription ID, not the Tenant ID."
+    "subscriptionUnknown": "Azure does not know this subscription. Check that you copied the Subscription ID, not the Tenant ID.",
+    "legacyNote": "Connected with an application secret (old method). Reconnect it with a read-only role: your history stays, and the stored secret is erased.",
+    "reconnect": "Reconnect without a secret",
+    "reconnected": "Subscription reconnected. The secret CutCosts had stored is erased. Delete it on Microsoft's side too: Microsoft Entra ID, App registrations, the application you had created for CutCosts."
   },
   "inventory": {
     "pendingTitle": "Listing your resources…",
@@ -734,7 +746,7 @@
     "emptyTitle": "No resource listed yet",
     "emptyBody": "Run a scan of this account to list its resources and what they cost.",
     "scan": "Go to scans",
-    "bill": "Billed by AWS in {month}",
+    "bill": "Billed by {provider} in {month}",
     "billNote": "Before tax. Listed resources never add up to it: some services are billed without a resource to show.",
     "notMeasured": "Saving not measured"
   },
@@ -766,5 +778,43 @@
     "title": "Delete the scan history?",
     "message": "This deletes every scan and its inventory, for good. Your priority actions, savings and score stay: they come from your cloud account, and the next scan updates them. To erase everything, delete the cloud account.",
     "confirm": "Delete the scans"
+  },
+  "resourceTypes": {
+    "account": "Whole account",
+    "ebs_volume": "EBS volume",
+    "ebs_snapshot": "EBS snapshot",
+    "ec2_instance": "EC2 instance",
+    "elastic_ip": "Elastic IP",
+    "load_balancer": "Load balancer",
+    "rds_instance": "RDS database",
+    "rds_snapshot": "RDS snapshot",
+    "rds_cluster_snapshot": "RDS cluster snapshot",
+    "s3_bucket": "S3 bucket",
+    "security_group": "Security group",
+    "iam_user": "IAM user",
+    "iam_access_key": "IAM access key",
+    "lambda_function": "Lambda function",
+    "route53_record": "Route 53 record",
+    "ecs_service": "ECS service",
+    "eks_nodegroup": "EKS node group",
+    "savings_plan": "Savings Plan",
+    "reserved_instances": "Reserved instances",
+    "azure_disk": "Managed disk",
+    "azure_snapshot": "Disk snapshot",
+    "azure_vm": "Virtual machine",
+    "azure_public_ip": "Public IP address",
+    "azure_load_balancer": "Azure load balancer",
+    "azure_dns_record": "Azure DNS record",
+    "storage_account": "Storage account",
+    "network_security_group": "Network security group",
+    "sql_server": "Azure SQL server",
+    "sql_database": "Azure SQL database",
+    "postgresql_server": "PostgreSQL server",
+    "mysql_server": "MySQL server",
+    "container_app": "Container app",
+    "container_app_job": "Container app job",
+    "container_instance": "Container instance",
+    "role_assignment": "Role assignment",
+    "reservation_offer": "Reservation"
   }
 }

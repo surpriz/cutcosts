@@ -3,7 +3,7 @@
 The only place that creates demo data. Everything it writes belongs to one
 organization flagged ``is_demo``; the database refuses a demo row without the
 flag, and a real row inside the demo organization. No cloud API is called:
-the AWS account, its resources and its bill are made up.
+the AWS account, the Azure subscription, their resources and bills are made up.
 
     export DEMO_USER_PASSWORD=...            # never on the command line
     python scripts/seed_demo.py              # create; refuses if it exists
@@ -26,6 +26,7 @@ import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -39,6 +40,16 @@ from app.checks.aws.iam import ConsoleUserWithoutMfaCheck  # noqa: E402
 from app.checks.aws.legacy_adapter import adapt_aws_orphans  # noqa: E402
 from app.checks.aws.s3_public import PublicS3Bucket  # noqa: E402
 from app.checks.aws.security_groups import OpenDatabasePort  # noqa: E402
+from app.checks.azure import fix_guidance as azure_guidance  # noqa: E402
+from app.checks.azure.common import resource_ref  # noqa: E402
+from app.checks.azure.disk_exports import DiskExportLink  # noqa: E402
+from app.checks.azure.finops import (  # noqa: E402
+    UNATTACHED_DISK,
+    UNDERUSED_VM,
+    UNUSED_PUBLIC_IP,
+)
+from app.checks.azure.storage import PublicBlobContainer  # noqa: E402
+from app.checks.azure.vm_sizing import Usage, VmSize  # noqa: E402
 from app.checks.engine import (  # noqa: E402
     CheckContext,
     ControlSpec,
@@ -81,6 +92,11 @@ ACCOUNT_ID = "123456789012"  # the example account id of the AWS documentation
 REGION = "eu-west-3"
 MONTHLY_BILL = Decimal("8400")
 CURRENCY = "USD"
+AZURE_ACCOUNT_NAME = "Demo subscription"
+AZURE_SUBSCRIPTION = "00000000-0000-4000-8000-000000000000"
+AZURE_REGION = "francecentral"
+AZURE_MONTHLY_BILL = Decimal("3100")
+AZURE_CURRENCY = "EUR"
 
 _PROD = {"Environment": "production", "Owner": "platform@acme.example"}
 _STAGING = {"Environment": "staging", "Owner": "data@acme.example"}
@@ -316,6 +332,175 @@ async def _create_tenant(
     return user, client, account
 
 
+def _azure_item(kind: str, name: str, tags: dict[str, str]) -> dict[str, Any]:
+    """A resource as Azure lists it."""
+    return {
+        "id": (
+            f"/subscriptions/{AZURE_SUBSCRIPTION}/resourceGroups/rg-demo/providers/{kind}/{name}"
+        ),
+        "name": name,
+        "location": AZURE_REGION,
+        "tags": tags,
+    }
+
+
+def _azure_drafts() -> list[tuple[ControlSpec, FindingDraft]]:
+    """Waste and flaws of the made-up subscription, billed in euros."""
+    disk = _azure_item("Microsoft.Compute/disks", "crm-old-data", _PROD)
+    machine = _azure_item("Microsoft.Compute/virtualMachines", "erp-batch", _PROD)
+    address = _azure_item("Microsoft.Network/publicIPAddresses", "ip-old-gateway", _STAGING)
+    storage = _azure_item("Microsoft.Storage/storageAccounts", "acmedemomedia", _PROD)
+    zero = Money.zero(AZURE_CURRENCY)
+    disk_cost = Money(Decimal("124.50"), AZURE_CURRENCY)
+    address_cost = Money(Decimal("3.40"), AZURE_CURRENCY)
+    return [
+        (
+            UNATTACHED_DISK,
+            FindingDraft(
+                resource_ref(disk, "azure_disk"),
+                disk_cost,
+                disk_cost,
+                {"disk_state": "Unattached", "size_gb": 1024, "sku": "Premium_LRS"},
+                azure_guidance.unattached_disk(disk, AZURE_SUBSCRIPTION, None),
+            ),
+        ),
+        (
+            # Same disk: deleting it closes this flaw too.
+            DiskExportLink.spec,
+            FindingDraft(
+                resource_ref(disk, "azure_disk"),
+                disk_cost,
+                zero,
+                {"disk_state": "ActiveSAS"},
+                FixGuidance(
+                    summary_en="Revoke the download link of disk crm-old-data.",
+                    summary_fr="Révoquer le lien de téléchargement du disque crm-old-data.",
+                    why_en="Anyone who holds this link copies all the data without signing in.",
+                    why_fr="Quiconque détient ce lien copie toutes les données sans se connecter.",
+                    cli=(
+                        "az disk revoke-access --name crm-old-data --resource-group rg-demo "
+                        f"--subscription {AZURE_SUBSCRIPTION}"
+                    ),
+                    downtime_risk=DowntimeRisk.LOW,
+                    reversible=True,
+                ),
+            ),
+        ),
+        (
+            UNDERUSED_VM,
+            FindingDraft(
+                resource_ref(machine, "azure_vm"),
+                Money(Decimal("302.00"), AZURE_CURRENCY),
+                Money(Decimal("151.00"), AZURE_CURRENCY),
+                {"average_cpu": 6.1, "peak_cpu": 24.0},
+                azure_guidance.underused_vm(
+                    machine,
+                    AZURE_SUBSCRIPTION,
+                    VmSize("Standard_D8s_v5", 8, 32, 16, 4),
+                    VmSize("Standard_D4s_v5", 4, 16, 8, 2),
+                    Usage(hours=720, average_cpu=6.1, peak_cpu=24.0, lowest_free_memory_gb=21.0),
+                ),
+            ),
+        ),
+        (
+            UNUSED_PUBLIC_IP,
+            FindingDraft(
+                resource_ref(address, "azure_public_ip"),
+                address_cost,
+                address_cost,
+                {"ip_address": "192.0.2.20", "sku": "Standard", "allocation": "Static"},
+                azure_guidance.unused_public_ip(address, AZURE_SUBSCRIPTION, "192.0.2.20"),
+            ),
+        ),
+        (
+            PublicBlobContainer.spec,
+            FindingDraft(
+                resource_ref(storage, "storage_account"),
+                zero,
+                zero,
+                {"public_containers": ["exports"]},
+                FixGuidance(
+                    summary_en="Block public access on the storage account acmedemomedia.",
+                    summary_fr="Bloquer l'accès public au compte de stockage acmedemomedia.",
+                    why_en="Anyone on the Internet can read the container exports.",
+                    why_fr="N'importe qui sur Internet peut lire le conteneur exports.",
+                    cli=(
+                        "az storage account update --name acmedemomedia --resource-group rg-demo "
+                        f"--subscription {AZURE_SUBSCRIPTION} --allow-blob-public-access false"
+                    ),
+                    downtime_risk=DowntimeRisk.LOW,
+                    reversible=True,
+                ),
+            ),
+        ),
+    ]
+
+
+async def _add_azure(
+    db: AsyncSession, user: User, client: ManagedClient, fx: FxRates, now: datetime
+) -> None:
+    """A second account on another cloud, in another currency. Flushes."""
+    account = CloudAccount(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        organization_id=client.organization_id,
+        client_id=client.id,
+        is_demo=True,
+        provider="azure",
+        account_name=AZURE_ACCOUNT_NAME,
+        account_identifier=AZURE_SUBSCRIPTION,
+        connection_method=ConnectionMethod.APP_CONSENT.value,
+        connection_status=ConnectionStatus.CONNECTED.value,
+        billing_currency=AZURE_CURRENCY,
+        regions=[AZURE_REGION],
+        is_active=True,
+        scheduled_scan_enabled=False,
+        last_scan_at=now,
+    )
+    db.add(account)
+    await db.flush()
+
+    drafts = _azure_drafts()
+    waste = [
+        OrphanResourceData(
+            draft.resource.resource_type,
+            draft.resource.resource_id,
+            draft.resource.name,
+            AZURE_REGION,
+            float(draft.monthly_saving.amount),
+            {"tags": draft.resource.tags},
+        )
+        for _, draft in drafts
+        if draft.monthly_saving.amount > 0
+    ]
+    scan = await _create_scan(db, account, waste, now)
+    context = CheckContext(
+        organization_id=account.organization_id,
+        cloud_account_id=account.id,
+        provider="azure",
+        account_identifier=AZURE_SUBSCRIPTION,
+        account_name=AZURE_ACCOUNT_NAME,
+        billing_currency=AZURE_CURRENCY,
+        client_id=client.id,
+        scan_id=scan.id,
+        is_demo=True,
+    )
+    await sync_control_specs(db, (spec for spec, _ in drafts))
+    for spec, draft in drafts:
+        await persist_drafts(db, context, spec, [draft], fx, now)
+    db.add(
+        CloudBill(
+            organization_id=account.organization_id,
+            cloud_account_id=account.id,
+            month=last_closed_month(now.date()),
+            amount=AZURE_MONTHLY_BILL,
+            currency=AZURE_CURRENCY,
+            fetched_at=now,
+        )
+    )
+    await db.flush()
+
+
 async def _create_scan(
     db: AsyncSession, account: CloudAccount, orphans: list[OrphanResourceData], at: datetime
 ) -> Scan:
@@ -463,6 +648,7 @@ async def _build(
         )
     )
     await db.flush()
+    await _add_azure(db, user, client, fx, current)
     await store_health_score(db, client, fx, current)
 
     organization = await db.get(Organization, account.organization_id)

@@ -150,6 +150,7 @@ export default function AccountsPage() {
 
 function AccountCard({ account, onEdit, onDelete, onFinishSetup }: any) {
   const tRole = useTranslations("awsRole");
+  const tAzure = useTranslations("azureConnect");
   const roleNotReady =
     connectsWithoutKeys(account) && account.connection_status !== "connected";
   const providerColors: any = {
@@ -209,6 +210,19 @@ function AccountCard({ account, onEdit, onDelete, onFinishSetup }: any) {
           {account.provider === "aws" && account.connection_method === "legacy_keys" && (
             <p className="mt-2 text-xs text-amber-700">{tRole("legacyKeysNote")}</p>
           )}
+          {account.provider === "azure" &&
+            account.connection_method === "legacy_keys" &&
+            isProviderEnabled("azure") && (
+              <div className="mt-3 space-y-1">
+                <p className="text-xs text-amber-700">{tAzure("legacyNote")}</p>
+                <button
+                  onClick={onFinishSetup}
+                  className="text-sm font-medium text-blue-600 hover:underline"
+                >
+                  {tAzure("reconnect")}
+                </button>
+              </div>
+            )}
         </div>
         <div className="flex gap-2">
           <button

@@ -15,6 +15,8 @@ export type ActionType = "delete" | "optimize" | "secure" | "defend";
 interface FindingCommon {
   id: string;
   cloud_account_id: string;
+  /** Cloud of the resource: "aws", "azure"… */
+  provider: string;
   resource_type: string;
   control_id: string;
   title_en: string;
