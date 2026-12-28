@@ -62,7 +62,16 @@ def _total(points: list[dict[str, Any]]) -> float:
 
 
 def _mean(points: list[dict[str, Any]]) -> float:
-    return sum(point.get("Average", 0.0) for point in points) / len(points) if points else 0.0
+    """Average over the whole window.
+
+    The points do not cover the same time (see ``_total``): each one counts for
+    the samples it holds. Otherwise the result moves with the hour of the scan.
+    """
+    weights = [point.get("SampleCount", 1.0) for point in points]
+    if not sum(weights):
+        return 0.0
+    values = (point.get("Average", 0.0) * weight for point, weight in zip(points, weights))
+    return float(sum(values) / sum(weights))
 
 
 class AWSInventoryScanner:
@@ -1527,7 +1536,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,  # 1 day
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 datapoints = response.get("Datapoints", [])
@@ -1561,7 +1570,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 datapoints = response.get("Datapoints", [])
@@ -1592,7 +1601,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 datapoints = response.get("Datapoints", [])
@@ -1621,7 +1630,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 datapoints = response.get("Datapoints", [])
@@ -1671,7 +1680,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 size_datapoints = size_response.get("Datapoints", [])
@@ -1689,7 +1698,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 count_datapoints = count_response.get("Datapoints", [])
@@ -1732,7 +1741,7 @@ class AWSInventoryScanner:
             StartTime=now - timedelta(days=14),
             EndTime=now,
             Period=86400,
-            Statistics=["Average"],
+            Statistics=["Average", "SampleCount"],
         )
         return _mean(capacity.get("Datapoints", [])) * float(price or 0) * HOURS_PER_MONTH
 
@@ -2520,7 +2529,7 @@ class AWSInventoryScanner:
                                             StartTime=start_time,
                                             EndTime=end_time,
                                             Period=86400,  # 1 day
-                                            Statistics=["Average"],
+                                            Statistics=["Average", "SampleCount"],
                                         )
 
                                         datapoints = cpu_response.get("Datapoints", [])
@@ -2924,15 +2933,14 @@ class AWSInventoryScanner:
                                         StartTime=start_time,
                                         EndTime=end_time,
                                         Period=2592000,  # 30 days
-                                        Statistics=["Average"],
+                                        Statistics=["Average", "SampleCount"],
                                     )
 
                                     datapoints = duration_response.get("Datapoints", [])
                                     if datapoints:
                                         avg_duration_ms = _mean(datapoints)
                                 except Exception:
-                                    # Fallback to a reasonable default
-                                    avg_duration_ms = 100.0
+                                    avg_duration_ms = 0.0  # unknown: never made up
 
                                 # Calculate monthly cost
                                 monthly_cost = self._calculate_lambda_monthly_cost(
@@ -3306,7 +3314,7 @@ class AWSInventoryScanner:
                                         StartTime=start_time,
                                         EndTime=end_time,
                                         Period=1209600,  # 14 days
-                                        Statistics=["Average"],
+                                        Statistics=["Average", "SampleCount"],
                                     )
 
                                     datapoints = read_response.get("Datapoints", [])
@@ -3327,7 +3335,7 @@ class AWSInventoryScanner:
                                         StartTime=start_time,
                                         EndTime=end_time,
                                         Period=1209600,  # 14 days
-                                        Statistics=["Average"],
+                                        Statistics=["Average", "SampleCount"],
                                     )
 
                                     datapoints = write_response.get("Datapoints", [])
@@ -3584,7 +3592,7 @@ class AWSInventoryScanner:
                                                 StartTime=start_time,
                                                 EndTime=end_time,
                                                 Period=604800,  # 7 days
-                                                Statistics=["Average"],
+                                                Statistics=["Average", "SampleCount"],
                                             )
 
                                             datapoints = cpu_response.get("Datapoints", [])
@@ -3605,7 +3613,7 @@ class AWSInventoryScanner:
                                                 StartTime=start_time,
                                                 EndTime=end_time,
                                                 Period=604800,  # 7 days
-                                                Statistics=["Average"],
+                                                Statistics=["Average", "SampleCount"],
                                             )
 
                                             datapoints = memory_response.get("Datapoints", [])
@@ -4062,7 +4070,7 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             cpu_utilization = (
                                 _mean(cpu_response["Datapoints"])
@@ -4081,7 +4089,7 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             jvm_memory_pressure = (
                                 _mean(jvm_response["Datapoints"])
@@ -4100,7 +4108,7 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             free_storage_mb = (
                                 _mean(storage_response["Datapoints"])
@@ -5110,7 +5118,7 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             error_rate_4xx = (
                                 _mean(error_4xx_response["Datapoints"])
@@ -5129,7 +5137,7 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             error_rate_5xx = (
                                 _mean(error_5xx_response["Datapoints"])
@@ -5148,7 +5156,7 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             origin_latency_ms = (
                                 _mean(origin_latency_response["Datapoints"])
@@ -5466,7 +5474,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
 
                                 datapoints = cpu_response.get("Datapoints", [])
@@ -5486,7 +5494,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
 
                                 datapoints = memory_response.get("Datapoints", [])
@@ -6164,7 +6172,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = conn_response.get("Datapoints", [])
                                 if datapoints:
@@ -6811,7 +6819,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = conn_response.get("Datapoints", [])
                                 if datapoints:
@@ -6831,7 +6839,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = memory_response.get("Datapoints", [])
                                 if datapoints:
@@ -7033,7 +7041,7 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             iterator_age_ms = (
                                 _mean(iterator_age_response["Datapoints"])
@@ -10432,7 +10440,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time_7d,
                                     EndTime=now,
                                     Period=3600,  # 1 hour
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 active_flow_count_7d = sum(
                                     dp["Average"]
@@ -10917,7 +10925,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=now,
                                     Period=3600,  # 1 hour
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = connections_response.get("Datapoints", [])
                                 avg_connections_7d = (
@@ -10944,7 +10952,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=now,
                                     Period=3600,  # 1 hour
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = cpu_response.get("Datapoints", [])
                                 avg_cpu_7d = (

@@ -756,6 +756,12 @@
   "wasteDetection": {
     "intro": "Où part votre argent, pourquoi, et depuis quand.",
     "leadsTitle": "Autres pistes à vérifier",
-    "leadsIntro": "D'anciens contrôles aux montants approximatifs, non comptés dans les économies ci-dessus. À vérifier avant d'agir."
+    "leadsIntro": "D'anciens contrôles aux montants approximatifs, non comptés dans les économies ci-dessus. À vérifier avant d'agir.",
+    "leadsEmpty": "Aucune autre piste dans votre dernier scan."
+  },
+  "deleteScans": {
+    "title": "Supprimer l'historique des scans ?",
+    "message": "Tous les scans et leur inventaire seront supprimés définitivement. Vos actions prioritaires, vos économies et votre score restent : ils sont liés à votre compte cloud, et le prochain scan les met à jour. Pour tout effacer, supprimez le compte cloud.",
+    "confirm": "Supprimer les scans"
   }
 }

@@ -756,6 +756,12 @@
   "wasteDetection": {
     "intro": "Where your money goes, why, and since when.",
     "leadsTitle": "Other leads to check",
-    "leadsIntro": "Older checks with rough amounts, not counted in the savings above. Verify them before acting."
+    "leadsIntro": "Older checks with rough amounts, not counted in the savings above. Verify them before acting.",
+    "leadsEmpty": "No other lead from your last scan."
+  },
+  "deleteScans": {
+    "title": "Delete the scan history?",
+    "message": "This deletes every scan and its inventory, for good. Your priority actions, savings and score stay: they come from your cloud account, and the next scan updates them. To erase everything, delete the cloud account.",
+    "confirm": "Delete the scans"
   }
 }

@@ -519,15 +519,10 @@ export default function ResourcesPage() {
         <div className="flex items-center justify-center py-12">
           <RefreshCw className="h-8 w-8 animate-spin text-gray-400" />
         </div>
-      ) : resources.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-gray-300 p-12 text-center">
-          <h3 className="text-lg font-medium text-gray-900">
-            No resources found
-          </h3>
-          <p className="mt-2 text-gray-600">
-            Run a scan to detect orphaned resources
-          </p>
-        </div>
+      ) : leads.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-600">
+          {t("leadsEmpty")}
+        </p>
       ) : (
         <PaywallOverlay
           isLocked={isPaywalled}
