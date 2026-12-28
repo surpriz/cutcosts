@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from jose import jwt  # type: ignore[import-untyped]
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_active_user, get_real_org
@@ -129,8 +129,17 @@ async def _find_tenant(subscription_id: str) -> str:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{exc}. Try again.") from exc
 
 
+def _is_legacy(account: CloudAccountModel) -> bool:
+    return account.connection_method == ConnectionMethod.LEGACY_KEYS.value
+
+
 def _is_pending(account: CloudAccountModel) -> bool:
-    return (
+    """Whether the connection by consent still has steps to go.
+
+    True for an account that still uses a stored secret: it keeps scanning with
+    it until the new role is verified.
+    """
+    return _is_legacy(account) or (
         account.connection_method == ConnectionMethod.APP_CONSENT.value
         and account.connection_status != ConnectionStatus.CONNECTED.value
     )
@@ -149,12 +158,14 @@ async def start_azure_connection(
     body: AzureConnectionRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     organization: Annotated[Organization, Depends(get_real_org)],
-    current_user: Annotated[User, Depends(check_cloud_account_limit)],
+    current_user: Annotated[User, Depends(get_current_active_user)],
 ) -> AzureConnectionStart:
     """Create a pending Azure account and the code its role must carry.
 
     Calling it again for an account still pending keeps the same code, so a role
-    already deployed keeps working. A connected account is refused.
+    already deployed keeps working. An account that still uses a stored secret
+    starts its reconnection here and keeps its history. A connected account is
+    refused.
     """
     _check_open()
     subscription_id = str(body.subscription_id)
@@ -162,7 +173,8 @@ async def start_azure_connection(
         await db.execute(
             scoped(select(CloudAccountModel), CloudAccountModel, organization.id).where(
                 CloudAccountModel.provider == "azure",
-                CloudAccountModel.account_identifier == subscription_id,
+                # Accounts connected by secret kept the case the user typed.
+                func.lower(CloudAccountModel.account_identifier) == subscription_id,
             )
         )
     ).scalar_one_or_none()
@@ -174,9 +186,26 @@ async def start_azure_connection(
             # Never asked before, or the subscription moved to another tenant.
             existing.azure_tenant_id = tenant_id
             existing.azure_principal_id = None
-            await db.commit()
-            await db.refresh(existing)
+        if existing.external_id is None:
+            existing.external_id = secrets.token_urlsafe(CONNECTION_CODE_BYTES)
+            await audit.record(
+                db,
+                organization_id=organization.id,
+                actor=str(current_user.id),
+                action=audit.ACCOUNT_CONSENT_REQUESTED,
+                target=str(existing.id),
+                details={
+                    "provider": "azure",
+                    "subscription_id": subscription_id,
+                    "reconnection": True,
+                },
+            )
+        await db.commit()
+        await db.refresh(existing)
         return _next_step(existing, current_user)
+
+    # Only a new account counts against the plan.
+    await check_cloud_account_limit(current_user, db)
 
     tenant_id = await _find_tenant(subscription_id)
     default_client = await get_default_client(db, organization.id)
@@ -285,14 +314,19 @@ async def verify_azure_connection(
     """Read the role and its code once. On success the account is scannable."""
     _check_open()
     account = await get_owned_or_404(db, CloudAccountModel, account_id, organization.id)
-    if account.connection_method != ConnectionMethod.APP_CONSENT.value:
+    reconnecting = _is_legacy(account)
+    if account.provider != "azure" or not (
+        reconnecting or account.connection_method == ConnectionMethod.APP_CONSENT.value
+    ):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This account does not use this method")
 
     try:
         await verify_access(azure_target_for(account))
     except AzureConnectionError as exc:
-        account.connection_status = ConnectionStatus.ERROR.value
-        account.scheduled_scan_enabled = False
+        # The stored secret still works: a failed reconnection breaks nothing.
+        if not reconnecting:
+            account.connection_status = ConnectionStatus.ERROR.value
+            account.scheduled_scan_enabled = False
         await audit.record(
             db,
             organization_id=organization.id,
@@ -305,22 +339,36 @@ async def verify_azure_connection(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{exc}.") from exc
 
     account.connection_status = ConnectionStatus.CONNECTED.value
-    account.scheduled_scan_enabled = True
-    now = datetime.now(timezone.utc)
-    started = account.created_at
-    if started.tzinfo is None:
-        started = started.replace(tzinfo=timezone.utc)
+    if reconnecting:
+        # One transaction: the account never has two connections, nor none.
+        account.connection_method = ConnectionMethod.APP_CONSENT.value
+        account.credentials_encrypted = None
+        await audit.record(
+            db,
+            organization_id=organization.id,
+            actor=str(current_user.id),
+            action=audit.ACCOUNT_SECRET_REMOVED,
+            target=str(account.id),
+            details={"provider": "azure"},
+        )
+    else:
+        account.scheduled_scan_enabled = True
+    details: dict[str, Any] = {
+        "provider": "azure",
+        "connection_method": ConnectionMethod.APP_CONSENT.value,
+    }
+    if not reconnecting:  # a reconnected account was created long before
+        started = account.created_at
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        details["seconds_since_start"] = int((datetime.now(timezone.utc) - started).total_seconds())
     await audit.record(
         db,
         organization_id=organization.id,
         actor=str(current_user.id),
         action=audit.ACCOUNT_CONNECTED,
         target=str(account.id),
-        details={
-            "provider": "azure",
-            "connection_method": ConnectionMethod.APP_CONSENT.value,
-            "seconds_since_start": int((now - started).total_seconds()),
-        },
+        details=details,
     )
     await db.commit()
     await db.refresh(account)
@@ -347,12 +395,7 @@ async def azure_role_template(
     account = None
     if payload is not None:
         account = await db.get(CloudAccountModel, uuid.UUID(str(payload["account"])))
-    if (
-        account is None
-        or account.connection_method != ConnectionMethod.APP_CONSENT.value
-        or not account.azure_principal_id
-        or not account.external_id
-    ):
+    if account is None or not account.azure_principal_id or not account.external_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link has expired")
     return JSONResponse(
         filled_template(account.azure_principal_id, account.external_id),

@@ -1,11 +1,13 @@
 """V1-10: Azure connection by consent. No customer secret is ever stored."""
 
+import uuid
 from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -15,12 +17,14 @@ from app.api.v1 import azure_connection
 from app.core.config import settings
 from app.core.database import Base
 from app.core.rate_limit import limiter
-from app.core.security import create_access_token, get_password_hash
+from app.core.security import create_access_token, credential_encryption, get_password_hash
 from app.models.cloud_account import CloudAccount
 from app.models.organization import AuditLog
+from app.models.scan import Scan
 from app.models.user import User
 from app.providers import azure_session
 from app.providers.azure_session import role_id
+from app.schemas.cloud_account import CloudAccountCreate
 from tests.azure_fakes import (
     PRINCIPAL,
     SUBSCRIPTION,
@@ -29,6 +33,7 @@ from tests.azure_fakes import (
     FakeAzure,
     FakeCredential,
 )
+from tests.factories import create_account, tenant_for
 
 START_URL = "/api/v1/accounts/azure/app"
 CONSENT_URL = "/api/v1/accounts/azure/consent"
@@ -426,3 +431,147 @@ class TestIsolation:
 
         assert refused.status_code == 400
         assert "code" in refused.json()["detail"]
+
+
+OLD_SECRET = "MARKER-old-client-secret"
+
+
+async def legacy_account(db: AsyncSession, user: User, identifier: str = SUBSCRIPTION) -> str:
+    """An account connected by secret before Azure was frozen, with one scan."""
+    account = await create_account(
+        db,
+        user,
+        CloudAccountCreate(
+            provider="azure",
+            account_name="Old",
+            account_identifier=identifier,
+            azure_tenant_id=TENANT,
+            azure_client_id=PRINCIPAL,
+            azure_client_secret=OLD_SECRET,
+            azure_subscription_id=SUBSCRIPTION,
+            regions=["westeurope"],
+        ),
+    )
+    db.add(Scan(cloud_account_id=account.id, status="completed"))
+    await db.commit()
+    return str(account.id)
+
+
+def secret_of(account: CloudAccount) -> str:
+    assert account.credentials_encrypted is not None
+    return credential_encryption.decrypt(account.credentials_encrypted)
+
+
+class TestReconnection:
+    """An account connected by secret moves to the consent, then loses its secret."""
+
+    async def test_keeps_the_account_and_erases_the_secret(
+        self,
+        azure: FakeAzure,
+        authenticated_async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+    ) -> None:
+        client = authenticated_async_client
+        account_id = await legacy_account(db_session, test_user, SUBSCRIPTION.upper())
+        encrypted = (await stored(db_session)).credentials_encrypted
+
+        body = await start(client)
+        assert body["account"]["id"] == account_id
+        template = template_path((await consent(client, body)).json())
+        assert (await client.get(template)).status_code == 200
+        azure.deploy(str((await stored(db_session)).external_id))
+        response = await verify(client, body)
+
+        assert response.status_code == 200, response.text
+        account = await stored(db_session)
+        assert account.connection_method == "app_consent"
+        assert account.credentials_encrypted is None
+        assert account.regions == ["westeurope"]
+        assert (await db_session.execute(select(Scan))).scalar_one().cloud_account_id == account.id
+        content = await everything_stored(db_session)
+        assert encrypted is not None and encrypted.decode("latin-1") not in content
+        assert OLD_SECRET not in content
+        assert (await actions(db_session))[-2:] == [
+            "cloud_account.secret_removed",
+            "cloud_account.connected",
+        ]
+
+    async def test_the_old_connection_works_until_the_new_one_is_verified(
+        self,
+        azure: FakeAzure,
+        authenticated_async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+    ) -> None:
+        client = authenticated_async_client
+        await legacy_account(db_session, test_user)
+        body = await start(client)
+        await consent(client, body)
+        code = (await stored(db_session)).external_id
+        assert (await verify(client, body)).status_code == 400  # role not deployed
+
+        account = await stored(db_session)
+        assert account.connection_method == "legacy_keys"
+        assert account.connection_status == "connected"
+        assert account.scheduled_scan_enabled is True
+        assert OLD_SECRET in secret_of(account)
+        args = await azure_session.azure_provider_args(account)
+        assert args["client_secret"] == OLD_SECRET
+        # Starting again keeps the code: a role already deployed stays valid.
+        await start(client)
+        assert (await stored(db_session)).external_id == code
+
+    async def test_a_full_plan_does_not_block_a_reconnection(
+        self,
+        azure: FakeAzure,
+        authenticated_async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        async def full(*_: Any) -> None:
+            raise HTTPException(403, "Cloud account limit exceeded")
+
+        monkeypatch.setattr(azure_connection, "check_cloud_account_limit", full)
+        await legacy_account(db_session, test_user)
+        await start(authenticated_async_client)
+        other = await authenticated_async_client.post(
+            START_URL, json={"subscription_id": PRINCIPAL, "account_name": "New"}
+        )
+        assert other.status_code == 403
+
+    async def test_another_customer_cannot_take_the_account(
+        self,
+        azure: FakeAzure,
+        authenticated_async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+    ) -> None:
+        account_id = await legacy_account(db_session, test_user)
+        headers = await other_user_headers(db_session)
+        url = f"/api/v1/accounts/{account_id}/azure/verify"
+        client = authenticated_async_client
+        assert (await client.post(url, headers=headers)).status_code == 404
+        theirs = await client.post(
+            START_URL,
+            json={"subscription_id": SUBSCRIPTION, "account_name": "Theirs"},
+            headers=headers,
+        )
+        assert theirs.json()["account"]["id"] != account_id
+        mine = await db_session.get(CloudAccount, uuid.UUID(account_id))
+        assert mine is not None and OLD_SECRET in secret_of(mine)
+
+    async def test_an_aws_account_cannot_be_verified_as_azure(
+        self,
+        azure: FakeAzure,
+        authenticated_async_client: AsyncClient,
+        db_session: AsyncSession,
+        test_user: User,
+    ) -> None:
+        tenant = await tenant_for(db_session, test_user)
+        tenant.account.connection_method = "legacy_keys"
+        await db_session.commit()
+        url = f"/api/v1/accounts/{tenant.account.id}/azure/verify"
+        assert (await authenticated_async_client.post(url)).status_code == 400
+        assert azure.calls == []
