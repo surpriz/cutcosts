@@ -534,6 +534,7 @@
     "incomplete": "{count, plural, one {Scan terminé, sauf # contrôle} other {Scan terminé, sauf # contrôles}}",
     "resultsStand": "Les autres résultats sont valables. Rien n'est conclu de ce qui n'a pas pu être vérifié.",
     "denied": "AWS a refusé une lecture : il manque une permission au rôle CutCosts.",
+    "deniedAzure": "Azure a refusé une lecture. Le rôle CutCosts a peut-être été modifié ou supprimé. Reconnectez l'abonnement pour le rétablir.",
     "roleUpdate": {
       "title": "Mettez à jour le rôle CutCosts pour exécuter {controls}",
       "why": "Ce contrôle a besoin d'une permission ajoutée à notre modèle après votre connexion. S'il n'a rien trouvé, c'est qu'il n'a pas tourné.",

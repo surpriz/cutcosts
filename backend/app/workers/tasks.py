@@ -39,7 +39,7 @@ from app.services.findings_sync import (
     sync_aws_legacy_findings_safely,
 )
 from app.services.fx_rates import current_fx_rates
-from app.services.health_score import refresh_health_score_safely
+from app.services.health_score import LEFT_OUT_ON_PURPOSE, refresh_health_score_safely
 from app.services.ml_data_collector import (
     aggregate_monthly_cost_trends,
     collect_ml_training_data,
@@ -153,7 +153,7 @@ AZURE_BLOCKED_CHECKS = {
     "aks_workloads": "AKS workloads",
     "file_shares": "file shares",
     "function_app_settings": "function app activity",
-    "storage_accounts": "storage accounts",
+    "storage_accounts": "activity of storage accounts",
 }
 
 
@@ -162,17 +162,19 @@ def _blocked_checks_note(provider: AzureProvider) -> str | None:
     names = [AZURE_BLOCKED_CHECKS.get(name, name) for name in sorted(provider.blocked_checks)]
     if not names:
         return None
-    return f"Not checked, because it would need keys or access to your data: {', '.join(names)}."
+    return f"{LEFT_OUT_ON_PURPOSE}: {', '.join(names)}."
 
 
 class AzureScanProgress:
     """Report every Azure check, not only the change of region.
 
     A region runs more than a hundred checks one after the other: without this,
-    the screen stays at 0% for minutes and the scan looks stuck.
+    the screen stays at 0% for minutes and the scan looks stuck. The 20 controls
+    run before the regions and take the first part of the bar.
     """
 
     MIN_SECONDS_BETWEEN_REPORTS = 1.0
+    CONTROLS_SHARE = 20
 
     def __init__(self, task: Any, provider: AzureProvider, regions: int, timer: ScanTimer) -> None:
         self._task = task
@@ -220,7 +222,8 @@ class AzureScanProgress:
             meta={
                 "current": self._index + 1,
                 "total": self._regions,
-                "percent": int((self._index + in_region) / self._regions * 95),
+                "percent": self.CONTROLS_SHARE
+                + int((self._index + in_region) / self._regions * (95 - self.CONTROLS_SHARE)),
                 "current_step": f"{self._region}: {self._done} checks done",
                 "region": self._region,
                 "resources_found": self._found,
@@ -660,6 +663,54 @@ async def _run_scan(
                 # Validate credentials
                 await provider.validate_credentials()
 
+                # The 20 controls first, on the whole subscription (V1-10): they
+                # bring the findings shown in "Priority actions".
+                from app.checks.azure import AZURE_CHECKS
+                from app.checks.azure.scan import azure_session, run_azure_controls
+
+                controls_done = 0
+                findings_found = 0
+
+                async def on_azure_control(run: ControlRun) -> None:
+                    """Commit each control: the customer sees its findings at once."""
+                    nonlocal controls_done, findings_found
+                    if run.findings and scan.first_finding_at is None:
+                        scan.first_finding_at = utcnow()
+                    await db.commit()
+                    controls_done += 1
+                    findings_found += run.findings
+                    share = min(controls_done / len(AZURE_CHECKS), 1.0)
+                    task.update_state(
+                        state="PROGRESS",
+                        meta={
+                            "percent": int(share * AzureScanProgress.CONTROLS_SHARE),
+                            "current_step": f"{controls_done} of {len(AZURE_CHECKS)} checks done",
+                            "resources_found": findings_found,
+                            "elapsed_seconds": int(timer.elapsed),
+                        },
+                    )
+
+                scan_session = azure_session(provider)
+                fx = await current_fx_rates(db)
+
+                engine_result = await run_azure_controls(
+                    db,
+                    account,
+                    scan,
+                    scan_session,
+                    fx,
+                    timer=timer,
+                    on_control=on_azure_control,
+                )
+                await db.commit()
+                logger.info(
+                    "checks.engine_run",
+                    scan_id=str(scan.id),
+                    passed=len(engine_result.runs) - len(engine_result.failed),
+                    failed=[run.control_id for run in engine_result.failed],
+                    resolved=engine_result.resolved,
+                )
+
                 # Get regions to scan
                 regions_to_scan = (
                     account.regions
@@ -709,13 +760,28 @@ async def _run_scan(
                 scan.total_resources_scanned = total_resources
                 scan.orphan_resources_found = len(all_orphans)
                 scan.estimated_monthly_waste = total_waste
-                scan.error_message = _blocked_checks_note(provider)
+                blocked = _blocked_checks_note(provider)
+                # The column holds 500 characters, for both notes together.
+                refused = engine_result.error_summary(limit=499 - len(blocked or ""))
+                scan.error_message = " ".join(n for n in (refused, blocked) if n) or None
                 scan.completed_at = utcnow()
 
                 # Update account last_scan_at
                 account.last_scan_at = utcnow()
 
                 await db.commit()
+
+                # The legacy checks of the regions write no finding: only the 20
+                # controls make the score complete or not.
+                with timer.step("health_score"):
+                    await refresh_health_score_safely(
+                        db,
+                        account=account,
+                        session=scan_session,
+                        fx=fx,
+                        scan_usable=len(engine_result.failed) < len(engine_result.runs),
+                        scan_complete=engine_result.complete,
+                    )
 
                 # Collect ML training data if user has consented (Azure)
                 result = await db.execute(select(User).where(User.id == account.user_id))

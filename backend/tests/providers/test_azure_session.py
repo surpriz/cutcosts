@@ -14,6 +14,7 @@ from azure.identity import ClientSecretCredential
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.checks.engine.runner import ControlRun, ControlRunStatus, EngineRunResult
 from app.core.config import settings
 from app.core.security import credential_encryption
 from app.models.organization import AuditLog
@@ -29,7 +30,7 @@ from app.providers.azure_session import (
 )
 from app.workers import tasks
 from tests.azure_fakes import PRINCIPAL, SUBSCRIPTION, TENANT, FakeAzure, FakeCredential
-from tests.factories import make_tenant
+from tests.factories import FX, make_tenant
 
 CODE = "c" * 43
 TARGET = AzureTarget(SUBSCRIPTION, TENANT, PRINCIPAL, CODE)
@@ -170,7 +171,17 @@ async def scan(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> Sca
 
     monkeypatch.setattr(tasks, "AsyncSessionLocal", session)
     monkeypatch.setattr(tasks, "send_scan_summary_email", MagicMock())
+    monkeypatch.setattr(tasks, "current_fx_rates", AsyncMock(return_value=FX))
+    # The controls have their own tests: here, two that found nothing.
+    monkeypatch.setattr("app.checks.azure.scan.run_azure_controls", two_controls)
     return row
+
+
+async def two_controls(*_args: Any, on_control: Any, **_kwargs: Any) -> EngineRunResult:
+    runs = [ControlRun(name, ControlRunStatus.PASSED) for name in ("AZ-01", "AZ-02")]
+    for run in runs:
+        await on_control(run)
+    return EngineRunResult(runs=runs)
 
 
 async def test_scan_stops_when_the_code_is_gone(
@@ -216,11 +227,13 @@ async def test_progress_moves_during_a_region(
 
     reports = [call.kwargs["meta"] for call in task.update_state.call_args_list]
     assert [r["current_step"] for r in reports] == [
-        f"westeurope: {done} checks done" for done in range(4)
+        "1 of 20 checks done",
+        "2 of 20 checks done",
+        *(f"westeurope: {done} checks done" for done in range(4)),
     ]
     percents = [r["percent"] for r in reports]
     assert percents == sorted(percents) and percents[-1] <= 95
-    assert all({"elapsed_seconds", "resources_found", "region"} <= set(r) for r in reports)
+    assert all({"elapsed_seconds", "resources_found"} <= set(r) for r in reports)
 
 
 async def test_scan_says_what_it_did_not_check(
@@ -232,10 +245,23 @@ async def test_scan_says_what_it_did_not_check(
         self.is_blocked("storage_accounts")
         return []
 
+    refused = [
+        ControlRun(f"AZ-{n:02d}", ControlRunStatus.FAILED, error="AuthorizationFailed" * 2)
+        for n in range(1, 21)
+    ]
+    controls = AsyncMock(return_value=EngineRunResult(runs=refused))
+    monkeypatch.setattr("app.checks.azure.scan.run_azure_controls", controls)
     monkeypatch.setattr(AzureProvider, "scan_all_resources", scan_all)
     monkeypatch.setattr(tasks, "AzureInventoryScanner", MagicMock(side_effect=RuntimeError("off")))
 
     await tasks._scan_cloud_account_async(MagicMock(), scan.id, scan.cloud_account_id)
 
     assert scan.status == "completed"
-    assert "storage accounts" in (scan.error_message or "")
+    message = scan.error_message or ""
+    # Both notes, within the 500 characters of the column.
+    assert "AZ-01 (AuthorizationFailed" in message and "storage accounts" in message
+    assert len(message) <= 500
+    # The controls sign in with CutCosts' own credential, on this subscription only.
+    session = controls.await_args.args[3]
+    assert isinstance(session.credential, FakeCredential)
+    assert session.subscription_id == SUBSCRIPTION
