@@ -23,6 +23,7 @@ import asyncio
 import os
 import sys
 import uuid
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -35,7 +36,7 @@ from sqlalchemy.engine import make_url  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from app.checks.aws.encryption import UnencryptedStorageCheck  # noqa: E402
-from app.checks.aws.finops import AWS_FINOPS_CONTROLS, UNUSED_ELASTIC_IP  # noqa: E402
+from app.checks.aws.finops import AWS_FINOPS_CONTROLS  # noqa: E402
 from app.checks.aws.iam import ConsoleUserWithoutMfaCheck  # noqa: E402
 from app.checks.aws.legacy_adapter import adapt_aws_orphans  # noqa: E402
 from app.checks.aws.s3_public import PublicS3Bucket  # noqa: E402
@@ -71,6 +72,7 @@ from app.domain.enums import (  # noqa: E402
 from app.domain.findings_service import resolve_missing, utcnow  # noqa: E402
 from app.domain.fix_guidance import FixGuidance  # noqa: E402
 from app.domain.money import FxRates, Money  # noqa: E402
+from app.domain.report import REPORT_LOCALES, SCORE_MONTHS, last_closed  # noqa: E402
 from app.models.cloud_account import CloudAccount  # noqa: E402
 from app.models.cloud_bill import CloudBill  # noqa: E402
 from app.models.organization import ManagedClient, Member, Organization  # noqa: E402
@@ -81,6 +83,7 @@ from app.models.user import User  # noqa: E402
 from app.models.user_subscription import UserSubscription  # noqa: E402
 from app.providers.base import OrphanResourceData  # noqa: E402
 from app.services.cloud_bills import last_closed_month  # noqa: E402
+from app.services.executive_report import build_report, request_report  # noqa: E402
 from app.services.health_score import store_health_score  # noqa: E402
 from app.services.organizations import demo_user_ids  # noqa: E402
 
@@ -186,6 +189,48 @@ def _fixed_elastic_ip() -> OrphanResourceData:
     )
 
 
+def _fixed_waste() -> list[tuple[int, OrphanResourceData]]:
+    """Waste removed over the last months: (month of the history, resource)."""
+
+    def gone(month: int, kind: str, rid: str, name: str, cost: float, **meta: object) -> Any:
+        return month, OrphanResourceData(kind, rid, name, REGION, cost, dict(meta))
+
+    return [
+        gone(
+            1,
+            "ebs_volume_unattached",
+            "vol-0demo0000000003",
+            "crm-before-migration",
+            279.0,
+            orphan_type="unattached",
+            age_days=120,
+            size_gb=3000,
+            tags=_PROD,
+        ),
+        gone(
+            3,
+            "ec2_instance_stopped",
+            "i-0demo00000000003",
+            "old-build-server",
+            214.0,
+            stopped_days=64,
+            tags=_STAGING,
+        ),
+        gone(
+            5,
+            "ebs_volume_unattached",
+            "vol-0demo0000000004",
+            "video-archive",
+            242.0,
+            orphan_type="unattached",
+            age_days=95,
+            size_gb=2600,
+            tags=_PROD,
+        ),
+        (5, _fixed_elastic_ip()),
+    ]
+
+
 def _risk(resource: ResourceRef, evidence: dict[str, object], fix: FixGuidance) -> FindingDraft:
     zero = Money.zero(CURRENCY)
     return FindingDraft(resource, zero, zero, evidence, fix)
@@ -276,6 +321,19 @@ def _flaws() -> list[tuple[ControlSpec, FindingDraft]]:
                 ),
             ),
         ),
+    ]
+
+
+def _fixed_flaws() -> list[tuple[int, ControlSpec, FindingDraft]]:
+    """Flaws closed over the last months: (month of the history, control, draft)."""
+    port, user = _flaws()[1:3]
+    group = ResourceRef("sg-0demo000000002", "security_group", REGION, "orders-db", _PROD)
+    member = ResourceRef(
+        f"arn:aws:iam::{ACCOUNT_ID}:user/demo-former-admin", "iam_user", None, "former-admin"
+    )
+    return [
+        (2, port[0], replace(port[1], resource=group)),
+        (4, user[0], replace(user[1], resource=member)),
     ]
 
 
@@ -437,7 +495,12 @@ def _azure_drafts() -> list[tuple[ControlSpec, FindingDraft]]:
 
 
 async def _add_azure(
-    db: AsyncSession, user: User, client: ManagedClient, fx: FxRates, now: datetime
+    db: AsyncSession,
+    user: User,
+    client: ManagedClient,
+    fx: FxRates,
+    now: datetime,
+    first_seen: datetime,
 ) -> None:
     """A second account on another cloud, in another currency. Flushes."""
     account = CloudAccount(
@@ -486,8 +549,9 @@ async def _add_azure(
         is_demo=True,
     )
     await sync_control_specs(db, (spec for spec, _ in drafts))
-    for spec, draft in drafts:
-        await persist_drafts(db, context, spec, [draft], fx, now)
+    for at in (first_seen, now):
+        for spec, draft in drafts:
+            await persist_drafts(db, context, spec, [draft], fx, at)
     db.add(
         CloudBill(
             organization_id=account.organization_id,
@@ -590,16 +654,25 @@ async def _build(
         raise DemoSeedError(f"A user already has the address {email}")
 
     current = now or utcnow()
-    earlier = current - timedelta(days=30)
+    # The story starts six closed months ago, so the report has an evolution.
+    closed = last_closed(current)
+    months = [closed.shift(i - SCORE_MONTHS + 1) for i in range(SCORE_MONTHS)]
+    start = months[0].start + timedelta(days=2)
     user, client, account = await _create_tenant(db, email, hashed_password, current)
     if paid:
         await _subscribe(db, user, current)
 
     flaws = _flaws()
+    fixed_waste, fixed_flaws = _fixed_waste(), _fixed_flaws()
     await sync_control_specs(db, (*AWS_FINOPS_CONTROLS, *(spec for spec, _ in flaws)))
     specs = {spec.id: spec for spec in AWS_FINOPS_CONTROLS}
 
-    async def store(orphans: list[OrphanResourceData], at: datetime) -> set[str]:
+    async def store(
+        orphans: list[OrphanResourceData],
+        risks: list[tuple[ControlSpec, FindingDraft]],
+        at: datetime,
+    ) -> None:
+        """What a complete scan of the AWS account does: store, then resolve."""
         scan = await _create_scan(db, account, orphans, at)
         context = CheckContext(
             organization_id=account.organization_id,
@@ -619,23 +692,27 @@ async def _build(
             for draft in found
         ]
         keys: set[str] = set()
-        for spec, draft in [*drafts, *flaws]:
+        for spec, draft in [*drafts, *risks]:
             keys.update(
                 f.dedup_key for f in await persist_drafts(db, context, spec, [draft], fx, at)
             )
-        return keys
+        await resolve_missing(
+            db,
+            organization_id=account.organization_id,
+            cloud_account_id=account.id,
+            seen_dedup_keys=keys,
+            control_ids=[*specs, *(spec.id for spec, _ in flaws)],
+            scan_complete=True,
+            now=at,
+        )
 
-    await store([*_orphans(), _fixed_elastic_ip()], earlier)
-    seen = await store(_orphans(), current)
-    await resolve_missing(
-        db,
-        organization_id=account.organization_id,
-        cloud_account_id=account.id,
-        seen_dedup_keys=seen,
-        control_ids=[UNUSED_ELASTIC_IP.id],
-        scan_complete=True,
-        now=current,
-    )
+    async def scan_at(step: int, at: datetime) -> None:
+        """The AWS account once everything fixed up to ``step`` is gone."""
+        await store(
+            [*_orphans(), *(orphan for month, orphan in fixed_waste if month > step)],
+            [*flaws, *((spec, draft) for month, spec, draft in fixed_flaws if month > step)],
+            at,
+        )
 
     db.add(
         CloudBill(
@@ -648,11 +725,20 @@ async def _build(
         )
     )
     await db.flush()
-    await _add_azure(db, user, client, fx, current)
+    await scan_at(-1, start)
+    await _add_azure(db, user, client, fx, current, start)
+    for step, month in enumerate(months):
+        at = month.end - timedelta(days=1)
+        await scan_at(step, at)
+        await store_health_score(db, client, fx, at)
+    await scan_at(SCORE_MONTHS, current)
     await store_health_score(db, client, fx, current)
 
     organization = await db.get(Organization, account.organization_id)
     assert organization is not None
+    for locale in REPORT_LOCALES:
+        report, _ = await request_report(db, organization, client, closed, locale, current)
+        await build_report(db, report, fx, current)
     return organization
 
 

@@ -53,6 +53,9 @@ export const HOSTING = {
 /** Scan data is deleted at most this many days after the account is deleted. */
 export const RETENTION_DAYS_AFTER_DELETION = 30;
 
+/** Executive reports are kept this long: RETENTION_MONTHS in backend/app/domain/report.py. */
+export const REPORT_RETENTION_MONTHS = 24;
+
 /**
  * True while any cloud account still connects with long-lived keys
  * (`connection_method = legacy_keys`). Set to false only once the last

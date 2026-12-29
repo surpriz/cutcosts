@@ -395,6 +395,7 @@
       "chat": "Your conversations with the assistant, if you use it.",
       "billing": "Your plan and the Stripe identifiers of your subscription.",
       "cloudBill": "Your cloud bill of the last closed month, one total per account, and the health score computed from it.",
+      "reports": "Your monthly reports in PDF, on paid plans. They name the resources of the three actions they recommend.",
       "alerts": "Your alert settings: routing rules and the email addresses they send to, including those of people outside your organization who agreed. If someone refuses, their address is kept so that we do not ask again."
     },
     "notStored": {
@@ -410,7 +411,8 @@
       "active": "While your account is active, scan history is kept so you can see your progress over time.",
       "cloudAccount": "When you delete a cloud account in CutCosts, its scans, resources and stored keys are deleted from the database straight away.",
       "account": "On request, your CutCosts account and all its data are deleted within {days} days.",
-      "anonymized": "If you opted in, anonymized statistics with no account identifier are collected to improve detection. They are not linked to your account."
+      "anonymized": "If you opted in, anonymized statistics with no account identifier are collected to improve detection. They are not linked to your account.",
+      "reports": "Monthly reports are kept for {months} months."
     }
   },
   "subscriptionPage": {
@@ -856,6 +858,47 @@
     "virtual_network_gateway": "VPN or ExpressRoute gateway",
     "redis_cache": "Redis cache",
     "cosmos_container": "Cosmos DB container"
+  },
+  "reports": {
+    "nav": "Reports",
+    "title": "Monthly report",
+    "subtitle": "One page for an executive or a finance director: the score, the savings and what to do this month.",
+    "paidOnly": "Paid plans get a one-page report every month, as a PDF and by email.",
+    "available": "The {month} report has not been created yet.",
+    "generate": "Create the report",
+    "empty": "No report yet. The first one covers the first full month with a completed scan.",
+    "download": "Download",
+    "downloadOf": "Download the {month} report",
+    "pending": "Being created…",
+    "failed": "Could not be created",
+    "loadError": "The reports could not be loaded.",
+    "actionError": "That did not work. Try again in a moment.",
+    "languages": {
+      "en": "English",
+      "fr": "French"
+    },
+    "settings": {
+      "title": "Settings",
+      "language": "Language of the report",
+      "email": "Send me the report by email every month",
+      "emailNote": "At the start of the month. The names of your resources are in the PDF only, never in the email."
+    },
+    "unsubscribe": {
+      "metaTitle": "Monthly report",
+      "settings": "Report settings",
+      "working": {
+        "title": "One moment…",
+        "body": "We are turning the monthly email off."
+      },
+      "done": {
+        "title": "You will not get this email any more",
+        "body": "Your reports are still in CutCosts, and you can turn the email back on at any time."
+      },
+      "failed": {
+        "title": "This link did not work",
+        "body": "Sign in to turn the monthly email off in the report settings."
+      }
+    }
   },
   "alerts": {
     "title": "Email alerts",

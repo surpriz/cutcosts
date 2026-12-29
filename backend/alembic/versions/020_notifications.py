@@ -5,8 +5,8 @@
   findings already stored count as announced: no flood on the first scan;
 - users.pending_email: a new address replaces the old one once confirmed.
 
-Revision ID: 019_notifications
-Revises: 018_azure_app_consent
+Revision ID: 020_notifications
+Revises: 019_executive_reports
 Create Date: 2026-12-29
 """
 
@@ -17,8 +17,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "019_notifications"
-down_revision: Union[str, None] = "018_azure_app_consent"
+revision: str = "020_notifications"
+down_revision: Union[str, None] = "019_executive_reports"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

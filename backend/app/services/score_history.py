@@ -117,7 +117,18 @@ async def latest_change(
     comparison = compare(previous, latest)
     if previous is None or comparison is not Comparison.COMPARED:
         return ScoreChange(comparison)
+    return await explain_change(db, client, previous, latest, fx, currency)
 
+
+async def explain_change(
+    db: AsyncSession,
+    client: ManagedClient,
+    previous: DatedScore,
+    latest: DatedScore,
+    fx: FxRates,
+    currency: str,
+) -> ScoreChange:
+    """What happened between two comparable scores, and the main reason of the move."""
     # Scans write findings, then replace the score of the day: what happened on
     # the day of the previous score is already in it.
     start, end = _day_after(previous.date), _day_after(latest.date)
@@ -172,7 +183,7 @@ async def latest_change(
     )
     displayed = _total(realized, currency, fx)
     return ScoreChange(
-        comparison=comparison,
+        comparison=Comparison.COMPARED,
         previous=previous,
         delta=latest.score - previous.score,
         reason=main_reason(previous, latest, explained),

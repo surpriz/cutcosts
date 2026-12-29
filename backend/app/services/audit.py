@@ -24,6 +24,12 @@ FINDING_VIEWED = "finding.viewed"
 FINDING_STATUS_CHANGED = "finding.status_changed"
 FINDING_SNOOZE_EXPIRED = "finding.snooze_expired"
 RESOURCE_CORRECTED = "resource.corrected"
+REPORT_REQUESTED = "report.requested"
+REPORT_GENERATED = "report.generated"
+REPORT_DOWNLOADED = "report.downloaded"
+REPORT_EMAILED = "report.emailed"
+REPORT_SETTINGS_CHANGED = "report.settings_changed"
+REPORT_UNSUBSCRIBED = "report.unsubscribed"
 NOTIFICATION_RULE_CREATED = "notification_rule.created"
 NOTIFICATION_RULE_DELETED = "notification_rule.deleted"
 NOTIFICATION_CONFIRMATION_SENT = "notification_recipient.confirmation_sent"
@@ -33,6 +39,7 @@ NOTIFICATION_PREFERENCES_CHANGED = "notification_recipient.preferences_changed"
 
 SCHEDULER_ACTOR = "system:scheduler"
 SCAN_ACTOR = "system:scan"
+REPORT_ACTOR = "system:report"
 
 
 def _scrub(details: dict[str, Any] | None) -> dict[str, Any] | None:

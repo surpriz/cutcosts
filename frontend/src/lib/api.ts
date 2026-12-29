@@ -25,6 +25,7 @@ import type {
 } from "@/types";
 import { useLoadFailureStore } from "@/stores/useLoadFailureStore";
 import { findingsQuery } from "@/lib/findings";
+import { attachmentName } from "@/lib/reports";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -926,6 +927,57 @@ export const notificationsAPI = {
       method: "POST",
       body: JSON.stringify({ token, everything }),
     });
+  },
+};
+
+/** Monthly executive reports (V1-03). Paid plans only. */
+export const reportsAPI = {
+  async list(): Promise<import("@/types/reports").ReportList> {
+    return fetchAPI("/api/v1/reports");
+  },
+
+  /** Ask for the report of last month. A worker builds it: the list tells when. */
+  async create(
+    locale: import("@/types/reports").ReportLocale
+  ): Promise<import("@/types/reports").Report> {
+    return fetchAPI("/api/v1/reports", { method: "POST", body: JSON.stringify({ locale }) });
+  },
+
+  async changeSettings(
+    change: import("@/types/reports").ReportSettingsChange
+  ): Promise<import("@/types/reports").ReportSettings> {
+    return fetchAPI("/api/v1/reports/settings", {
+      method: "PATCH",
+      body: JSON.stringify(change),
+    });
+  },
+
+  /** Save the PDF. The file needs the session, so a plain link cannot fetch it. */
+  async download(report: import("@/types/reports").Report): Promise<void> {
+    const url = `${API_URL}/api/v1/reports/${report.id}/pdf`;
+    let response = await fetchPatiently(url, { headers: buildHeaders({}, getAuthToken()) });
+    if (response.status === 401) {
+      await performTokenRefresh();
+      response = await fetchPatiently(url, { headers: buildHeaders({}, getAuthToken()) });
+    }
+    if (!response.ok) throw new APIError(response.status, "Download failed");
+    const name = attachmentName(
+      response.headers.get("Content-Disposition"),
+      `cutcosts-${report.period}-${report.locale}.pdf`
+    );
+    const file = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = file;
+    link.download = name;
+    link.click();
+    // Later: some browsers read the file after the click returns.
+    setTimeout(() => URL.revokeObjectURL(file), 60_000);
+  },
+
+  /** Public: the signed token of the email is enough. */
+  async unsubscribe(token: string): Promise<void> {
+    const query = new URLSearchParams({ token });
+    return fetchAPI(`/api/v1/reports/unsubscribe?${query}`, { method: "POST" });
   },
 };
 
