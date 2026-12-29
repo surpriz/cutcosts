@@ -53,6 +53,15 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.wake_expired_snoozes",
         "schedule": crontab(minute="*/15"),  # Every 15 minutes
     },
+    "send-notifications": {
+        "task": "app.workers.tasks.send_notifications",
+        "schedule": crontab(minute="*/5"),  # Every 5 minutes
+    },
+    "queue-weekly-digests": {
+        "task": "app.workers.tasks.queue_weekly_digests",
+        # Monday morning. Several tries, one email: a worker may be restarting.
+        "schedule": crontab(day_of_week="mon", hour="7-9", minute=0),
+    },
     "close-interrupted-scans": {
         "task": "app.workers.tasks.close_interrupted_scans",
         "schedule": crontab(minute="*/15"),  # Every 15 minutes

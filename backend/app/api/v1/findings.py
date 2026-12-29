@@ -33,6 +33,7 @@ from app.domain.findings_service import (
 from app.models.finding import Control, Finding, Resource
 from app.models.organization import Organization
 from app.models.user import User
+from app.notifications.triggers import announce_expired_snoozes_safely
 from app.schemas.finding import (
     FindingOut,
     FindingPage,
@@ -145,7 +146,8 @@ async def wake_snoozes(db: AsyncSession, organization_id: uuid.UUID) -> None:
 
     A late scheduler must never hide a finding.
     """
-    for finding in await wake_expired_snoozes(db, organization_id=organization_id):
+    woken = await wake_expired_snoozes(db, organization_id=organization_id)
+    for finding in woken:
         await audit.record(
             db,
             organization_id=organization_id,
@@ -153,6 +155,7 @@ async def wake_snoozes(db: AsyncSession, organization_id: uuid.UUID) -> None:
             action=audit.FINDING_SNOOZE_EXPIRED,
             target=str(finding.id),
         )
+    await announce_expired_snoozes_safely(db, woken)
 
 
 @router.get("", response_model=FindingPage)

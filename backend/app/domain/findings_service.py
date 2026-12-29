@@ -126,6 +126,7 @@ async def upsert_finding(
     elif finding.status == FindingStatus.RESOLVED.value:
         finding.status = FindingStatus.OPEN.value
         finding.resolved_at = None
+        finding.alerted_at = None
 
     finding.action_type = item.action_type.value
     finding.finding_category = item.finding_category.value
@@ -292,7 +293,8 @@ async def wake_expired_snoozes(
     )
     if organization_id is not None:
         statement = statement.where(Finding.organization_id == organization_id)
-    result = await db.execute(statement)
+    # The scheduler and an open page may both get here: each finding wakes once.
+    result = await db.execute(statement.with_for_update(skip_locked=True))
     woken = list(result.scalars().all())
     for finding in woken:
         finding.status = FindingStatus.OPEN.value

@@ -13,11 +13,13 @@ from app.api.v1 import (
     chat,
     demo,
     detection_rules,
+    email_change,
     findings,
     gdpr,
     health_score,
     impact,
     inventory,
+    notifications,
     reports,
     resources,
     scans,
@@ -31,6 +33,7 @@ api_router = APIRouter()
 
 # Include all v1 routers
 api_router.include_router(auth.router, prefix="/auth", tags=["authentication"])
+api_router.include_router(email_change.router, prefix="/auth", tags=["authentication"])
 # Role connection first: its literal paths must win over /accounts/{account_id}.
 api_router.include_router(aws_connection.router, prefix="/accounts", tags=["cloud-accounts"])
 api_router.include_router(azure_connection.router, prefix="/accounts", tags=["cloud-accounts"])
@@ -47,6 +50,9 @@ api_router.include_router(resources.router, prefix="/resources", tags=["resource
 api_router.include_router(inventory.router, prefix="/inventory", tags=["cost-intelligence"])
 api_router.include_router(detection_rules.router, prefix="/detection-rules", tags=["detection-rules"])
 api_router.include_router(impact.router, prefix="/impact", tags=["impact-savings"])
+api_router.include_router(
+    notifications.router, prefix="/notifications", tags=["notifications"]
+)
 api_router.include_router(chat.router, prefix="/chat", tags=["ai-assistant"])
 api_router.include_router(user_preferences.router, prefix="/preferences", tags=["user-preferences"])
 api_router.include_router(gdpr.router, prefix="/gdpr", tags=["gdpr-compliance"])

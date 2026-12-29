@@ -382,7 +382,7 @@
       "thirdPartiesTitle": "Third-party services that receive data",
       "anthropic": "Anthropic (United States), only if you use the in-app assistant: your question, your total waste and, for your 10 most expensive findings, the resource type, name, shortened ID, region, monthly cost and metadata collected by the scan.",
       "stripe": "Stripe, for payments. CutCosts never sees or stores your card number.",
-      "ses": "Amazon SES, to send account emails: your email address and the content of the message.",
+      "ses": "Amazon SES, to send account emails and alerts: the email address and the content of the message, which includes the names of the resources concerned.",
       "sentry": "Sentry, for error reports from the application.",
       "google": "Google, only if you sign in with Google."
     },
@@ -395,7 +395,8 @@
       "chat": "Your conversations with the assistant, if you use it.",
       "billing": "Your plan and the Stripe identifiers of your subscription.",
       "cloudBill": "Your cloud bill of the last closed month, one total per account, and the health score computed from it.",
-      "reports": "Your monthly reports in PDF, on paid plans. They name the resources of the three actions they recommend."
+      "reports": "Your monthly reports in PDF, on paid plans. They name the resources of the three actions they recommend.",
+      "alerts": "Your alert settings: routing rules and the email addresses they send to, including those of people outside your organization who agreed. If someone refuses, their address is kept so that we do not ask again."
     },
     "notStored": {
       "title": "What we never read or store",
@@ -898,5 +899,86 @@
         "body": "Sign in to turn the monthly email off in the report settings."
       }
     }
+  },
+  "alerts": {
+    "title": "Email alerts",
+    "intro": "Each alert goes to the person in charge of the resource. When nobody is known, it goes to the owner of your organization.",
+    "loadError": "Your alert settings could not be loaded.",
+    "saveError": "This change was not saved. Try again.",
+    "retry": "Try again",
+    "paidOnly": "Alerts are part of the paid plans. Your choices below apply as soon as you have one.",
+    "viewPlans": "View plans",
+    "mine": {
+      "title": "What you receive",
+      "scan": "End of each scan",
+      "scanHint": "A short summary. When a scan also brings an alert, you only get the alert.",
+      "new_findings": "New critical or high findings",
+      "new_findingsHint": "One email per scan, however many are found.",
+      "snooze_expired": "Snoozed findings that come back",
+      "snooze_expiredHint": "On the date you chose.",
+      "weekly_digest": "Weekly summary",
+      "weekly_digestHint": "Every Monday morning.",
+      "locale": "Language of the emails"
+    },
+    "rules": {
+      "title": "Who gets what",
+      "intro": "Send the alerts of an owner or a team to an address. An owner that is the email address of a member needs no rule.",
+      "outside": "Someone outside your organization gets an email first and must agree. Their alerts then include the names of your resources.",
+      "tags": "An email address found in a tag is never used without a rule.",
+      "empty": "No rule yet.",
+      "match": "Owner or team",
+      "matchHint": "As written on the resource",
+      "address": "Email address",
+      "add": "Add the rule",
+      "delete": "Delete",
+      "deleteLabel": "Delete the rule for {match} to {address}",
+      "resend": "Ask again",
+      "resendLabel": "Ask {address} again",
+      "resent": "Request sent to {address}.",
+      "readOnly": "Only an owner or an admin can change these rules.",
+      "status": {
+        "active": "Active",
+        "pending": "Waiting for their agreement",
+        "declined": "Refused"
+      }
+    },
+    "errors": {
+      "invalid": "Check the owner and the email address.",
+      "duplicate_rule": "This rule already exists.",
+      "address_declined": "This person asked not to receive your alerts.",
+      "too_many_rules": "You have reached the maximum number of rules.",
+      "daily_limit": "Too many new addresses today. Try again tomorrow.",
+      "asked_recently": "They were asked less than an hour ago. Try again later.",
+      "not_pending": "This address has already answered. Reload the page."
+    }
+  },
+  "alertLinks": {
+    "badLink": "This link does not work. It is incomplete or too old.",
+    "failed": "Something went wrong. Try again.",
+    "confirm": {
+      "metaTitle": "Receive cloud alerts",
+      "title": "Receive these cloud alerts?",
+      "body": "A CutCosts customer wants to send you alerts about cloud resources: flaws found, and a weekly summary. You can stop at any time.",
+      "button": "Yes, send them to me",
+      "done": "Done. You will receive the next alerts."
+    },
+    "unsubscribe": {
+      "metaTitle": "Stop these emails",
+      "title": "Stop these emails?",
+      "body": "You can stop this kind of email only, or every alert from this organization.",
+      "button": "Stop this kind of email",
+      "all": "Stop all alerts",
+      "done": "Done. You will no longer receive this kind of email.",
+      "doneAll": "Done. You will no longer receive any alert from this organization."
+    }
+  },
+  "emailChange": {
+    "metaTitle": "Confirm your email address",
+    "title": "Confirm your new email address",
+    "body": "You must be signed in to the account that asked for the change. Your current address stays in use until you confirm.",
+    "button": "Use this address",
+    "done": "Done. Your account now uses this address.",
+    "badLink": "This link does not work for this account. It is too old, already used, or was made for another account.",
+    "failed": "Something went wrong. Try again."
   }
 }

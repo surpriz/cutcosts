@@ -181,6 +181,7 @@ export default async function SecurityPage() {
               t("stored.cloudBill"),
               t("stored.reports"),
               t("stored.billing"),
+              t("stored.alerts"),
             ]}
           />
         </Section>
