@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 import en from "../../../../messages/en.json";
 import fr from "../../../../messages/fr.json";
 import { reportsAPI } from "@/lib/api";
-import { attachmentName, formatPeriod } from "@/lib/reports";
+import { attachmentName, formatPeriod, nextPeriod } from "@/lib/reports";
 import type { Report, ReportList } from "@/types/reports";
 import { Reports } from "../Reports";
 import { Unsubscribe } from "../Unsubscribe";
@@ -48,6 +48,7 @@ beforeEach(() => jest.resetAllMocks());
 
 it("reads the month and the file name", () => {
   expect(formatPeriod("2026-12", "fr")).toBe("décembre 2026");
+  expect([nextPeriod("2026-12"), nextPeriod("2026-01")]).toEqual(["2027-01", "2026-02"]);
   expect(attachmentName('attachment; filename="a.pdf"', "b.pdf")).toBe("a.pdf");
   expect(attachmentName(null, "b.pdf")).toBe("b.pdf");
 });
@@ -69,6 +70,16 @@ it("creates the missing report in the chosen language, then says it is on its wa
   fireEvent.click(await screen.findByRole("button", { name: en.reports.generate }));
   expect(await screen.findByText(en.reports.pending)).toBeInTheDocument();
   expect(api.create).toHaveBeenCalledWith("en");
+});
+
+it.each([
+  ["fr", "Votre premier rapport sera disponible le 1er janvier 2027, si un scan se termine d'ici là."],
+  ["en", "Your first report will be available on 1 January 2027, if a scan finishes by then."],
+] as const)("says when the first report comes out (%s)", async (locale, text) => {
+  // In December: November has no scan, December is still running.
+  api.list.mockResolvedValue(list({ items: [], next_period: "2026-11", can_generate: false }));
+  show(<Reports />, locale);
+  expect(await screen.findByText(text)).toBeInTheDocument();
 });
 
 it("changes the language and the email", async () => {

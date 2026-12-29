@@ -866,7 +866,7 @@
     "paidOnly": "Les offres payantes incluent chaque mois un rapport d'une page, en PDF et par e-mail.",
     "available": "Le rapport de {month} n'a pas encore été créé.",
     "generate": "Créer le rapport",
-    "empty": "Pas encore de rapport. Le premier couvre le premier mois complet avec un scan terminé.",
+    "empty": "Votre premier rapport sera disponible le 1er {month}, si un scan se termine d'ici là.",
     "download": "Télécharger",
     "downloadOf": "Télécharger le rapport de {month}",
     "pending": "En cours de création…",
