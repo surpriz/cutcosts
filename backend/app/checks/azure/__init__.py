@@ -3,6 +3,7 @@
 from app.checks.azure.access import ApplicationOwner, TooManyOwners
 from app.checks.azure.commitments import MissingReservation
 from app.checks.azure.common import AzureCheck
+from app.checks.azure.cosmos import OversizedCosmosContainer
 from app.checks.azure.dangling_dns import DanglingDnsRecord
 from app.checks.azure.databases import MissingEncryption, OpenDatabaseServer
 from app.checks.azure.disk_exports import DiskExportLink
@@ -10,6 +11,15 @@ from app.checks.azure.monitoring import ActivityLogNotExported, DefenderDisabled
 from app.checks.azure.network import OpenDatabasePort, OpenRemoteAdmin
 from app.checks.azure.secrets import ContainerPlaintextSecret
 from app.checks.azure.storage import OldStorageKey, PublicBlobContainer
+from app.checks.azure.unused import (
+    DeallocatedVmWithDisks,
+    EmptyAppServicePlan,
+    GatewayWithoutBackend,
+    IdleNetworkGateway,
+    IdleSqlDatabase,
+    UnusedNatGateway,
+    UnusedRedis,
+)
 from app.checks.azure.waste import (
     LoadBalancerWithoutBackend,
     SnapshotWithoutSource,
@@ -36,6 +46,14 @@ AZURE_CHECKS: tuple[type[AzureCheck], ...] = (
     ContainerPlaintextSecret,
     DanglingDnsRecord,
     MissingReservation,
+    EmptyAppServicePlan,
+    DeallocatedVmWithDisks,
+    UnusedNatGateway,
+    GatewayWithoutBackend,
+    IdleNetworkGateway,
+    IdleSqlDatabase,
+    UnusedRedis,
+    OversizedCosmosContainer,
     UnattachedDisk,
     UnusedPublicIp,
     SnapshotWithoutSource,

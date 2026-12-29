@@ -121,9 +121,9 @@ class TestCosts:
 
 
 class TestRegistration:
-    def test_twenty_controls_with_bilingual_titles_and_a_justified_severity(self) -> None:
+    def test_every_control_with_bilingual_titles_and_a_justified_severity(self) -> None:
         ids = {check.spec.id for check in registry.for_provider("azure")}
-        assert ids == {f"AZ-{n:02d}" for n in range(1, 21)}
+        assert ids == {f"AZ-{n:02d}" for n in range(1, 29)}
         for check_class in AZURE_CHECKS:
             spec = check_class.spec
             assert spec.title_en and spec.title_fr and spec.title_en != spec.title_fr

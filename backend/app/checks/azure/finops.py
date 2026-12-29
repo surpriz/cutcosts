@@ -1,7 +1,8 @@
-"""Azure waste and optimization controls (AZ-14 to AZ-20): public descriptions.
+"""Azure waste and optimization controls (AZ-14 to AZ-28): public descriptions.
 
 AZ-14 to AZ-19 reuse detections of the legacy scanner
-(``app/providers/azure.py``), see ``waste.py``. AZ-20 is in ``commitments.py``.
+(``app/providers/azure.py``), see ``waste.py``. AZ-20 is in ``commitments.py``,
+AZ-21 to AZ-27 in ``unused.py``, AZ-28 in ``cosmos.py``.
 """
 
 from app.checks.engine.base import ControlSpec
@@ -57,4 +58,34 @@ MISSING_RESERVATION = _spec(
     "Usage stable sans réservation",
     ActionType.OPTIMIZE,
     FindingCategory.COMMITMENT,
+)
+EMPTY_APP_SERVICE_PLAN = _spec(
+    "AZ-21", "App Service plan without any app", "Plan App Service sans aucune application"
+)
+DEALLOCATED_VM_WITH_DISKS = _spec(
+    "AZ-22",
+    "Virtual machine off for more than 30 days, disks still billed",
+    "Machine virtuelle éteinte depuis plus de 30 jours, disques toujours facturés",
+)
+UNUSED_NAT_GATEWAY = _spec("AZ-23", "Unused NAT gateway", "NAT Gateway inutilisée")
+GATEWAY_WITHOUT_BACKEND = _spec(
+    "AZ-24", "Application Gateway with no backend", "Application Gateway sans backend"
+)
+IDLE_NETWORK_GATEWAY = _spec(
+    "AZ-25",
+    "VPN or ExpressRoute gateway without traffic",
+    "Passerelle VPN ou ExpressRoute sans trafic",
+)
+IDLE_SQL_DATABASE = _spec(
+    "AZ-26",
+    "SQL database nobody connected to for 30 days",
+    "Base SQL sans aucune connexion depuis 30 jours",
+)
+UNUSED_REDIS = _spec("AZ-27", "Unused Redis cache", "Cache Redis inutilisé")
+OVERSIZED_COSMOS = _spec(
+    "AZ-28",
+    "Cosmos DB container with far too much throughput",
+    "Conteneur Cosmos DB au débit très surdimensionné",
+    ActionType.OPTIMIZE,
+    FindingCategory.RIGHTSIZING,
 )

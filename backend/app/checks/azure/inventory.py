@@ -21,6 +21,11 @@ LISTINGS: dict[str, tuple[str, str]] = {
     "sql_servers": ("Microsoft.Sql/servers", "2021-11-01"),
     "postgresql_servers": ("Microsoft.DBforPostgreSQL/flexibleServers", "2024-08-01"),
     "mysql_servers": ("Microsoft.DBforMySQL/flexibleServers", "2023-12-30"),
+    "app_service_plans": ("Microsoft.Web/serverfarms", "2023-12-01"),
+    "nat_gateways": ("Microsoft.Network/natGateways", "2024-05-01"),
+    "application_gateways": ("Microsoft.Network/applicationGateways", "2024-05-01"),
+    "redis_caches": ("Microsoft.Cache/redis", "2024-03-01"),
+    "cosmos_accounts": ("Microsoft.DocumentDB/databaseAccounts", "2024-05-15"),
 }
 
 # Answers of a subscription where the service was never used.
