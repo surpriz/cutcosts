@@ -102,7 +102,8 @@ async def _some_check_missing(
         .order_by(Scan.created_at)
     )
     latest = dict(rows.tuples().all())  # oldest first: the last one wins
-    latest.pop(being_scanned, None)
+    if being_scanned is not None:
+        latest.pop(being_scanned, None)
     return any(m and not m.startswith(LEFT_OUT_ON_PURPOSE) for m in latest.values())
 
 
