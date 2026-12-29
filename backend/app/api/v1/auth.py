@@ -931,8 +931,8 @@ async def resend_verification_email(
     description="""
 Update current user's profile information and preferences.
 
-Can update: full_name, password, email_scan_notifications. A new email address goes
-through POST /auth/me/email, because it must be confirmed first.
+Can update: full_name, email_scan_notifications. The email address changes through
+POST /auth/me/email and the password through POST /auth/change-password.
 """,
     response_description="User profile updated successfully",
     responses={
@@ -979,7 +979,7 @@ async def update_current_user(
     Update current user information and preferences.
 
     Args:
-        user_update: User update data (email, password, full_name, email_scan_notifications)
+        user_update: User update data (full_name, email_scan_notifications)
         current_user: Current authenticated user
         db: Database session
 
@@ -987,13 +987,20 @@ async def update_current_user(
         Updated user
 
     Raises:
-        HTTPException: If the email address is changed here
+        HTTPException: If the email address or the password is changed here
     """
     # Alerts are routed by verified address (V1-04): a new one must be proven.
     if user_update.email and user_update.email != current_user.email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Use POST /auth/me/email to change your email address",
+        )
+
+    # Changing the password needs the current one, which this route does not ask.
+    if user_update.password is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Use POST /auth/change-password to change your password",
         )
 
     # Update user

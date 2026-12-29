@@ -4,7 +4,9 @@ Alerts are routed by verified address, so a new one counts only once proven:
 - the link goes to the new address and names it: it proves nothing else;
 - it is used by a click, never by opening it: mail scanners open every link;
 - it needs the session of the account that asked: the holder of a mailbox
-  cannot be tricked into giving it to a stranger's account.
+  cannot be tricked into giving it to a stranger's account;
+- asking needs the current password: this address resets the password, so a
+  stolen session alone must not be able to move it.
 """
 
 from typing import Annotated
@@ -19,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_active_user, get_current_org
 from app.core.database import get_db
 from app.core.rate_limit import limiter
+from app.core.security import verify_password
 from app.crud import user as user_crud
 from app.domain.findings_service import utcnow
 from app.models.organization import Organization
@@ -50,6 +53,7 @@ class EmailChangeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: EmailStr
+    current_password: str = Field(min_length=1, max_length=100)
 
 
 class EmailChangeConfirm(BaseModel):
@@ -73,6 +77,15 @@ async def request_email_change(
     user: CurrentUser,
 ) -> dict[str, str]:
     """Send a link to the new address. The current one stays in use."""
+    if user.hashed_password is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This account signs in with Google: its address comes from Google",
+        )
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect"
+        )
     if await user_crud.get_user_by_email(db, payload.email):
         raise _taken()
     words = Words((await member_recipient(db, organization, user.id)).locale)
@@ -131,7 +144,15 @@ async def confirm_email_change(
         changed = await db.execute(
             update(User)
             .where(User.id == user_id, User.pending_email == address)
-            .values(email=address, pending_email=None)
+            .values(
+                email=address,
+                pending_email=None,
+                # Links already sent to the old address must not open the account.
+                password_reset_token=None,
+                password_reset_token_expires_at=None,
+                email_verification_token=None,
+                verification_token_expires_at=None,
+            )
             .returning(User.id)
         )
         done = changed.first() is not None

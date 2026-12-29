@@ -331,6 +331,7 @@ class TestAuthAPI:
         """Test asking for an already taken email returns 400."""
         update_data = {
             "email": test_superuser.email,  # Try to use superuser's email
+            "current_password": "Test123!@#",
         }
 
         response = await authenticated_async_client.post(

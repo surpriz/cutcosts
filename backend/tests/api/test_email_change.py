@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.email_change import REQUEST_LIMIT
 from app.core.rate_limit import limiter
-from app.core.security import create_access_token
+from app.core.security import create_access_token, get_password_hash, verify_password
 from app.domain.findings_service import utcnow
 from app.models.user import User
 from app.notifications.channels.email import EmailChannel
@@ -19,6 +19,7 @@ from app.notifications.tokens import EMAIL_CHANGE_VALID_FOR, email_change_token
 from tests.factories import Tenant, make_tenant
 
 API = "/api/v1/auth/me"
+PASSWORD = "Current123!"
 
 
 @pytest.fixture(autouse=True)
@@ -41,11 +42,14 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Message]]:
 async def tenant(db_session: AsyncSession) -> Tenant:
     tenant = await make_tenant(db_session, "old@example.com")
     tenant.user.full_name = "<a href='https://evil.example'>Click</a>"
+    tenant.user.hashed_password = get_password_hash(PASSWORD)
     await db_session.commit()
     return tenant
 
 
-async def post(client: AsyncClient, user: User | None, path: str, body: object) -> Response:
+async def post(client: AsyncClient, user: User | None, path: str, body: dict[str, str]) -> Response:
+    if path == "/email":
+        body = {"current_password": PASSWORD, **body}
     headers = {}
     if user is not None:
         token = create_access_token({"sub": str(user.id)}, timedelta(minutes=5))
@@ -76,12 +80,17 @@ async def test_the_address_changes_after_the_link_and_the_old_one_is_told(
     await db_session.refresh(tenant.user)
     assert tenant.user.email == "old@example.com"
 
+    tenant.user.password_reset_token = "reset-sent-to-the-old-address"
+    tenant.user.password_reset_token_expires_at = utcnow() + timedelta(hours=1)
+    await db_session.commit()
+
     # Without a session, the link does nothing.
     assert (await post(async_client, None, "/email/confirm", {"token": token})).status_code == 403
     body = {"token": token}
     assert (await post(async_client, tenant.user, "/email/confirm", body)).status_code == 204
     await db_session.refresh(tenant.user)
     assert (tenant.user.email, tenant.user.pending_email) == ("new+a@example.com", None)
+    assert tenant.user.password_reset_token is None
     assert [a for a, _ in sent] == ["new+a@example.com", "old@example.com"]
     # Once only.
     assert (await post(async_client, tenant.user, "/email/confirm", body)).status_code == 400
@@ -139,17 +148,30 @@ async def test_an_address_taken_meanwhile_stays_with_its_owner(
     assert owner.user.email == "new@example.com"
 
 
-async def test_the_profile_route_does_not_change_the_address(
-    async_client: AsyncClient, db_session: AsyncSession, tenant: Tenant
+async def test_a_stolen_session_is_not_enough(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    tenant: Tenant,
+    sent: list[tuple[str, Message]],
 ) -> None:
+    wrong = {"email": "thief@example.com", "current_password": "guess"}
+    assert (await post(async_client, tenant.user, "/email", wrong)).status_code == 400
+    # The profile route is no way around: neither the address nor the password.
     token = create_access_token({"sub": str(tenant.user.id)}, timedelta(minutes=5))
-    answer = await async_client.patch(
-        API, json={"email": "new@example.com"}, headers={"Authorization": f"Bearer {token}"}
-    )
+    headers = {"Authorization": f"Bearer {token}"}
+    for body in ({"email": "thief@example.com"}, {"password": "Thief12345!"}):
+        assert (await async_client.patch(API, json=body, headers=headers)).status_code == 400
 
-    assert answer.status_code == 400
     await db_session.refresh(tenant.user)
-    assert tenant.user.email == "old@example.com"
+    assert (tenant.user.email, tenant.user.pending_email) == ("old@example.com", None)
+    assert verify_password(PASSWORD, tenant.user.hashed_password or "")
+
+    # Signs in with Google: no password to check, so no change here.
+    tenant.user.hashed_password = None
+    await db_session.commit()
+    answer = await post(async_client, tenant.user, "/email", {"email": "new@example.com"})
+    assert answer.status_code == 400
+    assert sent == []
 
 
 async def test_requests_are_limited_per_account(
