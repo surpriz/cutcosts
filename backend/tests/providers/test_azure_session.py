@@ -227,8 +227,8 @@ async def test_progress_moves_during_a_region(
 
     reports = [call.kwargs["meta"] for call in task.update_state.call_args_list]
     assert [r["current_step"] for r in reports] == [
-        "1 of 20 checks done",
-        "2 of 20 checks done",
+        "1 of 28 checks done",
+        "2 of 28 checks done",
         *(f"westeurope: {done} checks done" for done in range(4)),
     ]
     percents = [r["percent"] for r in reports]
@@ -265,3 +265,36 @@ async def test_scan_says_what_it_did_not_check(
     session = controls.await_args.args[3]
     assert isinstance(session.credential, FakeCredential)
     assert session.subscription_id == SUBSCRIPTION
+
+
+async def test_score_and_findings_do_not_wait_for_the_legacy_checks(
+    azure: FakeAzure, scan: Scan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    azure.deploy(CODE)
+    order: list[str] = []
+
+    async def controls(*_a: Any, on_control: Any, **_k: Any) -> EngineRunResult:
+        run = ControlRun("AZ-09", ControlRunStatus.PASSED, findings=3)
+        await on_control(run)
+        return EngineRunResult(runs=[run])
+
+    async def score(*_a: Any, **_k: Any) -> None:
+        order.append("score")
+
+    async def scan_all(self: AzureProvider, *_a: Any, **_k: Any) -> list[Any]:
+        order.append("legacy")
+        return []
+
+    monkeypatch.setattr("app.checks.azure.scan.run_azure_controls", controls)
+    monkeypatch.setattr(tasks, "refresh_health_score_safely", score)
+    monkeypatch.setattr(AzureProvider, "scan_all_resources", scan_all)
+    monkeypatch.setattr(AzureProvider, "get_available_regions", AsyncMock(return_value=["a", "b"]))
+    monkeypatch.setattr(tasks, "AzureInventoryScanner", MagicMock(side_effect=RuntimeError("off")))
+    task = MagicMock()
+
+    await tasks._scan_cloud_account_async(task, scan.id, scan.cloud_account_id)
+
+    assert order[:2] == ["score", "legacy"] and order.count("score") == 1
+    reports = [call.kwargs["meta"] for call in task.update_state.call_args_list]
+    # The link to the findings stays on screen while the legacy checks run.
+    assert {report["findings_found"] for report in reports if report["percent"] >= 20} == {3}

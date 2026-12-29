@@ -317,6 +317,20 @@ async def test_a_bill_of_zero_alone_keeps_the_score_partial(
     assert row is not None and (row.score, row.partial) == (90, True)
 
 
+async def test_the_scan_before_does_not_flag_the_one_running(
+    db_session: AsyncSession, tenant: Tenant
+) -> None:
+    """The score is stored before the scan ends: its own last result is outdated."""
+    db_session.add(
+        Scan(cloud_account_id=tenant.account.id, status="completed", error_message="AZ-01 (x)")
+    )
+    await db_session.commit()
+
+    row = await refresh(db_session, tenant, aws(bill("250")), scan_running=True)
+
+    assert row is not None and row.checks_incomplete is False
+
+
 async def test_checks_left_out_on_purpose_do_not_flag_the_score(
     db_session: AsyncSession, azure_tenant: Tenant
 ) -> None:

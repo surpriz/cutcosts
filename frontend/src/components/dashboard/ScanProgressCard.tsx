@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Cloud, AlertCircle, CheckCircle, Loader2, Clock, Database } from "lucide-react";
 import type { ScanProgress } from "@/types";
 
@@ -20,6 +22,7 @@ interface ScanProgressCardProps {
  * - Current step description
  */
 export function ScanProgressCard({ progress, accountName }: ScanProgressCardProps) {
+  const t = useTranslations("onboarding.runScan.running");
   const [displayPercent, setDisplayPercent] = useState(0);
 
   // Animate progress bar
@@ -153,6 +156,16 @@ export function ScanProgressCard({ progress, accountName }: ScanProgressCardProp
           </p>
         </div>
       </div>
+
+      {/* Findings are stored as the scan goes: no need to wait for its end. */}
+      {progress.findings_found > 0 && (
+        <Link
+          href="/dashboard/findings"
+          className="mt-4 inline-block font-semibold text-blue-700 underline"
+        >
+          {t("found", { count: progress.findings_found })}
+        </Link>
+      )}
 
       {/* Status Message */}
       {progress.state === "SUCCESS" && (

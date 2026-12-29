@@ -169,14 +169,22 @@ class AzureScanProgress:
     """Report every Azure check, not only the change of region.
 
     A region runs more than a hundred checks one after the other: without this,
-    the screen stays at 0% for minutes and the scan looks stuck. The 20 controls
+    the screen stays at 0% for minutes and the scan looks stuck. The controls
     run before the regions and take the first part of the bar.
     """
 
     MIN_SECONDS_BETWEEN_REPORTS = 1.0
     CONTROLS_SHARE = 20
 
-    def __init__(self, task: Any, provider: AzureProvider, regions: int, timer: ScanTimer) -> None:
+    def __init__(
+        self,
+        task: Any,
+        provider: AzureProvider,
+        regions: int,
+        timer: ScanTimer,
+        findings_found: int = 0,
+    ) -> None:
+        self._findings_found = findings_found
         self._task = task
         self._timer = timer
         self._regions = regions
@@ -227,6 +235,7 @@ class AzureScanProgress:
                 "current_step": f"{self._region}: {self._done} checks done",
                 "region": self._region,
                 "resources_found": self._found,
+                "findings_found": self._findings_found,
                 "elapsed_seconds": int(elapsed),
             },
         )
@@ -663,7 +672,7 @@ async def _run_scan(
                 # Validate credentials
                 await provider.validate_credentials()
 
-                # The 20 controls first, on the whole subscription (V1-10): they
+                # The controls first, on the whole subscription (V1-10): they
                 # bring the findings shown in "Priority actions".
                 from app.checks.azure import AZURE_CHECKS
                 from app.checks.azure.scan import azure_session, run_azure_controls
@@ -685,7 +694,8 @@ async def _run_scan(
                         meta={
                             "percent": int(share * AzureScanProgress.CONTROLS_SHARE),
                             "current_step": f"{controls_done} of {len(AZURE_CHECKS)} checks done",
-                            "resources_found": findings_found,
+                            "resources_found": 0,
+                            "findings_found": findings_found,
                             "elapsed_seconds": int(timer.elapsed),
                         },
                     )
@@ -711,6 +721,19 @@ async def _run_scan(
                     resolved=engine_result.resolved,
                 )
 
+                # The score now, not after the legacy checks: they take minutes and
+                # write no finding. Only the controls make it complete or not.
+                with timer.step("health_score"):
+                    await refresh_health_score_safely(
+                        db,
+                        account=account,
+                        session=scan_session,
+                        fx=fx,
+                        scan_running=True,
+                        scan_usable=len(engine_result.failed) < len(engine_result.runs),
+                        scan_complete=engine_result.complete,
+                    )
+
                 # Get regions to scan
                 regions_to_scan = (
                     account.regions
@@ -724,7 +747,9 @@ async def _run_scan(
                 # Scan all regions
                 all_orphans = []
                 total_resources = 0
-                progress = AzureScanProgress(task, provider, len(regions_to_scan), timer)
+                progress = AzureScanProgress(
+                    task, provider, len(regions_to_scan), timer, findings_found
+                )
 
                 for i, region in enumerate(regions_to_scan):
                     progress.start_region(i, region, len(all_orphans))
@@ -770,18 +795,6 @@ async def _run_scan(
                 account.last_scan_at = utcnow()
 
                 await db.commit()
-
-                # The legacy checks of the regions write no finding: only the 20
-                # controls make the score complete or not.
-                with timer.step("health_score"):
-                    await refresh_health_score_safely(
-                        db,
-                        account=account,
-                        session=scan_session,
-                        fx=fx,
-                        scan_usable=len(engine_result.failed) < len(engine_result.runs),
-                        scan_complete=engine_result.complete,
-                    )
 
                 # Collect ML training data if user has consented (Azure)
                 result = await db.execute(select(User).where(User.id == account.user_id))
