@@ -52,7 +52,6 @@ module = [
     "boto3.*",
     "botocore.*",
     "aioboto3.*",
-    "jose.*",
     "reportlab.*",
 ]
 ignore_missing_imports = true
