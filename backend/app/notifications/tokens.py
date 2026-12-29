@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.notifications.events import PREFERENCE_COLUMNS, EventType
 
 CONFIRMATION_VALID_FOR = timedelta(days=7)
+EMAIL_CHANGE_VALID_FOR = timedelta(hours=24)
 _EPOCH = datetime(1970, 1, 1)
 
 
@@ -61,3 +62,17 @@ def read_unsubscribe_token(token: str) -> tuple[uuid.UUID, EventType]:
     if event not in PREFERENCE_COLUMNS:
         raise InvalidLinkError("Invalid link")
     return recipient_id, event
+
+
+def email_change_token(user_id: uuid.UUID, address: str, now: datetime) -> str:
+    """Made for one account and one address: it cannot prove another one."""
+    expires = int((now + EMAIL_CHANGE_VALID_FOR - _EPOCH).total_seconds())
+    return _make("email-change", user_id, f"{expires}.{address}")
+
+
+def read_email_change_token(token: str, now: datetime) -> tuple[uuid.UUID, str]:
+    user_id, value = _read("email-change", token)
+    expires, _, address = value.partition(".")
+    if (now - _EPOCH).total_seconds() > int(expires):
+        raise InvalidLinkError("Expired link")
+    return user_id, address

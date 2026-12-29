@@ -64,7 +64,7 @@ class Message:
     one_click_url: str | None = None
 
 
-def _page(path: str, **query: str) -> str:
+def page_url(path: str, **query: str) -> str:
     suffix = f"?{urlencode(query)}" if query else ""
     return f"{settings.FRONTEND_URL.rstrip('/')}{path}{suffix}"
 
@@ -120,10 +120,10 @@ def _links(words: Words, recipient: NotificationRecipient, event: EventType) -> 
     query = urlencode({"token": token})
     return {
         "button": words("button"),
-        "button_url": _page("/dashboard/findings"),
+        "button_url": page_url("/dashboard/findings"),
         "footer": words("footer.member" if recipient.user_id else "footer.outside"),
         "unsubscribe": words("unsubscribe"),
-        "unsubscribe_url": _page("/notifications/unsubscribe", token=token),
+        "unsubscribe_url": page_url("/notifications/unsubscribe", token=token),
         "one_click_url": (
             f"{api}{settings.API_V1_PREFIX}/notifications/unsubscribe/one-click?{query}"
         ),
@@ -263,7 +263,7 @@ async def _confirmation(
         intro=words("confirm.intro", sender=name),
         facts=(words("confirm.expires"),),
         button=words("confirm.button"),
-        button_url=_page("/notifications/confirm", token=confirmation_token(recipient.id, now)),
+        button_url=page_url("/notifications/confirm", token=confirmation_token(recipient.id, now)),
     )
 
 

@@ -36,6 +36,22 @@ TEXTS: dict[str, dict[str, str]] = {
         "confirm.expires": "This link works for 7 days. If you do not know the sender, ignore it.",
         "confirm.button": "See the request",
         "confirm.unknown_sender": "A CutCosts customer",
+        "email_change.subject": "Confirm your new email address - CutCosts",
+        "email_change.title": "Use this address for an existing account?",
+        "email_change.intro": (
+            "The CutCosts account {current} asks to use this address instead. "
+            "If it is yours, open the link while signed in to that account."
+        ),
+        "email_change.expires": (
+            "This link works for 24 hours. If you did not ask for this, ignore this email."
+        ),
+        "email_change.button": "Confirm this address",
+        "email_changed.subject": "Your email address was changed - CutCosts",
+        "email_changed.title": "Your email address was changed",
+        "email_changed.intro": (
+            "Your CutCosts account now uses another address. "
+            "If you did not do this, write to support@cutcosts.tech right away."
+        ),
         "item.saving": "{amount} per month to save",
         "more.one": "And 1 more in CutCosts.",
         "more.many": "And {count} more in CutCosts.",
@@ -86,6 +102,22 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "confirm.button": "Voir la demande",
         "confirm.unknown_sender": "Un client de CutCosts",
+        "email_change.subject": "Confirmez votre nouvelle adresse e-mail - CutCosts",
+        "email_change.title": "Utiliser cette adresse pour un compte existant ?",
+        "email_change.intro": (
+            "Le compte CutCosts {current} demande à utiliser cette adresse à la place. "
+            "Si c'est le vôtre, ouvrez le lien en étant connecté à ce compte."
+        ),
+        "email_change.expires": (
+            "Ce lien fonctionne 24 heures. Si vous n'avez rien demandé, ignorez cet e-mail."
+        ),
+        "email_change.button": "Confirmer cette adresse",
+        "email_changed.subject": "Votre adresse e-mail a changé - CutCosts",
+        "email_changed.title": "Votre adresse e-mail a changé",
+        "email_changed.intro": (
+            "Votre compte CutCosts utilise maintenant une autre adresse. "
+            "Si ce n'est pas vous, écrivez tout de suite à support@cutcosts.tech."
+        ),
         "item.saving": "{amount} par mois à économiser",
         "more.one": "Et 1 autre dans CutCosts.",
         "more.many": "Et {count} autres dans CutCosts.",

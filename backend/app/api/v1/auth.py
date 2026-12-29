@@ -782,17 +782,6 @@ async def verify_email(
             detail="Invalid or expired verification token",
         )
 
-    if user.pending_email:
-        # An address change, not a new account. It may have been taken since.
-        if await user_crud.get_user_by_email(db, user.pending_email):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Email already registered",
-            )
-        await user_crud.verify_user_email(db, user)
-        logger.info("auth.email_changed", user_id=str(user.id))
-        return {"message": "Email address changed successfully."}
-
     # Verify email
     await user_crud.verify_user_email(db, user)
 
@@ -942,7 +931,8 @@ async def resend_verification_email(
     description="""
 Update current user's profile information and preferences.
 
-Can update: email, full_name, password, email_scan_notifications.
+Can update: full_name, password, email_scan_notifications. A new email address goes
+through POST /auth/me/email, because it must be confirmed first.
 """,
     response_description="User profile updated successfully",
     responses={
@@ -963,10 +953,10 @@ Can update: email, full_name, password, email_scan_notifications.
             }
         },
         400: {
-            "description": "Email already taken",
+            "description": "Email address change refused here",
             "content": {
                 "application/json": {
-                    "example": {"detail": "Email already registered"}
+                    "example": {"detail": "Use POST /auth/me/email to change your email address"}
                 }
             }
         },
@@ -997,29 +987,16 @@ async def update_current_user(
         Updated user
 
     Raises:
-        HTTPException: If email is already taken by another user
+        HTTPException: If the email address is changed here
     """
-    # Check if email is being changed and is already taken
+    # Alerts are routed by verified address (V1-04): a new one must be proven.
     if user_update.email and user_update.email != current_user.email:
-        existing_user = await user_crud.get_user_by_email(db, user_update.email)
-        if existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Email already registered",
-            )
-
-        # The current address stays until the link sent to the new one is opened.
-        # Alerts are routed by verified address (V1-04): it must be proven first.
-        current_user.pending_email = user_update.email
-        token = await user_crud.set_verification_token(db, current_user)
-        email_service.send_verification_email(
-            email=user_update.email,
-            full_name=current_user.full_name or "User",
-            verification_token=token,
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Use POST /auth/me/email to change your email address",
         )
 
     # Update user
-    user_update = UserUpdate(**user_update.model_dump(exclude_unset=True, exclude={"email"}))
     updated_user = await user_crud.update_user(db, current_user, user_update)
 
     logger.info(

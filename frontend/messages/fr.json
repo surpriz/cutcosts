@@ -928,5 +928,14 @@
       "done": "C'est fait. Vous ne recevrez plus ce type d'e-mail.",
       "doneAll": "C'est fait. Vous ne recevrez plus aucune alerte de cette organisation."
     }
+  },
+  "emailChange": {
+    "metaTitle": "Confirmer votre adresse e-mail",
+    "title": "Confirmez votre nouvelle adresse e-mail",
+    "body": "Vous devez être connecté au compte qui a demandé le changement. L'adresse actuelle reste utilisée jusqu'à votre confirmation.",
+    "button": "Utiliser cette adresse",
+    "done": "C'est fait. Votre compte utilise maintenant cette adresse.",
+    "badLink": "Ce lien ne fonctionne pas pour ce compte. Il est trop ancien, déjà utilisé, ou fait pour un autre compte.",
+    "failed": "Une erreur est survenue. Réessayez."
   }
 }

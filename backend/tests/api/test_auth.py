@@ -328,13 +328,13 @@ class TestAuthAPI:
         test_user: User,
         test_superuser: User,
     ):
-        """Test updating email to already taken email returns 400."""
+        """Test asking for an already taken email returns 400."""
         update_data = {
             "email": test_superuser.email,  # Try to use superuser's email
         }
 
-        response = await authenticated_async_client.patch(
-            "/api/v1/auth/me", json=update_data
+        response = await authenticated_async_client.post(
+            "/api/v1/auth/me/email", json=update_data
         )
 
         assert response.status_code == 400

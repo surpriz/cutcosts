@@ -34,6 +34,8 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Alertes : Slack et Teams | Seconde partie de V1-04. La couche commune est prête (`app/notifications/`) : ajouter un canal dans `channels/`, une valeur dans `ChannelName` et un écran de connexion. Le jeton Slack devra être chiffré par enveloppe (règle 7.3) | V1-04 |
 | Alertes : inviter des membres | Aucune invitation n'existe : chaque organisation n'a que son propriétaire. Le routage vers un membre est codé et testé, mais ne sert qu'avec des invitations. En attendant, une règle vers une adresse confirmée fait le travail | V1-11 |
 | Alertes : plusieurs comptes scannés à la même heure | Un e-mail par scan, donc un par compte cloud. À regrouper si des clients ont beaucoup de comptes | V1-04 |
+| Vérification à l'inscription | Le lien de vérification agit dès l'ouverture de la page : un antivirus de messagerie peut le valider seul. Passer à un clic, comme `/auth/confirm-email`. Les anciens modèles d'e-mail insèrent aussi le nom de l'utilisateur sans l'échapper | V0 |
+| Écran de changement d'e-mail | L'API (`POST /auth/me/email`) et la page de confirmation existent, pas le formulaire dans les réglages | V1-12 |
 | E-mail de fin de scan | Encore en anglais, lit les détections legacy et part aussi en gratuit | V1-12 |
 | Abonnement affiché lu sur l'utilisateur | L'API lit la capacité `has_finding_details` sur les propriétaires de l'organisation. `/subscriptions/current`, le chat, l'impact et les quotas lisent encore l'abonnement du membre : à basculer quand on pourra inviter des membres. `Organization.tier` n'est lu nulle part | V1-11 |
 

@@ -928,5 +928,14 @@
       "done": "Done. You will no longer receive this kind of email.",
       "doneAll": "Done. You will no longer receive any alert from this organization."
     }
+  },
+  "emailChange": {
+    "metaTitle": "Confirm your email address",
+    "title": "Confirm your new email address",
+    "body": "You must be signed in to the account that asked for the change. Your current address stays in use until you confirm.",
+    "button": "Use this address",
+    "done": "Done. Your account now uses this address.",
+    "badLink": "This link does not work for this account. It is too old, already used, or was made for another account.",
+    "failed": "Something went wrong. Try again."
   }
 }

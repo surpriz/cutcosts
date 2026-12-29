@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.rate_limit import limiter
 from app.core.security import create_access_token
-from app.crud import user as user_crud
 from app.domain.findings_service import utcnow
 from app.models.notification import NotificationRecipient, NotificationRule
 from app.models.organization import AuditLog
@@ -240,38 +239,3 @@ async def test_links_need_no_session_and_answer_only_to_post(
         ("/unsubscribe", {"token": "x"}),
     ):
         assert (await async_client.post(API + path, json=body)).status_code == 400
-
-
-async def test_a_new_email_address_counts_once_proven(
-    async_client: AsyncClient,
-    db_session: AsyncSession,
-    tenant: Tenant,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Otherwise anyone could claim the address found in a tag."""
-    sent: list[dict[str, str]] = []
-    monkeypatch.setattr(
-        "app.services.email_service.send_verification_email",
-        lambda **kwargs: sent.append(kwargs) or True,
-    )
-    call = Caller(async_client, tenant.user)
-
-    response = await async_client.patch(
-        "/api/v1/auth/me",
-        json={"email": "new@example.com", "full_name": "New Name"},
-        headers=call.headers,
-    )
-
-    assert (response.json()["email"], response.json()["full_name"]) == (
-        "owner@example.com",
-        "New Name",
-    )
-    assert response.json()["email_verified"] is True
-    assert sent[0]["email"] == "new@example.com"
-    # The link is not something the caller can read in the answer.
-    assert sent[0]["verification_token"] not in response.text
-
-    user = await user_crud.get_user_by_verification_token(db_session, sent[0]["verification_token"])
-    assert user is not None
-    await user_crud.verify_user_email(db_session, user)
-    assert (user.email, user.pending_email) == ("new@example.com", None)

@@ -230,6 +230,13 @@ export const authAPI = {
     return fetchAPI<User>("/api/v1/auth/me");
   },
 
+  async confirmEmailChange(token: string): Promise<void> {
+    return fetchAPI("/api/v1/auth/me/email/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  },
+
   /** The plain email at the end of each scan. */
   async setScanEmails(enabled: boolean): Promise<User> {
     return fetchAPI<User>("/api/v1/auth/me", {
