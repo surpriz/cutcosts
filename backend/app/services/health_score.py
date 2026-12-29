@@ -85,8 +85,13 @@ async def _monthly_bill(
     return total
 
 
-async def _some_check_missing(db: AsyncSession, client: ManagedClient) -> bool:
-    """Whether the last finished scan of one of the accounts left a check out."""
+async def _some_check_missing(
+    db: AsyncSession, client: ManagedClient, being_scanned: uuid.UUID | None
+) -> bool:
+    """Whether the last finished scan of one of the accounts left a check out.
+
+    ``being_scanned``: its last finished scan is the one before, already outdated.
+    """
     rows = await db.execute(
         select(Scan.cloud_account_id, Scan.error_message)
         .where(
@@ -97,6 +102,8 @@ async def _some_check_missing(db: AsyncSession, client: ManagedClient) -> bool:
         .order_by(Scan.created_at)
     )
     latest = dict(rows.tuples().all())  # oldest first: the last one wins
+    if being_scanned is not None:
+        latest.pop(being_scanned, None)
     return any(m and not m.startswith(LEFT_OUT_ON_PURPOSE) for m in latest.values())
 
 
@@ -107,6 +114,7 @@ async def store_health_score(
     now: datetime | None = None,
     *,
     checks_incomplete: bool = False,
+    being_scanned: uuid.UUID | None = None,
 ) -> HealthScore:
     """Compute the score of the day and create or replace its row. Flushes.
 
@@ -152,7 +160,9 @@ async def store_health_score(
     row.risk_penalty = computed.risk_penalty
     row.waste_penalty = computed.waste_penalty
     row.partial = computed.partial
-    row.checks_incomplete = checks_incomplete or await _some_check_missing(db, client)
+    row.checks_incomplete = checks_incomplete or await _some_check_missing(
+        db, client, being_scanned
+    )
     await db.flush()
     return row
 
@@ -171,12 +181,14 @@ async def refresh_health_score_safely(
     fx: FxRates,
     scan_complete: bool,
     scan_usable: bool = True,
+    scan_running: bool = False,
     now: datetime | None = None,
 ) -> HealthScore | None:
     """Read the bill, store the score, commit. Never breaks the scan.
 
     One refused check must not freeze the score: it is stored and flagged. A scan
     that is not usable (no check ran) proves nothing: the previous score stays.
+    ``scan_running``: called before the scan is marked finished.
     """
     if not scan_usable:
         logger.info("health_score.skipped_unusable_scan", cloud_account_id=str(account.id))
@@ -186,7 +198,14 @@ async def refresh_health_score_safely(
             await refresh_bill(db, account, session, now)
             client = await _client_of(db, account)
             row = (
-                await store_health_score(db, client, fx, now, checks_incomplete=not scan_complete)
+                await store_health_score(
+                    db,
+                    client,
+                    fx,
+                    now,
+                    checks_incomplete=not scan_complete,
+                    being_scanned=account.id if scan_running else None,
+                )
                 if client
                 else None
             )

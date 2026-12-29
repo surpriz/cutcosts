@@ -86,6 +86,7 @@ Tested on staging against a real subscription on 28/12/2026:
 | Portal loads the filled template, creates the role and its assignment | Works in one deployment |
 | Object id read from the token, code read back from the assignment | Works, account connected about a minute after the deployment |
 | Scan of two regions on an almost empty subscription | 4 min 14 s, names the checks it leaves out |
+| First finding after a scan request (29/12/2026, CutCosts role alone) | 3.7 s, the 20 checks in 14 s, none refused |
 | Exclusions enforced (deployment history) | List comes back empty, reading one deployment is refused (403) |
 | Role assignment removed | Next scan refused before any read, account in error |
 
@@ -93,7 +94,7 @@ Still to check before opening:
 
 - a customer in **another tenant** than the CutCosts application (the test used the same one);
 - a Log Analytics query and an image pull are refused. Only the deployment history was tried: the exclusions work the same way, but these two were not exercised;
-- the Azure checks that fail quietly are fixed (see the backlog).
+- AZ-21 to AZ-28 tried on real resources, then the older checks that fail quietly are turned off (see the backlog).
 
 Then set `ENABLED_PROVIDERS=aws,azure` in `.env.prod` and deploy: the production build reads the same value for the frontend. The /security page and the onboarding switch to their Azure texts by themselves.
 

@@ -244,6 +244,29 @@ class CostBook:
         )
         return self._estimate(price, HOURS_PER_MONTH, reason)
 
+    async def cosmos_month(self, regions: list[str]) -> CostEstimate:
+        """100 RU/s of manual throughput, written once and copied to every region."""
+        total = Decimal(0)
+        for region in regions:
+            price, reason = await self._one_price(
+                f"serviceName eq 'Azure Cosmos DB' and armRegionName eq '{_escape(region)}' "
+                "and productName eq 'Azure Cosmos DB' and skuName eq 'RUs' "
+                "and meterName eq '100 RU/s'"
+            )
+            if price is None:
+                return unavailable(RETAIL_CURRENCY, reason)
+            total += price
+        # Not rounded: multiplied by the throughput afterwards.
+        return CostEstimate(
+            Money(total * HOURS_PER_MONTH, RETAIL_CURRENCY),
+            {
+                "status": "estimated",
+                "method": "azure_retail_price",
+                "unit_price_usd": str(total),
+                "quantity": str(HOURS_PER_MONTH),
+            },
+        )
+
 
 # Managed disks are billed by tier, the first one large enough for the disk.
 _TIER_SIZES = (

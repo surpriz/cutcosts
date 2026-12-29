@@ -848,6 +848,12 @@
     "container_app_job": "Tâche conteneurisée",
     "container_instance": "Instance de conteneur",
     "role_assignment": "Attribution de rôle",
-    "reservation_offer": "Réservation"
+    "reservation_offer": "Réservation",
+    "app_service_plan": "Plan App Service",
+    "nat_gateway": "NAT Gateway",
+    "application_gateway": "Application Gateway",
+    "virtual_network_gateway": "Passerelle VPN ou ExpressRoute",
+    "redis_cache": "Cache Redis",
+    "cosmos_container": "Conteneur Cosmos DB"
   }
 }
