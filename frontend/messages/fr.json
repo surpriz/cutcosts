@@ -344,7 +344,7 @@
     "metaDescription": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où il est hébergé et pendant combien de temps.",
     "title": "Sécurité et données",
     "intro": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où et pendant combien de temps. Cette page décrit le produit tel qu'il fonctionne aujourd'hui, pas tel qu'il fonctionnera.",
-    "lastUpdated": "Dernière mise à jour : 28 décembre 2026",
+    "lastUpdated": "Dernière mise à jour : 29 décembre 2026",
     "connection": {
       "title": "Comment CutCosts se connecte à votre cloud",
       "current": "Vous connectez un compte AWS en créant, en un clic, un rôle IAM en lecture seule que CutCosts endosse avec un External ID propre à votre compte. Aucune clé d'accès n'est demandée. Les comptes Azure, Microsoft 365 et Google Cloud se connectent avec un secret d'application ou une clé de compte de service.",
@@ -394,7 +394,8 @@
       "findings": "Les constats et l'historique des scans, pour suivre ce qui a été corrigé.",
       "chat": "Vos conversations avec l'assistant, si vous l'utilisez.",
       "billing": "Votre offre et les identifiants Stripe de votre abonnement.",
-      "cloudBill": "Votre facture cloud du dernier mois clos, un total par compte, et le score de santé calculé à partir d'elle."
+      "cloudBill": "Votre facture cloud du dernier mois clos, un total par compte, et le score de santé calculé à partir d'elle.",
+      "reports": "Vos rapports mensuels en PDF, avec une offre payante. Ils nomment les ressources des trois actions conseillées."
     },
     "notStored": {
       "title": "Ce que nous ne lisons ni ne conservons jamais",
@@ -409,7 +410,8 @@
       "active": "Tant que votre compte est actif, l'historique des scans est conservé pour que vous voyiez vos progrès dans le temps.",
       "cloudAccount": "Quand vous supprimez un compte cloud dans CutCosts, ses scans, ses ressources et ses clés stockées sont effacés de la base immédiatement.",
       "account": "Sur demande, votre compte CutCosts et toutes ses données sont supprimés sous {days} jours.",
-      "anonymized": "Si vous l'avez accepté, des statistiques anonymisées, sans identifiant de compte, sont collectées pour améliorer la détection. Elles ne sont pas rattachées à votre compte."
+      "anonymized": "Si vous l'avez accepté, des statistiques anonymisées, sans identifiant de compte, sont collectées pour améliorer la détection. Elles ne sont pas rattachées à votre compte.",
+      "reports": "Les rapports mensuels sont gardés {months} mois."
     }
   },
   "subscriptionPage": {
@@ -855,5 +857,46 @@
     "virtual_network_gateway": "Passerelle VPN ou ExpressRoute",
     "redis_cache": "Cache Redis",
     "cosmos_container": "Conteneur Cosmos DB"
+  },
+  "reports": {
+    "nav": "Rapports",
+    "title": "Rapport mensuel",
+    "subtitle": "Une page pour un dirigeant ou un DAF : le score, les économies et ce qu'il faut faire ce mois-ci.",
+    "paidOnly": "Les offres payantes incluent chaque mois un rapport d'une page, en PDF et par e-mail.",
+    "available": "Le rapport de {month} n'a pas encore été créé.",
+    "generate": "Créer le rapport",
+    "empty": "Pas encore de rapport. Le premier couvre le premier mois complet avec un scan terminé.",
+    "download": "Télécharger",
+    "downloadOf": "Télécharger le rapport de {month}",
+    "pending": "En cours de création…",
+    "failed": "Création impossible",
+    "loadError": "Les rapports n'ont pas pu être chargés.",
+    "actionError": "Ça n'a pas fonctionné. Réessayez dans un instant.",
+    "languages": {
+      "en": "Anglais",
+      "fr": "Français"
+    },
+    "settings": {
+      "title": "Réglages",
+      "language": "Langue du rapport",
+      "email": "M'envoyer le rapport par e-mail chaque mois",
+      "emailNote": "En début de mois. Le nom de vos ressources figure seulement dans le PDF, jamais dans l'e-mail."
+    },
+    "unsubscribe": {
+      "metaTitle": "Rapport mensuel",
+      "settings": "Réglages du rapport",
+      "working": {
+        "title": "Un instant…",
+        "body": "Nous désactivons l'e-mail mensuel."
+      },
+      "done": {
+        "title": "Vous ne recevrez plus cet e-mail",
+        "body": "Vos rapports restent dans CutCosts, et vous pouvez réactiver l'e-mail à tout moment."
+      },
+      "failed": {
+        "title": "Ce lien n'a pas fonctionné",
+        "body": "Connectez-vous pour désactiver l'e-mail mensuel dans les réglages du rapport."
+      }
+    }
   }
 }
