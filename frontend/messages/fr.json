@@ -344,7 +344,7 @@
     "metaDescription": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où il est hébergé et pendant combien de temps.",
     "title": "Sécurité et données",
     "intro": "Ce que CutCosts lit dans votre cloud, ce qu'il conserve, où et pendant combien de temps. Cette page décrit le produit tel qu'il fonctionne aujourd'hui, pas tel qu'il fonctionnera.",
-    "lastUpdated": "Dernière mise à jour : 28 décembre 2026",
+    "lastUpdated": "Dernière mise à jour : 29 décembre 2026",
     "connection": {
       "title": "Comment CutCosts se connecte à votre cloud",
       "current": "Vous connectez un compte AWS en créant, en un clic, un rôle IAM en lecture seule que CutCosts endosse avec un External ID propre à votre compte. Aucune clé d'accès n'est demandée. Les comptes Azure, Microsoft 365 et Google Cloud se connectent avec un secret d'application ou une clé de compte de service.",
@@ -382,7 +382,7 @@
       "thirdPartiesTitle": "Services tiers qui reçoivent des données",
       "anthropic": "Anthropic (États-Unis), uniquement si vous utilisez l'assistant intégré : votre question, votre gaspillage total et, pour vos 10 constats les plus coûteux, le type de ressource, son nom, son identifiant raccourci, sa région, son coût mensuel et les métadonnées collectées par le scan.",
       "stripe": "Stripe, pour les paiements. CutCosts ne voit ni ne stocke jamais votre numéro de carte.",
-      "ses": "Amazon SES, pour envoyer les e-mails liés à votre compte : votre adresse e-mail et le contenu du message.",
+      "ses": "Amazon SES, pour envoyer les e-mails liés à votre compte et les alertes : l'adresse e-mail et le contenu du message, qui comprend les noms des ressources concernées.",
       "sentry": "Sentry, pour les rapports d'erreurs de l'application.",
       "google": "Google, uniquement si vous vous connectez avec Google."
     },
@@ -394,7 +394,8 @@
       "findings": "Les constats et l'historique des scans, pour suivre ce qui a été corrigé.",
       "chat": "Vos conversations avec l'assistant, si vous l'utilisez.",
       "billing": "Votre offre et les identifiants Stripe de votre abonnement.",
-      "cloudBill": "Votre facture cloud du dernier mois clos, un total par compte, et le score de santé calculé à partir d'elle."
+      "cloudBill": "Votre facture cloud du dernier mois clos, un total par compte, et le score de santé calculé à partir d'elle.",
+      "alerts": "Vos réglages d'alerte : les règles et les adresses e-mail destinataires, y compris celles de personnes extérieures à votre organisation qui ont accepté. En cas de refus, l'adresse est gardée pour ne pas redemander."
     },
     "notStored": {
       "title": "Ce que nous ne lisons ni ne conservons jamais",
@@ -855,5 +856,77 @@
     "virtual_network_gateway": "Passerelle VPN ou ExpressRoute",
     "redis_cache": "Cache Redis",
     "cosmos_container": "Conteneur Cosmos DB"
+  },
+  "alerts": {
+    "title": "Alertes par e-mail",
+    "intro": "Chaque alerte va à la personne responsable de la ressource. Si personne n'est connu, elle va au propriétaire de votre organisation.",
+    "loadError": "Vos réglages d'alerte n'ont pas pu être chargés.",
+    "saveError": "Ce changement n'a pas été enregistré. Réessayez.",
+    "retry": "Réessayer",
+    "paidOnly": "Les alertes font partie des offres payantes. Vos choix ci-dessous s'appliqueront dès que vous en aurez une.",
+    "viewPlans": "Voir les offres",
+    "mine": {
+      "title": "Ce que vous recevez",
+      "scan": "Fin de chaque scan",
+      "scanHint": "Un court résumé. Quand un scan déclenche aussi une alerte, vous ne recevez que l'alerte.",
+      "new_findings": "Nouveaux constats critiques ou élevés",
+      "new_findingsHint": "Un seul e-mail par scan, quel que soit leur nombre.",
+      "snooze_expired": "Constats reportés qui reviennent",
+      "snooze_expiredHint": "À la date que vous avez choisie.",
+      "weekly_digest": "Résumé de la semaine",
+      "weekly_digestHint": "Chaque lundi matin.",
+      "locale": "Langue des e-mails"
+    },
+    "rules": {
+      "title": "Qui reçoit quoi",
+      "intro": "Envoyez les alertes d'un responsable ou d'une équipe à une adresse. Un responsable désigné par l'adresse e-mail d'un membre n'a pas besoin de règle.",
+      "outside": "Une personne extérieure à votre organisation reçoit d'abord un e-mail et doit accepter. Ses alertes contiennent ensuite les noms de vos ressources.",
+      "tags": "Une adresse e-mail trouvée dans un tag n'est jamais utilisée sans règle.",
+      "empty": "Aucune règle pour l'instant.",
+      "match": "Responsable ou équipe",
+      "matchHint": "Comme écrit sur la ressource",
+      "address": "Adresse e-mail",
+      "add": "Ajouter la règle",
+      "delete": "Supprimer",
+      "deleteLabel": "Supprimer la règle de {match} vers {address}",
+      "resend": "Redemander",
+      "resendLabel": "Redemander à {address}",
+      "resent": "Demande envoyée à {address}.",
+      "readOnly": "Seul un propriétaire ou un administrateur peut changer ces règles.",
+      "status": {
+        "active": "Active",
+        "pending": "En attente de son accord",
+        "declined": "Refusée"
+      }
+    },
+    "errors": {
+      "invalid": "Vérifiez le responsable et l'adresse e-mail.",
+      "duplicate_rule": "Cette règle existe déjà.",
+      "address_declined": "Cette personne a demandé à ne pas recevoir vos alertes.",
+      "too_many_rules": "Vous avez atteint le nombre maximum de règles.",
+      "daily_limit": "Trop de nouvelles adresses aujourd'hui. Réessayez demain.",
+      "asked_recently": "La demande date de moins d'une heure. Réessayez plus tard.",
+      "not_pending": "Cette adresse a déjà répondu. Rechargez la page."
+    }
+  },
+  "alertLinks": {
+    "badLink": "Ce lien ne fonctionne pas. Il est incomplet ou trop ancien.",
+    "failed": "Une erreur est survenue. Réessayez.",
+    "confirm": {
+      "metaTitle": "Recevoir des alertes cloud",
+      "title": "Recevoir ces alertes cloud ?",
+      "body": "Un client de CutCosts souhaite vous envoyer des alertes sur des ressources cloud : les failles trouvées et un résumé hebdomadaire. Vous pourrez arrêter à tout moment.",
+      "button": "Oui, je veux les recevoir",
+      "done": "C'est fait. Vous recevrez les prochaines alertes."
+    },
+    "unsubscribe": {
+      "metaTitle": "Arrêter ces e-mails",
+      "title": "Arrêter ces e-mails ?",
+      "body": "Vous pouvez arrêter ce type d'e-mail seulement, ou toutes les alertes de cette organisation.",
+      "button": "Arrêter ce type d'e-mail",
+      "all": "Arrêter toutes les alertes",
+      "done": "C'est fait. Vous ne recevrez plus ce type d'e-mail.",
+      "doneAll": "C'est fait. Vous ne recevrez plus aucune alerte de cette organisation."
+    }
   }
 }

@@ -230,6 +230,14 @@ export const authAPI = {
     return fetchAPI<User>("/api/v1/auth/me");
   },
 
+  /** The plain email at the end of each scan. */
+  async setScanEmails(enabled: boolean): Promise<User> {
+    return fetchAPI<User>("/api/v1/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify({ email_scan_notifications: enabled }),
+    });
+  },
+
   async refreshToken(): Promise<AuthTokens> {
     const refreshToken = localStorage.getItem("refresh_token");
     if (!refreshToken) {
@@ -863,6 +871,53 @@ export const findingsAPI = {
     return fetchAPI(`/api/v1/assets/${resourceId}`, {
       method: "PATCH",
       body: JSON.stringify(correction),
+    });
+  },
+};
+
+/** Alert settings and the links received by email (V1-04). */
+export const notificationsAPI = {
+  async settings(): Promise<import("@/types/notifications").NotificationSettings> {
+    return fetchAPI("/api/v1/notifications/settings");
+  },
+
+  async updatePreferences(
+    changes: Partial<import("@/types/notifications").AlertPreferences>
+  ): Promise<import("@/types/notifications").AlertPreferences> {
+    return fetchAPI("/api/v1/notifications/preferences", {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    });
+  },
+
+  async createRule(
+    rule: import("@/types/notifications").AlertRuleCreate
+  ): Promise<import("@/types/notifications").AlertRule> {
+    return fetchAPI("/api/v1/notifications/rules", {
+      method: "POST",
+      body: JSON.stringify(rule),
+    });
+  },
+
+  async deleteRule(id: string): Promise<void> {
+    return fetchAPI(`/api/v1/notifications/rules/${id}`, { method: "DELETE" });
+  },
+
+  async resendConfirmation(id: string): Promise<void> {
+    return fetchAPI(`/api/v1/notifications/rules/${id}/resend`, { method: "POST" });
+  },
+
+  async confirm(token: string): Promise<void> {
+    return fetchAPI("/api/v1/notifications/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  },
+
+  async unsubscribe(token: string, everything: boolean): Promise<void> {
+    await fetchAPI("/api/v1/notifications/unsubscribe", {
+      method: "POST",
+      body: JSON.stringify({ token, everything }),
     });
   },
 };

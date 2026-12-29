@@ -18,6 +18,7 @@ from app.api.v1 import (
     health_score,
     impact,
     inventory,
+    notifications,
     resources,
     scans,
     subscriptions,
@@ -45,6 +46,9 @@ api_router.include_router(resources.router, prefix="/resources", tags=["resource
 api_router.include_router(inventory.router, prefix="/inventory", tags=["cost-intelligence"])
 api_router.include_router(detection_rules.router, prefix="/detection-rules", tags=["detection-rules"])
 api_router.include_router(impact.router, prefix="/impact", tags=["impact-savings"])
+api_router.include_router(
+    notifications.router, prefix="/notifications", tags=["notifications"]
+)
 api_router.include_router(chat.router, prefix="/chat", tags=["ai-assistant"])
 api_router.include_router(user_preferences.router, prefix="/preferences", tags=["user-preferences"])
 api_router.include_router(gdpr.router, prefix="/gdpr", tags=["gdpr-compliance"])

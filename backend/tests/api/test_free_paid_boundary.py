@@ -73,6 +73,7 @@ SERVED_PREFIXES = (
     "resources",
     "scans",
     "inventory",
+    "notifications",
 )
 
 # (method, path, expected status on a free plan). 200 answers are inspected.
@@ -107,17 +108,30 @@ CASES = [
     ("GET", "/inventory/optimizable-resources?cloud_account_id={account}", 402),
     ("GET", "/inventory/resources?cloud_account_id={account}", 402),
     ("GET", "/inventory/resources/{inventory}", 402),
+    ("GET", "/notifications/settings", 200),
+    ("PATCH", "/notifications/preferences", 200),
+    ("POST", "/notifications/rules", 403),
 ]
 BODIES = {
     "/findings/{previewed}/status": {"status": "acknowledged"},
     "/assets/{asset}": {"owner": "me"},
     "/resources/{orphan}": {"status": "ignored"},
+    "/notifications/preferences": {"weekly_digest": False},
+    "/notifications/rules": {"match": "owner", "address": "a@partner.example"},
 }
 # Totals over all resources. Their figures and regions are aggregates, and one
 # resource of a kind makes the total equal to its cost.
 AGGREGATES = ("/resources/stats", "/scans/summary", "/inventory/stats", "/inventory/cost-breakdown")
-# Start a scan: nothing about a finding comes back.
-NOT_SERVING = {("POST", "/scans/"), ("POST", "/scans/inventory")}
+# Start a scan, or act on an alert rule or link: nothing about a finding comes back.
+NOT_SERVING = {
+    ("POST", "/scans/"),
+    ("POST", "/scans/inventory"),
+    ("DELETE", "/notifications/rules/{rule}"),
+    ("POST", "/notifications/rules/{rule}/resend"),
+    ("POST", "/notifications/confirm"),
+    ("POST", "/notifications/unsubscribe"),
+    ("POST", "/notifications/unsubscribe/one-click"),
+}
 
 
 def _orphan(tenant: Tenant, scan: Scan) -> OrphanResource:

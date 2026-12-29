@@ -18,6 +18,7 @@ def send_email(
     subject: str,
     html_content: str,
     text_content: Optional[str] = None,
+    headers: Optional[dict[str, str]] = None,
 ) -> bool:
     """
     Send an email using SMTP.
@@ -27,6 +28,7 @@ def send_email(
         subject: Email subject
         html_content: HTML content of the email
         text_content: Plain text fallback content
+        headers: Extra headers, such as List-Unsubscribe
 
     Returns:
         True if email sent successfully, False otherwise
@@ -46,6 +48,8 @@ def send_email(
         msg["From"] = f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_EMAIL}>"
         msg["To"] = to_email
         msg["Subject"] = subject
+        for name, value in (headers or {}).items():
+            msg[name] = value
 
         # Add plain text part if provided
         if text_content:

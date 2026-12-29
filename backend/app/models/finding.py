@@ -178,6 +178,8 @@ class Finding(Base):
     first_seen_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # When it was announced as critical or high. Empty again once it comes back.
+    alerted_at: Mapped[datetime | None] = mapped_column(nullable=True)
     last_scan_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("scans.id", ondelete="SET NULL"), nullable=True
     )

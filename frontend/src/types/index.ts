@@ -10,6 +10,7 @@ export interface User {
   is_active: boolean;
   is_superuser: boolean;
   email_verified: boolean;
+  email_scan_notifications?: boolean;
   oauth_provider: string | null;
   // Only sent by /auth/me: the organization holds demonstration data.
   is_demo?: boolean;

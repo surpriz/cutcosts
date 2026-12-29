@@ -388,6 +388,9 @@ async def verify_user_email(db: AsyncSession, db_user: User) -> User:
     Returns:
         Updated user object
     """
+    if db_user.pending_email:
+        db_user.email = db_user.pending_email
+        db_user.pending_email = None
     db_user.email_verified = True
     db_user.email_verification_token = None
     db_user.verification_token_expires_at = None

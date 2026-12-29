@@ -179,6 +179,7 @@ export default async function SecurityPage() {
               t("stored.chat"),
               t("stored.cloudBill"),
               t("stored.billing"),
+              t("stored.alerts"),
             ]}
           />
         </Section>

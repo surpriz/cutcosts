@@ -782,6 +782,17 @@ async def verify_email(
             detail="Invalid or expired verification token",
         )
 
+    if user.pending_email:
+        # An address change, not a new account. It may have been taken since.
+        if await user_crud.get_user_by_email(db, user.pending_email):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email already registered",
+            )
+        await user_crud.verify_user_email(db, user)
+        logger.info("auth.email_changed", user_id=str(user.id))
+        return {"message": "Email address changed successfully."}
+
     # Verify email
     await user_crud.verify_user_email(db, user)
 
@@ -997,7 +1008,18 @@ async def update_current_user(
                 detail="Email already registered",
             )
 
+        # The current address stays until the link sent to the new one is opened.
+        # Alerts are routed by verified address (V1-04): it must be proven first.
+        current_user.pending_email = user_update.email
+        token = await user_crud.set_verification_token(db, current_user)
+        email_service.send_verification_email(
+            email=user_update.email,
+            full_name=current_user.full_name or "User",
+            verification_token=token,
+        )
+
     # Update user
+    user_update = UserUpdate(**user_update.model_dump(exclude_unset=True, exclude={"email"}))
     updated_user = await user_crud.update_user(db, current_user, user_update)
 
     logger.info(

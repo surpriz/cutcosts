@@ -33,6 +33,12 @@ from app.providers.azure_session import AzureAccessRefusedError, azure_provider_
 from app.providers.gcp import GCPProvider
 from app.providers.microsoft365 import Microsoft365Provider
 from app.services import audit
+from app.notifications.outbox import deliver_due
+from app.notifications.triggers import (
+    announce_expired_snoozes_safely,
+    announce_new_findings_safely,
+    enqueue_weekly_digests,
+)
 from app.services.email_service import send_scan_summary_email
 from app.services.findings_sync import (
     legacy_sources_complete,
@@ -523,6 +529,9 @@ async def _run_scan(
                         ),
                     )
 
+                # Alerts on the critical and high findings (V1-04).
+                alerted_members = await announce_new_findings_safely(db, account)
+
                 # Collect ML training data if user has consented
                 result = await db.execute(select(User).where(User.id == account.user_id))
                 user = result.scalar_one_or_none()
@@ -631,8 +640,13 @@ async def _run_scan(
                     logger.error("inventory.scan_failed", error=str(e))
                     print(f"⚠️ Inventory scan failed for scan {scan.id}: {e}")
 
-                # Send email notification if user has enabled notifications
-                if user and user.email_scan_notifications:
+                # Send email notification if user has enabled notifications. Someone
+                # who already gets the alert of this scan does not get a second email.
+                if (
+                    user
+                    and user.email_scan_notifications
+                    and user.id not in alerted_members
+                ):
                     send_scan_summary_email(
                         email=user.email,
                         full_name=user.full_name or "Utilisateur",
@@ -733,6 +747,9 @@ async def _run_scan(
                         scan_usable=len(engine_result.failed) < len(engine_result.runs),
                         scan_complete=engine_result.complete,
                     )
+
+                # Alerts on the critical and high findings (V1-04).
+                alerted_members = await announce_new_findings_safely(db, account)
 
                 # Get regions to scan
                 regions_to_scan = (
@@ -1521,8 +1538,13 @@ async def _run_scan(
                     logger.error("inventory.scan_failed", error=str(e))
                     print(f"⚠️ Inventory scan failed for scan {scan.id}: {e}")
 
-                # Send email notification if user has enabled notifications
-                if user and user.email_scan_notifications:
+                # Send email notification if user has enabled notifications. Someone
+                # who already gets the alert of this scan does not get a second email.
+                if (
+                    user
+                    and user.email_scan_notifications
+                    and user.id not in alerted_members
+                ):
                     send_scan_summary_email(
                         email=user.email,
                         full_name=user.full_name or "Utilisateur",
@@ -2216,8 +2238,45 @@ async def wake_expired_snoozes_and_audit(db: AsyncSession) -> dict[str, Any]:
             action=audit.FINDING_SNOOZE_EXPIRED,
             target=str(finding.id),
         )
+    await announce_expired_snoozes_safely(db, woken)
     await db.commit()
     return {"woken": len(woken)}
+
+
+def _run(coroutine: Any) -> Any:
+    """Run on the worker's event loop: the database pool is tied to it."""
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+    return loop.run_until_complete(coroutine)
+
+
+@celery_app.task(name="app.workers.tasks.send_notifications")
+def send_notifications() -> dict[str, int]:
+    """Send the alerts waiting in the outbox (V1-04)."""
+
+    async def deliver() -> dict[str, int]:
+        async with AsyncSessionLocal() as db:
+            return await deliver_due(db, utcnow())
+
+    result: dict[str, int] = _run(deliver())
+    return result
+
+
+@celery_app.task(name="app.workers.tasks.queue_weekly_digests")
+def queue_weekly_digests() -> dict[str, int]:
+    """Prepare the weekly summaries. Safe to run twice in a week."""
+
+    async def queue() -> int:
+        async with AsyncSessionLocal() as db:
+            return await enqueue_weekly_digests(db, utcnow())
+
+    return {"queued": _run(queue())}
 
 
 # Later than the hard limit of a task: no worker can still be on such a scan.

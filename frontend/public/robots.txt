@@ -8,6 +8,7 @@ Allow: /
 Disallow: /dashboard/
 Disallow: /auth/verify-email/
 Disallow: /debug-onboarding/
+Disallow: /notifications/
 Disallow: /api/
 
 # Allow auth pages (login, register) for SEO
