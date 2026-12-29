@@ -6,7 +6,8 @@
 
 - `ViewOnlyAccess` and `SecurityAudit` (AWS managed). Never `ReadOnlyAccess`, which reads S3 objects and table items.
 - Inline: `ce:GetCostAndUsage`, `ce:GetCostForecast`, `ce:GetSavingsPlansPurchaseRecommendation` and `ce:GetReservationPurchaseRecommendation` (AWS-20, since v2 of the template), CloudWatch metric reads, and `s3:ListBucketMultipartUploads` / `s3:ListBucketVersions` (key names, sizes and dates, to price incomplete uploads and old versions in `scan_idle_s3_buckets`).
-- Explicit deny on content reads (S3 objects, Lambda code, DynamoDB items, secrets, SSM parameters, KMS decrypt, log events, RDS log files, CloudFormation templates, CodeBuild projects, ECR layers...).
+- Explicit deny on content reads (S3 objects, Lambda code, DynamoDB items, secrets, SSM parameters, log events, RDS log files, CloudFormation templates, CodeBuild projects, ECR layers...).
+- `kms:Decrypt` is denied except through Lambda (since v3). Lambda variables are encrypted with an AWS key by default: with a blanket deny, AWS-12 could run for no customer. Stored secrets, files and customer-managed keys stay out of reach.
 - Not denied on purpose: `lambda:GetFunctionConfiguration` (AWS-12), `ecs:DescribeTaskDefinition` (Fargate sizing), `ec2:DescribeInstanceAttribute` (V1-05 user data). They can return secret values: scanners report that a secret is there, they never store the value.
 - Trust: only `CutCostsPrincipalArn`, only with the account's `ExternalId`.
 
@@ -53,7 +54,9 @@ The production server is not on AWS, so this principal is an **IAM user** in the
 Check from inside a backend container:
 `python -c "import boto3; print(boto3.client('sts').get_caller_identity()['Arn'])"` must print the `user/cutcosts-scanner` ARN.
 
-The published template is `https://cutcosts-cfn-templates.s3.eu-north-1.amazonaws.com/cutcosts-readonly-role-v1.yaml`. Only that object is public (bucket policy), listing the bucket is refused.
+The current template is `https://cutcosts-cfn-templates.s3.eu-north-1.amazonaws.com/cutcosts-readonly-role-v3.yaml`. v1 and v2 stay public for reference. Only these objects are public (bucket policy), listing the bucket is refused.
+
+An account on an older version keeps working, but AWS-20 (v1) or AWS-12 (v1, v2) is refused: the scan says it could not run and shows how to update the stack (`GET /accounts/{id}/aws/role/update`).
 
 ## Checks
 

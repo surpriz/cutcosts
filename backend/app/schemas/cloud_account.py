@@ -186,6 +186,7 @@ class CloudAccount(CloudAccountBase):
     connection_method: str = "legacy_keys"
     connection_status: str = "connected"
     role_arn: str | None = None
+    azure_tenant_id: str | None = None
     last_scan_at: datetime | None = None
     scheduled_scan_enabled: bool
     scheduled_scan_frequency: str
@@ -226,7 +227,29 @@ class AWSRoleConnectionStart(BaseModel):
     role_name: str
 
 
+class AWSRoleUpdate(BaseModel):
+    """What the customer needs to bring an existing role up to date."""
+
+    console_url: str
+    template_url: str
+    stack_name: str
+
+
 class AWSRoleConnectionVerify(BaseModel):
     """The role created by the stack (CloudFormation output ``RoleArn``)."""
 
     role_arn: str = Field(..., min_length=20, max_length=2048)
+
+
+# --- Azure connection without a customer secret (V1-10) -------------------
+
+
+class AzureConnectionStart(BaseModel):
+    """Next step of a pending Azure connection."""
+
+    account: CloudAccount
+    consent_url: str = Field(description="Microsoft page where the customer accepts CutCosts.")
+    deploy_url: str | None = Field(
+        default=None,
+        description="Azure portal link to the filled role template. None until consent.",
+    )

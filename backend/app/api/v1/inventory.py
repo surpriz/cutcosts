@@ -16,6 +16,7 @@ from app.crud import all_cloud_resource as crud_inventory
 from app.models.all_cloud_resource import AllCloudResource as AllCloudResourceModel
 from app.models.cloud_account import CloudAccount
 from app.models.organization import Organization
+from app.services.cloud_bills import latest_bill
 from app.schemas.all_cloud_resource import (
     AllCloudResource,
     CostBreakdown,
@@ -55,6 +56,14 @@ async def get_inventory_stats(
 
     # Add by_provider (derived from account)
     stats["by_provider"] = {account.provider: stats["total_resources"]}
+    stats["inventory_pending"] = await crud_inventory.is_inventory_pending(db, cloud_account_id)
+    bill = await latest_bill(db, organization.id, cloud_account_id)
+    if bill is not None:
+        stats["last_bill"] = {
+            "month": bill.month,
+            "amount": bill.amount,
+            "currency": bill.currency,
+        }
 
     return stats
 

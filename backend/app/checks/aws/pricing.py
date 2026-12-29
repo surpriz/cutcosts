@@ -252,6 +252,49 @@ class PriceBook:
             pick_key="ebs-volume-usage",
         )
 
+    async def ec2_instance_hour(
+        self, region: str, instance_type: str, windows: bool = False
+    ) -> tuple[Decimal | None, str | None]:
+        return await self._price(
+            "AmazonEC2",
+            {
+                "regionCode": region,
+                "instanceType": instance_type,
+                "operatingSystem": "Windows" if windows else "Linux",
+                "licenseModel": "No License required",
+                "preInstalledSw": "NA",
+                "tenancy": "Shared",
+                "capacitystatus": "Used",
+            },
+            pick=_BOX_USAGE,
+            pick_key="ec2-box-usage",
+        )
+
+    async def fargate_hour(
+        self, region: str, unit: str, arm: bool
+    ) -> tuple[Decimal | None, str | None]:
+        """Price of one vCPU (``unit="vCPU"``) or one GB (``unit="GB"``) for an hour."""
+        kind = f"Fargate-ARM-{unit}-Hours" if arm else f"Fargate-{unit}-Hours"
+        return await self._price(
+            "AmazonECS",
+            # Narrows several hundred products down to the few that are Fargate.
+            {
+                "regionCode": region,
+                **({"cputype": "perCPU"} if unit == "vCPU" else {"memorytype": "perGB"}),
+            },
+            pick=_usagetype_matches(rf"^([A-Z]{{2,4}}\d?-)?{kind}(:perCPU)?$"),
+            pick_key=kind,
+        )
+
+    async def aurora_capacity_hour(self, region: str) -> tuple[Decimal | None, str | None]:
+        """One Aurora Serverless v2 capacity unit for an hour, standard storage."""
+        return await self._price(
+            "AmazonRDS",
+            {"regionCode": region, "productFamily": "ServerlessV2"},
+            pick=_AURORA_CAPACITY_USAGE,
+            pick_key="aurora-serverless-v2",
+        )
+
 
 async def rds_monthly_cost(book: PriceBook, region: str, instance: dict[str, Any]) -> CostEstimate:
     """On-demand monthly cost of an RDS instance: compute plus storage."""
@@ -314,6 +357,8 @@ def _usagetype_matches(pattern: str) -> Callable[[dict[str, Any]], bool]:
 _EBS_VOLUME_USAGE = _usagetype_matches(r"(^|-)EBS:VolumeUsage(\.[a-z0-9]+)?$")
 _EBS_SNAPSHOT_USAGE = _usagetype_matches(r"(^|-)EBS:SnapshotUsage$")
 _RDS_BACKUP_USAGE = _usagetype_matches(r"(^|-)RDS:ChargedBackupUsage$")
+_BOX_USAGE = _usagetype_matches(r"(^|-)BoxUsage:")
+_AURORA_CAPACITY_USAGE = _usagetype_matches(r"(^|-)Aurora:ServerlessV2Usage$")
 _INSTANCE_USAGE = _usagetype_matches(r"(^|-)(InstanceUsage|Multi-AZUsage):")
 _AURORA_IO_OPTIMIZED_USAGE = _usagetype_matches(r"(^|-)InstanceUsageIOOptimized:")
 

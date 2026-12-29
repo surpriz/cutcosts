@@ -86,3 +86,14 @@ def test_generated_list_covers_every_statement() -> None:
     assert generated["managedPolicies"] == ["ViewOnlyAccess", "SecurityAudit"]
     assert generated["allow"] == [a for s in _statements("Allow") for a in s["Action"]]
     assert generated["deny"] == [a for s in _statements("Deny") for a in s["Action"]]
+
+
+def test_decrypting_is_refused_except_for_lambda_variables() -> None:
+    """A blanket deny made AWS-12 fail for every customer."""
+    (statement,) = [s for s in _statements("Deny") if "kms:Decrypt" in s["Action"]]
+    assert statement["Action"] == ["kms:Decrypt"]
+    assert statement["Condition"] == {
+        "StringNotLike": {"kms:ViaService": "lambda.*.amazonaws.com"}
+    }
+    # Never granted here: only the policy of the AWS-managed key opens it.
+    assert not [a for s in _statements("Allow") for a in s["Action"] if a.startswith("kms:")]

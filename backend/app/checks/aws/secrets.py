@@ -25,104 +25,14 @@ from app.checks.engine.base import (
     FindingDraft,
     ResourceRef,
 )
+from app.checks.secret_detection import detect_secret, safe_name
 from app.domain.enums import ActionType, DowntimeRisk, FindingCategory, Severity
 from app.domain.fix_guidance import FixGuidance
 
 LAMBDA_RESOURCE_TYPE = "lambda_function"
 
-# Recognisable secret formats, checked on the value. Order matters: the more
-# specific pattern wins (an Anthropic key also looks like a generic "sk-" key).
-_VALUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("private_key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ("aws_access_key_id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
-    ("github_token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{22,})\b")),
-    ("slack_token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")),
-    ("stripe_secret_key", re.compile(r"\b[rs]k_live_[A-Za-z0-9]{16,}")),
-    ("anthropic_api_key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
-    ("openai_api_key", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}")),
-    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
-    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
-    # Empty user allowed: redis://:password@host is the usual Redis form.
-    ("password_in_url", re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]*:[^\s@/]+@")),
-)
 
-# Words in a variable name that announce a secret.
-_SECRET_WORDS = frozenset(
-    {"PASSWORD", "PASSWD", "PWD", "SECRET", "TOKEN", "APIKEY", "CREDENTIAL", "CREDENTIALS"}
-)
-_SECRET_PAIRS = frozenset(
-    {("API", "KEY"), ("PRIVATE", "KEY"), ("ACCESS", "KEY"), ("SECRET", "KEY"), ("AUTH", "KEY")}
-)
-# ...unless the name says it holds a pointer or a setting, not the secret.
-_NOT_A_SECRET_SUFFIXES = frozenset(
-    {
-        "ARN",
-        "NAME",
-        "ID",
-        "PATH",
-        "PARAM",
-        "PARAMETER",
-        "TTL",
-        "EXPIRY",
-        "EXPIRATION",
-        "TIMEOUT",
-        "LENGTH",
-        "URL",
-        "ENDPOINT",
-        "HEADER",
-        "FILE",
-        "REGION",
-        "TYPE",
-        "ENABLED",
-    }
-)
-# Values that point to a secret store instead of holding the secret.
-_REFERENCE_PREFIXES = ("arn:", "{{resolve:", "${", "ssm:", "secretsmanager:", "/")
-_HARMLESS_VALUES = frozenset({"true", "false", "none", "null", "undefined", "changeme"})
-_MIN_SECRET_LENGTH = 8
-
-
-def _safe(text: str) -> str:
-    """Placeholder-safe form of a customer-supplied name."""
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", text)
-
-
-def _name_label(name: str) -> str | None:
-    words = [w for w in re.split(r"[^A-Za-z0-9]+", name.upper()) if w]
-    if not words or words[-1] in _NOT_A_SECRET_SUFFIXES:
-        return None
-    for word in words:
-        if word in _SECRET_WORDS:
-            return f"name:{word.lower()}"
-    for pair in zip(words, words[1:], strict=False):
-        if pair in _SECRET_PAIRS:
-            return f"name:{pair[0].lower()}_{pair[1].lower()}"
-    return None
-
-
-def _looks_like_a_value(value: str) -> bool:
-    stripped = value.strip()
-    return (
-        len(stripped) >= _MIN_SECRET_LENGTH
-        and not stripped.isdigit()
-        and stripped.lower() not in _HARMLESS_VALUES
-        and not stripped.startswith(_REFERENCE_PREFIXES)
-    )
-
-
-def detect_secret(name: str, value: str) -> str | None:
-    """Label of the pattern that makes this variable a plain-text secret.
-
-    Returns only a fixed label (e.g. ``aws_access_key_id``, ``name:password``):
-    never anything derived from the value.
-    """
-    for label, pattern in _VALUE_PATTERNS:
-        if pattern.search(value):
-            return label
-    name_label = _name_label(name)
-    if name_label and _looks_like_a_value(value):
-        return name_label
-    return None
+CUSTOMER_KEY = "CustomerManagedKey"
 
 
 class LambdaPlaintextSecretCheck(AwsCheck):
@@ -168,9 +78,11 @@ class LambdaPlaintextSecretCheck(AwsCheck):
                         drafts.append(self._draft(context, region, config, matches))
         if unreadable:
             # One function we cannot read must not hide the secrets of the others.
+            # An outdated role comes first: it is the one the customer can fix.
+            code = next((c for c in unreadable if c != CUSTOMER_KEY), CUSTOMER_KEY)
             raise CheckFailedError(
                 self.spec.id,
-                unreadable[0],
+                code,
                 f"{len(unreadable)} function(s) with unreadable variables",
                 partial=drafts,
             )
@@ -181,11 +93,14 @@ class LambdaPlaintextSecretCheck(AwsCheck):
         """Why AWS could not return the variables (e.g. a customer KMS key).
 
         Must not look like "no secret". Only the AWS error code is kept,
-        never the message.
+        never the message. A function encrypted with the customer's own key is
+        named apart: nothing is wrong with the role, CutCosts never gets it.
         """
         environment = config.get("Environment") or {}
         error = environment.get("Error")
         if error and not environment.get("Variables"):
+            if config.get("KMSKeyArn"):
+                return CUSTOMER_KEY
             code = re.sub(r"[^A-Za-z0-9]", "", str(error.get("ErrorCode") or ""))[:64]
             return code or "EnvironmentError"
         return None
@@ -212,7 +127,7 @@ class LambdaPlaintextSecretCheck(AwsCheck):
         r = q(region)
         create_secrets = [
             f"aws secretsmanager create-secret --name {q(function_name + '/' + name)} "
-            f"--secret-string file://<file-holding-{_safe(name)}> --region {r}"
+            f"--secret-string file://<file-holding-{safe_name(name)}> --region {r}"
             for name in names
         ]
         guidance = FixGuidance(

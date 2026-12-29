@@ -7,12 +7,14 @@ cost intelligence and optimization recommendations.
 import uuid
 import structlog
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.providers.aws_load_balancers import serves_without_targets
 from app.providers.base import AllCloudResourceData, OptimizationScenario
+from app.checks.aws.pricing import PriceBook, rds_monthly_cost
 from app.models.detection_rule import DEFAULT_DETECTION_RULES
 from app.crud import detection_rule as detection_rule_crud
 
@@ -46,6 +48,32 @@ def safe_get_value(obj: Any, default: Any = None) -> Any:
     return obj.value if hasattr(obj, 'value') else obj
 
 
+HOURS_PER_MONTH = 730
+PUBLIC_IPV4_HOUR = 0.005
+
+
+def _total(points: list[dict[str, Any]]) -> float:
+    """Sum over the whole window.
+
+    CloudWatch aligns periods on the clock: "the last 30 days" comes back as
+    two points. Reading only the first one showed busy gateways as unused.
+    """
+    return float(sum(point.get("Sum", 0.0) for point in points))
+
+
+def _mean(points: list[dict[str, Any]]) -> float:
+    """Average over the whole window.
+
+    The points do not cover the same time (see ``_total``): each one counts for
+    the samples it holds. Otherwise the result moves with the hour of the scan.
+    """
+    weights = [point.get("SampleCount", 1.0) for point in points]
+    if not sum(weights):
+        return 0.0
+    values = (point.get("Average", 0.0) * weight for point, weight in zip(points, weights))
+    return float(sum(values) / sum(weights))
+
+
 class AWSInventoryScanner:
     """AWS-specific inventory scanner for cost intelligence."""
 
@@ -68,6 +96,8 @@ class AWSInventoryScanner:
         self.organization_id = organization_id
         self.db = db
         self.user_detection_rules: dict[str, dict] = {}  # Will be loaded async
+        # Prices of the customer's region, read once per scan.
+        self.prices = PriceBook(self.session)
 
     async def _load_detection_rules(self) -> None:
         """
@@ -233,9 +263,7 @@ class AWSInventoryScanner:
                         network_in = await self._get_network_in(instance_id, region)
 
                         # Calculate monthly cost
-                        monthly_cost = self._calculate_ec2_monthly_cost(
-                            instance_type, state
-                        )
+                        monthly_cost = await self._ec2_monthly_cost(ec2, instance, region)
 
                         # Determine utilization status
                         utilization_status = self._determine_utilization_status(
@@ -497,9 +525,9 @@ class AWSInventoryScanner:
                     is_associated = bool(association_id or instance_id or network_interface_id)
 
                     # Calculate monthly cost
-                    # Unassociated EIPs cost $3.60/month, associated are free
+                    # Since February 2024, AWS bills every public IPv4 address, used or not
                     if is_associated:
-                        monthly_cost = 0.0
+                        monthly_cost = PUBLIC_IPV4_HOUR * HOURS_PER_MONTH
                         utilization_status = "active"
                         state = "associated"
                     else:
@@ -530,17 +558,8 @@ class AWSInventoryScanner:
                             "details": f"EIP is not associated with any resource. Release to save ${potential_savings:.2f}/month",
                             "priority": "critical",
                         })
-                    elif network_interface_id and not instance_id:
-                        # Associated with ENI but not instance - might be detached
-                        is_optimizable = True
-                        optimization_score = 70
-                        priority = "high"
-                        potential_savings = monthly_cost
-                        recommendations.append({
-                            "action": "Review EIP on detached ENI",
-                            "details": "EIP is attached to ENI but not directly to instance. Verify if ENI is in use",
-                            "priority": "high",
-                        })
+                    # An address on a network interface without an instance is in use:
+                    # that is how load balancers and NAT gateways hold theirs.
 
                     # Check if EIP is also detected as orphan
                     is_orphan = not is_associated
@@ -1114,6 +1133,7 @@ class AWSInventoryScanner:
 
                         # Get CloudWatch metrics for bytes processed (last 30 days)
                         bytes_processed = 0.0
+                        measured = False  # unknown is not unused
                         try:
                             end_time = datetime.utcnow()
                             start_time = end_time - timedelta(days=30)
@@ -1131,7 +1151,8 @@ class AWSInventoryScanner:
 
                             datapoints = metrics_response.get("Datapoints", [])
                             if datapoints:
-                                bytes_processed = datapoints[0].get("Sum", 0.0)
+                                bytes_processed = _total(datapoints)
+                                measured = True
                         except Exception:
                             # CloudWatch metrics may not be available, continue with 0
                             pass
@@ -1149,6 +1170,8 @@ class AWSInventoryScanner:
                             utilization_status = "idle"
                         elif state == "deleted" or state == "deleting":
                             utilization_status = "idle"
+                        elif not measured:
+                            utilization_status = "unknown"
                         elif bytes_processed == 0:
                             utilization_status = "idle"
                         elif data_processed_gb < 10:
@@ -1170,11 +1193,12 @@ class AWSInventoryScanner:
                             bytes_processed,
                             monthly_cost,
                             state,
+                            measured,
                         )
 
                         # Check if NAT Gateway is orphan (failed or no traffic)
                         is_orphan = state == "failed" or (
-                            state == "available" and bytes_processed == 0
+                            state == "available" and measured and bytes_processed == 0
                         )
 
                         # Extract tags
@@ -1261,7 +1285,10 @@ class AWSInventoryScanner:
         all_rds: list[AllCloudResourceData] = []
 
         try:
-            async with self.session.client("rds", region_name=region) as rds:
+            async with (
+                self.session.client("rds", region_name=region) as rds,
+                self.session.client("cloudwatch", region_name=region) as cloudwatch,
+            ):
                 response = await rds.describe_db_instances()
 
                 for db_instance in response.get("DBInstances", []):
@@ -1283,9 +1310,7 @@ class AWSInventoryScanner:
                     )
 
                     # Calculate monthly cost
-                    monthly_cost = self._calculate_rds_monthly_cost(
-                        db_instance_class, db_engine, status
-                    )
+                    monthly_cost = await self._rds_instance_cost(cloudwatch, db_instance, region)
 
                     # Determine utilization
                     utilization_status = self._determine_utilization_status(
@@ -1511,7 +1536,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,  # 1 day
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 datapoints = response.get("Datapoints", [])
@@ -1545,7 +1570,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 datapoints = response.get("Datapoints", [])
@@ -1576,7 +1601,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 datapoints = response.get("Datapoints", [])
@@ -1605,7 +1630,7 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 datapoints = response.get("Datapoints", [])
@@ -1655,11 +1680,11 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 size_datapoints = size_response.get("Datapoints", [])
-                size_bytes = size_datapoints[0]["Average"] if size_datapoints else 0
+                size_bytes = _mean(size_datapoints) if size_datapoints else 0
                 size_gb = size_bytes / (1024**3)
 
                 # Get object count
@@ -1673,70 +1698,52 @@ class AWSInventoryScanner:
                     StartTime=start_time,
                     EndTime=end_time,
                     Period=86400,
-                    Statistics=["Average"],
+                    Statistics=["Average", "SampleCount"],
                 )
 
                 count_datapoints = count_response.get("Datapoints", [])
-                object_count = int(count_datapoints[0]["Average"]) if count_datapoints else 0
+                object_count = int(_mean(count_datapoints)) if count_datapoints else 0
 
                 return round(size_gb, 3), object_count
 
         except Exception:
             return 0.0, 0
 
-    def _calculate_ec2_monthly_cost(
-        self, instance_type: str, state: str
-    ) -> float:
-        """
-        Calculate estimated monthly cost for EC2 instance.
-
-        Simplified pricing - in production, use AWS Pricing API.
-        """
-        # Hardcoded prices per hour (us-east-1, on-demand)
-        INSTANCE_PRICES = {
-            "t2.micro": 0.0116,
-            "t2.small": 0.023,
-            "t2.medium": 0.0464,
-            "t3.micro": 0.0104,
-            "t3.small": 0.0208,
-            "t3.medium": 0.0416,
-            "m5.large": 0.096,
-            "m5.xlarge": 0.192,
-            "c5.large": 0.085,
-            "r5.large": 0.126,
-        }
-
-        hourly_rate = INSTANCE_PRICES.get(instance_type, 0.10)  # Default $0.10/hr
-
-        if state == "stopped":
-            # Stopped instances still incur EBS costs (~$0.10/GB/month)
-            # Estimate 30GB EBS volume
-            return 30 * 0.10
+    async def _ec2_monthly_cost(self, ec2: Any, instance: dict[str, Any], region: str) -> float:
+        """Compute only: volumes are listed on their own. 0 when no price is known."""
+        if instance["State"]["Name"] != "running":
+            return 0.0
+        if instance.get("InstanceLifecycle") == "spot":
+            history = await ec2.describe_spot_price_history(
+                InstanceTypes=[instance["InstanceType"]],
+                ProductDescriptions=["Linux/UNIX"],
+                AvailabilityZone=instance.get("Placement", {}).get("AvailabilityZone", ""),
+                StartTime=datetime.utcnow(),
+            )
+            entries = history.get("SpotPriceHistory", [])
+            hourly = Decimal(entries[0]["SpotPrice"]) if entries else None
         else:
-            # Running instances: hourly rate * 730 hours/month
-            return hourly_rate * 730
+            hourly, _ = await self.prices.ec2_instance_hour(
+                region, instance["InstanceType"], windows=instance.get("Platform") == "windows"
+            )
+        return float(hourly or 0) * HOURS_PER_MONTH
 
-    def _calculate_rds_monthly_cost(
-        self, db_instance_class: str, engine: str, status: str
-    ) -> float:
-        """Calculate estimated monthly cost for RDS instance."""
-        # Simplified RDS pricing
-        RDS_PRICES = {
-            "db.t2.micro": 0.017,
-            "db.t3.micro": 0.016,
-            "db.t3.small": 0.032,
-            "db.t3.medium": 0.064,
-            "db.m5.large": 0.17,
-            "db.r5.large": 0.24,
-        }
-
-        hourly_rate = RDS_PRICES.get(db_instance_class, 0.15)
-
-        if status == "stopped":
-            # Stopped RDS instances incur storage costs
-            return 50 * 0.10  # Estimate 50GB storage
-        else:
-            return hourly_rate * 730
+    async def _rds_instance_cost(self, cloudwatch: Any, db: dict[str, Any], region: str) -> float:
+        """Compute and storage of a database instance. 0 when no price is known."""
+        if db["DBInstanceClass"] != "db.serverless":
+            return float((await rds_monthly_cost(self.prices, region, db)).money.amount)
+        price, _ = await self.prices.aurora_capacity_hour(region)
+        now = datetime.utcnow()
+        capacity = await cloudwatch.get_metric_statistics(
+            Namespace="AWS/RDS",
+            MetricName="ServerlessDatabaseCapacity",
+            Dimensions=[{"Name": "DBInstanceIdentifier", "Value": db["DBInstanceIdentifier"]}],
+            StartTime=now - timedelta(days=14),
+            EndTime=now,
+            Period=86400,
+            Statistics=["Average", "SampleCount"],
+        )
+        return _mean(capacity.get("Datapoints", [])) * float(price or 0) * HOURS_PER_MONTH
 
     def _calculate_s3_monthly_cost(self, size_gb: float, region: str) -> float:
         """Calculate estimated monthly cost for S3 bucket."""
@@ -1789,10 +1796,9 @@ class AWSInventoryScanner:
             is_optimizable = True
             optimization_score = 80
             priority = "critical"
-            potential_savings = monthly_cost * 0.7  # Save 70% (only EBS remains)
             recommendations.append({
                 "action": "Terminate or restart stopped instance",
-                "details": f"Instance has been stopped. Terminate to save ${potential_savings:.2f}/month",
+                "details": "Instance has been stopped. Its volumes are still billed: terminate it if nobody needs it.",
                 "priority": "critical",
             })
 
@@ -1801,15 +1807,9 @@ class AWSInventoryScanner:
             is_optimizable = True
             optimization_score = 60
             priority = "high"
-            # Suggest downgrading to smaller instance
-            potential_savings = monthly_cost * 0.5
             recommendations.append({
-                "action": "Downgrade instance type",
-                "details": f"CPU utilization is {cpu_util}%. Consider t3.micro or t3.small",
-                "alternatives": [
-                    {"name": "t3.micro", "cost": 7.60, "savings": monthly_cost - 7.60},
-                    {"name": "t3.small", "cost": 15.20, "savings": monthly_cost - 15.20},
-                ],
+                "action": "Check the size of the instance",
+                "details": f"Average CPU is {cpu_util}%. Check its peaks and its memory before choosing a smaller type.",
                 "priority": "high",
             })
 
@@ -1818,7 +1818,6 @@ class AWSInventoryScanner:
             is_optimizable = True
             optimization_score = 40
             priority = "medium"
-            potential_savings = monthly_cost * 0.2  # 20% savings
             new_type = instance_type.replace("t2.", "t3.").replace("m4.", "m5.").replace("c4.", "c5.").replace("r4.", "r5.")
             recommendations.append({
                 "action": "Upgrade to newer generation",
@@ -2260,6 +2259,7 @@ class AWSInventoryScanner:
         bytes_processed: float,
         monthly_cost: float,
         state: str,
+        measured: bool,
     ) -> tuple[bool, int, str, float, list[dict[str, Any]]]:
         """
         Calculate AWS NAT Gateway optimization metrics.
@@ -2289,36 +2289,19 @@ class AWSInventoryScanner:
             })
 
         # Scenario 2: Zero traffic for 30+ days (High)
-        elif bytes_processed == 0:
+        elif measured and bytes_processed == 0:
             is_optimizable = True
             optimization_score = 85
             priority = "high"
-            potential_savings = monthly_cost * 0.9  # Assume 90% savings
+            potential_savings = monthly_cost
             recommendations.append({
                 "action": "Delete unused NAT Gateway",
                 "details": f"NAT Gateway has no traffic. Delete to save ~${potential_savings:.2f}/month",
                 "priority": "high",
             })
 
-        # Scenario 3: Very low traffic (<10GB/month) (Medium)
-        elif data_processed_gb < 10:
-            is_optimizable = True
-            optimization_score = 50
-            priority = "medium"
-            # Suggest using instance with public IP instead
-            potential_savings = 32.40  # Save base cost only
-            recommendations.append({
-                "action": "Consider using EC2 instance with public IP",
-                "details": f"Very low traffic ({data_processed_gb:.2f}GB/month). EC2 with public IP may be more cost-effective. Save ~${potential_savings:.2f}/month",
-                "alternatives": [
-                    {
-                        "name": "EC2 with Public IP",
-                        "cost": data_processed_gb * 0.01,  # Approximate data transfer cost
-                        "savings": potential_savings,
-                    }
-                ],
-                "priority": "medium",
-            })
+        # No scenario on low traffic: an instance with a public IP is not a
+        # replacement for private subnets, and it is not free either.
 
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
 
@@ -2349,17 +2332,7 @@ class AWSInventoryScanner:
                 "priority": "critical",
             })
 
-        # Scenario 2: Very low activity
-        elif cpu_util < 5 and connections < 2:
-            is_optimizable = True
-            optimization_score = 70
-            priority = "high"
-            potential_savings = monthly_cost * 0.5
-            recommendations.append({
-                "action": "Downgrade RDS instance or move to Aurora Serverless",
-                "details": f"CPU: {cpu_util}%, Connections: {connections}. Consider smaller instance or serverless",
-                "priority": "high",
-            })
+        # No scenario on size: a low CPU does not say what a smaller one would save.
 
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
 
@@ -2396,14 +2369,9 @@ class AWSInventoryScanner:
             is_optimizable = True
             optimization_score = 30
             priority = "medium"
-            # Suggest Glacier for archival
-            potential_savings = bucket_size_gb * (0.023 - 0.004)  # Standard → Glacier
             recommendations.append({
-                "action": "Move to S3 Glacier for archival data",
-                "details": f"Bucket size: {bucket_size_gb:.1f}GB. Move infrequently accessed data to Glacier",
-                "alternatives": [
-                    {"name": "S3 Glacier", "cost": bucket_size_gb * 0.004, "savings": potential_savings},
-                ],
+                "action": "Look for files nobody reads any more",
+                "details": f"Bucket size: {bucket_size_gb:.1f}GB. Files that are rarely read can move to a cheaper storage class.",
                 "priority": "medium",
             })
 
@@ -2466,32 +2434,10 @@ class AWSInventoryScanner:
             is_optimizable = True
             optimization_score = 50
             priority = "medium"
-            # Estimate savings: delete oldest 50% of snapshots
-            potential_savings = monthly_cost * 0.5
             recommendations.append({
                 "action": f"Reduce number of snapshots ({snapshot_count_for_disk} snapshots)",
-                "details": f"Source volume has {snapshot_count_for_disk} snapshots. Consider retention policy to delete old snapshots. Save ~${potential_savings}/month.",
-                "alternatives": [
-                    {"name": "Delete oldest 50% of snapshots", "cost": round(monthly_cost * 0.5, 2), "savings": round(potential_savings, 2)},
-                ],
+                "details": f"Source volume has {snapshot_count_for_disk} snapshots. Set a retention policy to delete the oldest ones.",
                 "priority": "medium",
-            })
-
-        # Scenario 4: Snapshot non incrémentiel (LOW - 30 score)
-        # Note: AWS EBS snapshots are always incremental, so this scenario rarely applies
-        elif not incremental and disk_size_gb > 128:
-            is_optimizable = True
-            optimization_score = 30
-            priority = "low"
-            # Savings: incremental snapshots are ~80% cheaper
-            potential_savings = monthly_cost * 0.8
-            recommendations.append({
-                "action": "Switch to incremental snapshots",
-                "details": f"Using full snapshot ({disk_size_gb}GB). Incremental snapshots could save ~${potential_savings}/month (80% reduction).",
-                "alternatives": [
-                    {"name": "Use incremental snapshots", "cost": round(monthly_cost * 0.2, 2), "savings": round(potential_savings, 2)},
-                ],
-                "priority": "low",
             })
 
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
@@ -2534,7 +2480,6 @@ class AWSInventoryScanner:
                                 node_group_names = node_groups_response.get("nodegroups", [])
 
                                 node_groups = []
-                                node_group_costs = 0.0
                                 node_instance_types = []
                                 total_nodes = 0
 
@@ -2546,7 +2491,6 @@ class AWSInventoryScanner:
                                     ng = ng_response["nodegroup"]
                                     node_groups.append(ng)
 
-                                    # Calculate node group cost
                                     scaling_config = ng.get("scalingConfig", {})
                                     desired_size = scaling_config.get("desiredSize", 0)
                                     total_nodes += desired_size
@@ -2554,16 +2498,11 @@ class AWSInventoryScanner:
                                     instance_types = ng.get("instanceTypes", [])
                                     node_instance_types.extend(instance_types)
 
-                                    # Simplified cost calculation (assume $0.05/hour per node avg)
-                                    # In reality, this varies by instance type
-                                    node_group_costs += desired_size * 0.05 * 730  # $0.05/hour * 730 hours
-
                                 # List Fargate profiles
                                 fargate_response = await eks.list_fargate_profiles(clusterName=cluster_name)
                                 fargate_profile_names = fargate_response.get("fargateProfileNames", [])
 
                                 fargate_profiles = []
-                                fargate_costs = 0.0
 
                                 for fp_name in fargate_profile_names:
                                     fp_response = await eks.describe_fargate_profile(
@@ -2572,10 +2511,6 @@ class AWSInventoryScanner:
                                     )
                                     fp = fp_response["fargateProfile"]
                                     fargate_profiles.append(fp)
-
-                                    # Simplified Fargate cost (hard to estimate without pod metrics)
-                                    # Assume minimal cost for now
-                                    fargate_costs += 10.0  # Placeholder
 
                                 # Get CloudWatch CPU metrics (if nodes exist)
                                 avg_cpu_utilization = 0.0
@@ -2594,7 +2529,7 @@ class AWSInventoryScanner:
                                             StartTime=start_time,
                                             EndTime=end_time,
                                             Period=86400,  # 1 day
-                                            Statistics=["Average"],
+                                            Statistics=["Average", "SampleCount"],
                                         )
 
                                         datapoints = cpu_response.get("Datapoints", [])
@@ -2608,11 +2543,9 @@ class AWSInventoryScanner:
                                         )
 
                                 # Calculate total monthly cost
-                                monthly_cost = self._calculate_eks_monthly_cost(
-                                    node_group_costs=node_group_costs,
-                                    fargate_costs=fargate_costs,
-                                    region=region,
-                                )
+                                # The control plane. Its nodes are listed as instances:
+                                # adding them here would count them twice.
+                                monthly_cost = self.provider.PRICING["eks_control_plane"]
 
                                 # Calculate optimization metrics
                                 (
@@ -2842,8 +2775,6 @@ class AWSInventoryScanner:
             is_optimizable = True
             optimization_score = 65
             priority = "medium"
-            # Assume 30% savings from right-sizing memory
-            potential_savings = monthly_cost * 0.30
             recommendations.append({
                 "type": "over_provisioned_memory",
                 "severity": "medium",
@@ -2851,7 +2782,7 @@ class AWSInventoryScanner:
                     f"MEDIUM: Lambda function '{function_name}' may have over-provisioned memory (costs ${monthly_cost:.2f}/month). "
                     f"Memory: {memory_mb}MB, Avg duration: {avg_duration_ms:.0f}ms, Timeout: {timeout_seconds}s. "
                     f"Function completes very quickly ({avg_duration_ms:.0f}ms) suggesting memory may be excessive. "
-                    f"Test with lower memory (e.g., {int(memory_mb * 0.7)}MB) to save ${potential_savings:.2f}/month (30% reduction)."
+                    f"Test with lower memory (e.g., {int(memory_mb * 0.7)}MB)."
                 ),
                 "impact": "Paying for unused memory capacity",
                 "action": f"Reduce memory allocation from {memory_mb}MB to {int(memory_mb * 0.7)}MB",
@@ -2961,7 +2892,7 @@ class AWSInventoryScanner:
 
                                     datapoints = invocations_response.get("Datapoints", [])
                                     if datapoints:
-                                        invocations_monthly = int(datapoints[0].get("Sum", 0))
+                                        invocations_monthly = int(_total(datapoints))
                                 except Exception as e:
                                     logger.warning(
                                         "lambda.invocations_metrics_failed",
@@ -2986,7 +2917,7 @@ class AWSInventoryScanner:
 
                                     datapoints = errors_response.get("Datapoints", [])
                                     if datapoints:
-                                        error_count = int(datapoints[0].get("Sum", 0))
+                                        error_count = int(_total(datapoints))
                                 except Exception:
                                     pass
 
@@ -3002,15 +2933,14 @@ class AWSInventoryScanner:
                                         StartTime=start_time,
                                         EndTime=end_time,
                                         Period=2592000,  # 30 days
-                                        Statistics=["Average"],
+                                        Statistics=["Average", "SampleCount"],
                                     )
 
                                     datapoints = duration_response.get("Datapoints", [])
                                     if datapoints:
-                                        avg_duration_ms = datapoints[0].get("Average", 0.0)
+                                        avg_duration_ms = _mean(datapoints)
                                 except Exception:
-                                    # Fallback to a reasonable default
-                                    avg_duration_ms = 100.0
+                                    avg_duration_ms = 0.0  # unknown: never made up
 
                                 # Calculate monthly cost
                                 monthly_cost = self._calculate_lambda_monthly_cost(
@@ -3214,8 +3144,6 @@ class AWSInventoryScanner:
                 is_optimizable = True
                 optimization_score = 95
                 priority = "critical"
-                # Assume 70% savings from right-sizing to actual usage
-                potential_savings = monthly_cost * 0.70
                 recommendations.append({
                     "type": "over_provisioned",
                     "severity": "critical",
@@ -3224,7 +3152,7 @@ class AWSInventoryScanner:
                         f"Read: {read_utilization:.1f}% ({consumed_read_capacity:.0f}/{read_capacity} RCU), "
                         f"Write: {write_utilization:.1f}% ({consumed_write_capacity:.0f}/{write_capacity} WCU). "
                         f"You're wasting {100 - avg_utilization:.1f}% of provisioned capacity. "
-                        f"Right-size to actual usage or switch to On-Demand mode. Potential savings: ${potential_savings:.2f}/month (70% reduction)."
+                        f"Right-size to actual usage or switch to On-Demand mode."
                     ),
                     "impact": f"Wasting {100 - avg_utilization:.1f}% of provisioned capacity",
                     "action": f"Reduce capacity to {int(consumed_read_capacity * 1.5)} RCU / {int(consumed_write_capacity * 1.5)} WCU or switch to On-Demand",
@@ -3386,12 +3314,12 @@ class AWSInventoryScanner:
                                         StartTime=start_time,
                                         EndTime=end_time,
                                         Period=1209600,  # 14 days
-                                        Statistics=["Average"],
+                                        Statistics=["Average", "SampleCount"],
                                     )
 
                                     datapoints = read_response.get("Datapoints", [])
                                     if datapoints:
-                                        consumed_read_capacity = datapoints[0].get("Average", 0.0)
+                                        consumed_read_capacity = _mean(datapoints)
                                 except Exception:
                                     pass
 
@@ -3407,12 +3335,12 @@ class AWSInventoryScanner:
                                         StartTime=start_time,
                                         EndTime=end_time,
                                         Period=1209600,  # 14 days
-                                        Statistics=["Average"],
+                                        Statistics=["Average", "SampleCount"],
                                     )
 
                                     datapoints = write_response.get("Datapoints", [])
                                     if datapoints:
-                                        consumed_write_capacity = datapoints[0].get("Average", 0.0)
+                                        consumed_write_capacity = _mean(datapoints)
                                 except Exception:
                                     pass
 
@@ -3506,35 +3434,15 @@ class AWSInventoryScanner:
     # AWS - FARGATE TASK (Cost Intelligence / Inventory Mode)
     # ============================================================================
 
-    def _calculate_fargate_monthly_cost(
-        self,
-        vcpu: float,
-        memory_gb: float,
-        hours_running: float,
-        region: str,
+    async def _fargate_monthly_cost(
+        self, vcpu: float, memory_gb: float, hours_running: float, region: str, arm: bool
     ) -> float:
-        """
-        Calculate estimated monthly cost for AWS Fargate Task.
-
-        Cost structure (us-east-1 pricing, Linux x86_64):
-        - vCPU: $0.04048 per vCPU-hour
-        - Memory: $0.004445 per GB-hour
-
-        Args:
-            vcpu: Number of vCPUs (e.g., 0.25, 0.5, 1, 2, 4)
-            memory_gb: Memory in GB (e.g., 0.5, 1, 2, 4, 8, 16)
-            hours_running: Hours running in the month (0-730)
-            region: AWS region
-
-        Returns:
-            Total estimated monthly cost
-        """
-        vcpu_cost = vcpu * 0.04048 * hours_running
-        memory_cost = memory_gb * 0.004445 * hours_running
-
-        total_cost = vcpu_cost + memory_cost
-
-        return total_cost
+        """On-demand price of a task in its region. 0 when no price is known."""
+        cpu_hour, _ = await self.prices.fargate_hour(region, "vCPU", arm)
+        memory_hour, _ = await self.prices.fargate_hour(region, "GB", arm)
+        if cpu_hour is None or memory_hour is None:
+            return 0.0
+        return (vcpu * float(cpu_hour) + memory_gb * float(memory_hour)) * hours_running
 
     def _calculate_fargate_optimization(
         self,
@@ -3549,11 +3457,7 @@ class AWSInventoryScanner:
         """
         Calculate AWS Fargate Task optimization metrics.
 
-        Optimization scenarios (4):
-        1. Stopped tasks - Task stopped but still allocated (critical)
-        2. Low CPU utilization - CPU <10% (high)
-        3. EC2 would be cheaper - Long-running tasks (medium)
-        4. Over-provisioned vCPU/memory - Underutilized (low)
+        Optimization scenario: stopped tasks still allocated (critical).
 
         Args:
             task: ECS task details
@@ -3576,10 +3480,6 @@ class AWSInventoryScanner:
         task_arn = task.get("taskArn", "")
         task_id = task_arn.split("/")[-1][:8] if task_arn else "Unknown"
 
-        # Extract vCPU and memory from task definition
-        vcpu = float(task_definition.get("cpu", "256")) / 1024  # Convert CPU units to vCPU
-        memory_gb = float(task_definition.get("memory", "512")) / 1024  # Convert MB to GB
-
         # Scenario 1: CRITICAL - Stopped tasks (allocated but not running)
         if last_status != "RUNNING" and hours_running_monthly > 0:
             is_optimizable = True
@@ -3599,69 +3499,8 @@ class AWSInventoryScanner:
             })
             return is_optimizable, optimization_score, priority, potential_savings, recommendations
 
-        # Scenario 2: HIGH - Low CPU utilization (CPU <10%)
-        if avg_cpu_utilization > 0 and avg_cpu_utilization < 10.0:
-            is_optimizable = True
-            optimization_score = 85
-            priority = "high"
-            # Assume 40% savings from right-sizing CPU
-            potential_savings = monthly_cost * 0.40
-            recommendations.append({
-                "type": "low_cpu",
-                "severity": "high",
-                "message": (
-                    f"HIGH: Fargate task '{task_id}' has VERY LOW CPU utilization (costs ${monthly_cost:.2f}/month). "
-                    f"CPU: {avg_cpu_utilization:.1f}% (vCPU: {vcpu}). "
-                    f"Task is using only {avg_cpu_utilization:.1f}% of allocated CPU. "
-                    f"Reduce vCPU allocation to save ${potential_savings:.2f}/month (40% reduction)."
-                ),
-                "impact": f"Wasting {100 - avg_cpu_utilization:.1f}% of CPU capacity",
-                "action": f"Reduce vCPU from {vcpu} to {vcpu * 0.5:.2f}",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-        # Scenario 3: MEDIUM - EC2 would be cheaper (long-running tasks)
-        # Fargate break-even is ~10-15 pods; for long-running tasks, EC2 is cheaper
-        if hours_running_monthly >= 720:  # Running 24/7
-            is_optimizable = True
-            optimization_score = 70
-            priority = "medium"
-            # EC2 is typically 30% cheaper for 24/7 workloads
-            potential_savings = monthly_cost * 0.30
-            recommendations.append({
-                "type": "ec2_cheaper",
-                "severity": "medium",
-                "message": (
-                    f"MEDIUM: Fargate task '{task_id}' runs 24/7 (costs ${monthly_cost:.2f}/month). "
-                    f"Running {hours_running_monthly:.0f} hours/month. "
-                    "Fargate is optimized for sporadic/burst workloads. "
-                    f"For 24/7 workloads, EC2 instances are 30% cheaper. Consider migrating to ECS on EC2 to save ${potential_savings:.2f}/month."
-                ),
-                "impact": "Fargate is 30% more expensive than EC2 for 24/7 workloads",
-                "action": "Migrate to ECS on EC2 instances",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-        # Scenario 4: LOW - Over-provisioned vCPU/memory (underutilized)
-        if avg_cpu_utilization > 0 and avg_cpu_utilization < 30.0 and avg_memory_utilization < 30.0:
-            is_optimizable = True
-            optimization_score = 50
-            priority = "low"
-            # Assume 20% savings from right-sizing
-            potential_savings = monthly_cost * 0.20
-            recommendations.append({
-                "type": "over_provisioned",
-                "severity": "low",
-                "message": (
-                    f"LOW: Fargate task '{task_id}' has low CPU and memory utilization (costs ${monthly_cost:.2f}/month). "
-                    f"CPU: {avg_cpu_utilization:.1f}%, Memory: {avg_memory_utilization:.1f}%. "
-                    f"Current: {vcpu} vCPU, {memory_gb:.2f} GB memory. "
-                    f"Right-size to {vcpu * 0.8:.2f} vCPU / {memory_gb * 0.8:.2f} GB to save ${potential_savings:.2f}/month (20% reduction)."
-                ),
-                "impact": "Underutilized CPU and memory resources",
-                "action": f"Reduce to {vcpu * 0.8:.2f} vCPU / {memory_gb * 0.8:.2f} GB",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
+        # Size and Spot are not priced here: a fixed share of the cost proves
+        # nothing. AWS-21 and AWS-22 measure them (checks/aws).
 
         # No optimization opportunities found
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
@@ -3753,12 +3592,12 @@ class AWSInventoryScanner:
                                                 StartTime=start_time,
                                                 EndTime=end_time,
                                                 Period=604800,  # 7 days
-                                                Statistics=["Average"],
+                                                Statistics=["Average", "SampleCount"],
                                             )
 
                                             datapoints = cpu_response.get("Datapoints", [])
                                             if datapoints:
-                                                avg_cpu_utilization = datapoints[0].get("Average", 0.0)
+                                                avg_cpu_utilization = _mean(datapoints)
                                         except Exception:
                                             pass
 
@@ -3774,21 +3613,29 @@ class AWSInventoryScanner:
                                                 StartTime=start_time,
                                                 EndTime=end_time,
                                                 Period=604800,  # 7 days
-                                                Statistics=["Average"],
+                                                Statistics=["Average", "SampleCount"],
                                             )
 
                                             datapoints = memory_response.get("Datapoints", [])
                                             if datapoints:
-                                                avg_memory_utilization = datapoints[0].get("Average", 0.0)
+                                                avg_memory_utilization = _mean(datapoints)
                                         except Exception:
                                             pass
 
                                     # Calculate monthly cost
-                                    monthly_cost = self._calculate_fargate_monthly_cost(
+                                    # A service replaces its tasks: a young one still costs
+                                    # a whole month.
+                                    if str(task.get("group", "")).startswith("service:"):
+                                        hours_running_monthly = HOURS_PER_MONTH
+                                    monthly_cost = await self._fargate_monthly_cost(
                                         vcpu=vcpu,
                                         memory_gb=memory_gb,
                                         hours_running=hours_running_monthly,
                                         region=region,
+                                        arm=task_definition.get("runtimePlatform", {}).get(
+                                            "cpuArchitecture"
+                                        )
+                                        == "ARM64",
                                     )
 
                                     # Calculate optimization metrics
@@ -3982,8 +3829,6 @@ class AWSInventoryScanner:
                 is_optimizable = True
                 optimization_score = 85
                 priority = "high"
-                # Low hit rate means cache is not effective, consider alternative solutions
-                potential_savings = monthly_cost * 0.50  # 50% of cost could be saved
                 recommendations.append({
                     "type": "low_hit_rate",
                     "severity": "high",
@@ -3991,7 +3836,7 @@ class AWSInventoryScanner:
                         f"HIGH: ElastiCache cluster '{cluster_id}' has LOW cache hit rate (costs ${monthly_cost:.2f}/month). "
                         f"Hit rate: {hit_rate:.1f}% (Hits: {cache_hits:.0f}, Misses: {cache_misses:.0f}). "
                         "Cache hit rate below 50% indicates ineffective caching. "
-                        f"Review cache key design or consider deleting cluster to save ${potential_savings:.2f}/month (50% of cost)."
+                        f"Review cache key design, or delete the cluster if nothing depends on it."
                     ),
                     "impact": "Cache is ineffective with less than 50% hit rate",
                     "action": "Optimize cache key design or delete cluster",
@@ -4022,8 +3867,6 @@ class AWSInventoryScanner:
             is_optimizable = True
             optimization_score = 65
             priority = "medium"
-            # Assume 40% savings from right-sizing to smaller node type
-            potential_savings = monthly_cost * 0.40
             recommendations.append({
                 "type": "over_provisioned_memory",
                 "severity": "medium",
@@ -4031,7 +3874,7 @@ class AWSInventoryScanner:
                     f"MEDIUM: ElastiCache cluster '{cluster_id}' has LOW memory usage (costs ${monthly_cost:.2f}/month). "
                     f"Memory usage: {memory_usage_percent:.1f}%. "
                     f"Cluster is using only {memory_usage_percent:.1f}% of allocated memory. "
-                    f"Downgrade to smaller node type to save ${potential_savings:.2f}/month (40% reduction)."
+                    f"Check its peaks, then try a smaller node type."
                 ),
                 "impact": f"Wasting {100 - memory_usage_percent:.1f}% of memory capacity",
                 "action": "Downgrade to smaller node type (e.g., t3.small → t3.micro)",
@@ -4040,35 +3883,6 @@ class AWSInventoryScanner:
 
         # No optimization opportunities found
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-    def _calculate_eks_monthly_cost(
-        self,
-        node_group_costs: float,
-        fargate_costs: float,
-        region: str,
-    ) -> float:
-        """
-        Calculate estimated monthly cost for AWS EKS Cluster.
-
-        Cost structure:
-        - Control plane: $73/month (0.10/hour * 730 hours)
-        - Node groups: Sum of EC2 instance costs
-        - Fargate pods: vCPU + memory costs
-
-        Args:
-            node_group_costs: Total monthly cost of all node groups (EC2 instances)
-            fargate_costs: Total monthly cost of Fargate pods
-            region: AWS region
-
-        Returns:
-            Total estimated monthly cost
-        """
-        # EKS control plane cost (fixed)
-        control_plane_cost = 73.0  # $0.10/hour * 730 hours/month
-
-        total_cost = control_plane_cost + node_group_costs + fargate_costs
-
-        return total_cost
 
     def _calculate_eks_optimization(
         self,
@@ -4082,12 +3896,9 @@ class AWSInventoryScanner:
         """
         Calculate AWS EKS Cluster optimization metrics.
 
-        Optimization scenarios (5):
+        Optimization scenarios:
         1. No worker nodes - Cluster with 0 nodes (paying control plane only)
         2. All nodes unhealthy - All nodes in degraded/failed state
-        3. Over-provisioned nodes - All nodes with CPU <20% (right-sizing opportunity)
-        4. Old generation nodes - Using t2/m4/c4/r4 instance types
-        5. Spot instances not used - 100% On-Demand nodes (Spot 70% cheaper)
 
         Args:
             cluster: EKS cluster details
@@ -4151,71 +3962,8 @@ class AWSInventoryScanner:
             })
             return is_optimizable, optimization_score, priority, potential_savings, recommendations
 
-        # Scenario 3: MEDIUM - Over-provisioned nodes (CPU <20%)
-        if avg_cpu_utilization > 0 and avg_cpu_utilization < 20.0:
-            is_optimizable = True
-            optimization_score = 70
-            priority = "medium"
-            # Assume 30% savings from right-sizing (reduce node count or instance types)
-            potential_savings = monthly_cost * 0.30
-            recommendations.append({
-                "type": "over_provisioned",
-                "severity": "medium",
-                "message": (
-                    f"MEDIUM: EKS cluster '{cluster_name}' has very low CPU utilization ({avg_cpu_utilization:.1f}%, costs ${monthly_cost:.2f}/month). "
-                    f"Nodes are under-utilized. Right-size node groups: reduce node count or use smaller instance types. "
-                    f"Potential savings: ${potential_savings:.2f}/month (30% reduction)."
-                ),
-                "impact": f"Wasting {100 - avg_cpu_utilization:.1f}% of node capacity",
-                "action": "Reduce node count or downgrade instance types",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-        # Scenario 4: MEDIUM - Old generation nodes (t2/m4/c4/r4)
-        old_generation_types = ["t2", "m4", "c4", "r4"]
-        old_instances = [it for it in node_instance_types if any(it.startswith(old) for old in old_generation_types)]
-        if old_instances:
-            is_optimizable = True
-            optimization_score = 65
-            priority = "medium"
-            # Assume 15% savings from upgrading to newer generation
-            potential_savings = monthly_cost * 0.15
-            recommendations.append({
-                "type": "old_generation",
-                "severity": "medium",
-                "message": (
-                    f"MEDIUM: EKS cluster '{cluster_name}' uses old generation instance types (costs ${monthly_cost:.2f}/month). "
-                    f"Found: {', '.join(set(old_instances))}. "
-                    "Upgrade to newer generations (t3, m5, c5, r5) for 15% cost savings and better performance."
-                ),
-                "impact": "Missing out on 15% cost savings and improved performance",
-                "action": f"Upgrade to newer generation: {', '.join(set(old_instances)).replace('t2', 't3').replace('m4', 'm5').replace('c4', 'c5').replace('r4', 'r5')}",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
-
-        # Scenario 5: MEDIUM - Spot instances not used (100% On-Demand)
-        # Check if any node group uses Spot instances
-        has_spot = any(ng.get("capacityType", "ON_DEMAND") == "SPOT" for ng in node_groups)
-        if not has_spot and total_node_count >= 3:
-            is_optimizable = True
-            optimization_score = 60
-            priority = "medium"
-            # Spot instances are typically 70% cheaper
-            # Recommend 60% of nodes on Spot (conservative mix)
-            potential_savings = monthly_cost * 0.60 * 0.70
-            recommendations.append({
-                "type": "no_spot",
-                "severity": "medium",
-                "message": (
-                    f"MEDIUM: EKS cluster '{cluster_name}' uses 100% On-Demand nodes (costs ${monthly_cost:.2f}/month). "
-                    f"Cluster has {total_node_count} nodes. "
-                    "Use Spot instances for 60% of nodes to save 70% on those nodes. "
-                    f"Potential savings: ${potential_savings:.2f}/month (42% total reduction)."
-                ),
-                "impact": "Missing out on 42% cost savings from Spot instances",
-                "action": "Create Spot node groups for stateless/fault-tolerant workloads",
-            })
-            return is_optimizable, optimization_score, priority, potential_savings, recommendations
+        # Size and Spot are not priced here: a fixed share of the cost proves
+        # nothing. AWS-21 and AWS-22 measure them (checks/aws).
 
         # No optimization opportunities found
         return is_optimizable, optimization_score, priority, potential_savings, recommendations
@@ -4287,7 +4035,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             search_rate = (
-                                search_rate_response["Datapoints"][0]["Sum"]
+                                _total(search_rate_response["Datapoints"])
                                 if search_rate_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4306,7 +4054,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             indexing_rate = (
-                                indexing_rate_response["Datapoints"][0]["Sum"]
+                                _total(indexing_rate_response["Datapoints"])
                                 if indexing_rate_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4322,10 +4070,10 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             cpu_utilization = (
-                                cpu_response["Datapoints"][0]["Average"]
+                                _mean(cpu_response["Datapoints"])
                                 if cpu_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4341,10 +4089,10 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             jvm_memory_pressure = (
-                                jvm_response["Datapoints"][0]["Average"]
+                                _mean(jvm_response["Datapoints"])
                                 if jvm_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4360,10 +4108,10 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             free_storage_mb = (
-                                storage_response["Datapoints"][0]["Average"]
+                                _mean(storage_response["Datapoints"])
                                 if storage_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4591,12 +4339,10 @@ class AWSInventoryScanner:
                     "description": f"API '{api.get('Name', api.get('name', ''))}' receives only {requests_per_day:.0f} requests/day. "
                     f"Consider consolidating with other APIs or using serverless alternatives (AWS Lambda URL).",
                     "impact": "medium",
-                    "estimated_savings": f"${monthly_cost * 0.50:.2f}/month (if consolidated)",
                     "action": "Review if this API can be consolidated or replaced with simpler alternatives",
                     "risk": "medium",
                 }
             )
-            potential_savings = max(potential_savings, monthly_cost * 0.50)
 
         # Scenario 3: HIGH - High error rate (>10% 4XX/5XX)
         total_errors = error_4xx_count + error_5xx_count
@@ -4616,12 +4362,10 @@ class AWSInventoryScanner:
                         f"({error_4xx_count:.0f} 4XX + {error_5xx_count:.0f} 5XX errors). "
                         f"This indicates integration issues or broken endpoints.",
                         "impact": "high",
-                        "estimated_savings": f"${monthly_cost * 0.30:.2f}/month (if errors indicate unused endpoints)",
                         "action": "Review and fix integration errors, or delete broken API if no longer needed",
                         "risk": "medium",
                     }
                 )
-                potential_savings = max(potential_savings, monthly_cost * 0.30)
 
         # Scenario 4: MEDIUM - REST API when HTTP API sufficient (70% savings)
         if api_type == "REST":
@@ -4741,7 +4485,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             request_count = (
-                                count_response["Datapoints"][0]["Sum"]
+                                _total(count_response["Datapoints"])
                                 if count_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4757,7 +4501,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             error_4xx_count = (
-                                error_4xx_response["Datapoints"][0]["Sum"]
+                                _total(error_4xx_response["Datapoints"])
                                 if error_4xx_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4773,7 +4517,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             error_5xx_count = (
-                                error_5xx_response["Datapoints"][0]["Sum"]
+                                _total(error_5xx_response["Datapoints"])
                                 if error_5xx_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4789,7 +4533,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             cache_hit_count = (
-                                cache_hit_response["Datapoints"][0]["Sum"]
+                                _total(cache_hit_response["Datapoints"])
                                 if cache_hit_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4805,7 +4549,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             cache_miss_count = (
-                                cache_miss_response["Datapoints"][0]["Sum"]
+                                _total(cache_miss_response["Datapoints"])
                                 if cache_miss_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4939,7 +4683,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             request_count = (
-                                count_response["Datapoints"][0]["Sum"]
+                                _total(count_response["Datapoints"])
                                 if count_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4955,7 +4699,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             error_4xx_count = (
-                                error_4xx_response["Datapoints"][0]["Sum"]
+                                _total(error_4xx_response["Datapoints"])
                                 if error_4xx_response.get("Datapoints")
                                 else 0.0
                             )
@@ -4970,7 +4714,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             error_5xx_count = (
-                                error_5xx_response["Datapoints"][0]["Sum"]
+                                _total(error_5xx_response["Datapoints"])
                                 if error_5xx_response.get("Datapoints")
                                 else 0.0
                             )
@@ -5196,12 +4940,10 @@ class AWSInventoryScanner:
                     "description": f"Distribution '{distribution.get('Id', '')}' receives only {requests_per_month:.0f} requests/month. "
                     f"For such low traffic, consider direct S3 access or consolidating with another distribution.",
                     "impact": "medium",
-                    "estimated_savings": f"${monthly_cost * 0.70:.2f}/month (if using direct S3 access)",
                     "action": "Review if CloudFront is necessary for this low traffic volume",
                     "risk": "medium",
                 }
             )
-            potential_savings = max(potential_savings, monthly_cost * 0.70)
 
         # Scenario 3: HIGH - High origin latency (>500ms avg) indicates poor caching
         if origin_latency_ms > 500.0:
@@ -5217,12 +4959,10 @@ class AWSInventoryScanner:
                     "description": f"Distribution '{distribution.get('Id', '')}' has high origin latency ({origin_latency_ms:.0f}ms avg), "
                     f"indicating poor cache hit rate. Optimize Cache-Control headers or use Lambda@Edge for better caching.",
                     "impact": "high",
-                    "estimated_savings": f"${monthly_cost * 0.30:.2f}/month (by improving cache hit rate)",
                     "action": "Review and optimize caching strategy (TTL, Cache-Control headers)",
                     "risk": "low",
                 }
             )
-            potential_savings = max(potential_savings, monthly_cost * 0.30)
 
         # Scenario 4: MEDIUM - Price class optimization
         # PriceClass_All = most expensive, PriceClass_100 = cheapest (US/Europe only)
@@ -5342,7 +5082,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             requests_7d = (
-                                requests_response["Datapoints"][0]["Sum"]
+                                _total(requests_response["Datapoints"])
                                 if requests_response.get("Datapoints")
                                 else 0.0
                             )
@@ -5361,7 +5101,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             bytes_downloaded = (
-                                bytes_downloaded_response["Datapoints"][0]["Sum"]
+                                _total(bytes_downloaded_response["Datapoints"])
                                 if bytes_downloaded_response.get("Datapoints")
                                 else 0.0
                             )
@@ -5378,10 +5118,10 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             error_rate_4xx = (
-                                error_4xx_response["Datapoints"][0]["Average"]
+                                _mean(error_4xx_response["Datapoints"])
                                 if error_4xx_response.get("Datapoints")
                                 else 0.0
                             )
@@ -5397,10 +5137,10 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             error_rate_5xx = (
-                                error_5xx_response["Datapoints"][0]["Average"]
+                                _mean(error_5xx_response["Datapoints"])
                                 if error_5xx_response.get("Datapoints")
                                 else 0.0
                             )
@@ -5416,10 +5156,10 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             origin_latency_ms = (
-                                origin_latency_response["Datapoints"][0]["Average"]
+                                _mean(origin_latency_response["Datapoints"])
                                 if origin_latency_response.get("Datapoints")
                                 else 0.0
                             )
@@ -5532,49 +5272,6 @@ class AWSInventoryScanner:
     # AWS - ECS CLUSTER (Cost Intelligence / Inventory Mode)
     # ============================================================================
 
-    def _calculate_ecs_cluster_monthly_cost(
-        self,
-        total_fargate_vcpu: float,
-        total_fargate_memory_gb: float,
-        total_ec2_instances: int,
-        service_connect_enabled: bool,
-        region: str,
-    ) -> float:
-        """
-        Calculate estimated monthly cost for AWS ECS Cluster.
-
-        Cost structure:
-        - ECS Control Plane: FREE (no cost for cluster itself)
-        - Fargate compute: $0.04048/vCPU-hour + $0.004445/GB-hour
-        - EC2 instances: Separate cost (instance pricing)
-        - Service Connect (optional): $0.01/vCPU-hour
-
-        Args:
-            total_fargate_vcpu: Total Fargate vCPUs running in cluster
-            total_fargate_memory_gb: Total Fargate memory GB running in cluster
-            total_ec2_instances: Number of EC2 container instances
-            service_connect_enabled: Whether Service Connect is enabled
-            region: AWS region
-
-        Returns:
-            Estimated monthly cost for cluster (Fargate compute + Service Connect)
-        """
-        # Fargate compute cost (monthly = 730 hours)
-        fargate_vcpu_cost = total_fargate_vcpu * 0.04048 * 730
-        fargate_memory_cost = total_fargate_memory_gb * 0.004445 * 730
-        fargate_total = fargate_vcpu_cost + fargate_memory_cost
-
-        # Service Connect cost (if enabled)
-        service_connect_cost = 0.0
-        if service_connect_enabled and total_fargate_vcpu > 0:
-            service_connect_rate = self.provider.PRICING.get("ecs_service_connect_per_vcpu_hour", 0.01)
-            service_connect_cost = total_fargate_vcpu * service_connect_rate * 730
-
-        # Note: EC2 instance costs are tracked separately (not included here)
-        total_cost = fargate_total + service_connect_cost
-
-        return total_cost
-
     def _calculate_ecs_cluster_optimization(
         self,
         cluster_name: str,
@@ -5591,10 +5288,8 @@ class AWSInventoryScanner:
 
         Scenarios:
         1. CRITICAL (95): Empty cluster (0 tasks, 0 services) → Delete cluster
-        2. HIGH (85): Low usage (<5 tasks, <3 services) → Consolidate to another cluster
-        3. HIGH (80): Inactive services (services with desired count = 0) → Clean up
-        4. MEDIUM (70): Mixed Fargate + EC2 (inefficient) → Pure Fargate or pure EC2
-        5. MEDIUM (65): No auto-scaling configured → Enable ECS Service Auto Scaling
+        2. HIGH (80): Inactive services (services with desired count = 0) → Clean up
+        3. MEDIUM (65): No auto-scaling configured → Enable ECS Service Auto Scaling
 
         Args:
             cluster_name: ECS cluster name
@@ -5630,22 +5325,7 @@ class AWSInventoryScanner:
                 "recommendation": "Delete cluster - no workloads running"
             })
 
-        # Scenario 2: HIGH - Low usage (<5 tasks, <3 services)
-        if running_tasks_count > 0 and running_tasks_count < 5 and active_services_count < 3 and optimization_score < 85:
-            optimization_score = max(optimization_score, 85)
-            optimization_priority = "high" if optimization_priority == "none" else optimization_priority
-            potential_savings = max(potential_savings, monthly_cost * 0.4)
-            is_optimizable = True
-            recommendations.append({
-                "scenario": "low_usage",
-                "action": "consolidate_cluster",
-                "priority": "high",
-                "estimated_savings": monthly_cost * 0.4,
-                "details": f"Cluster '{cluster_name}' has only {running_tasks_count} tasks and {active_services_count} services. Consolidate to another cluster.",
-                "recommendation": "Consolidate workloads into a single cluster to reduce overhead (40% savings)"
-            })
-
-        # Scenario 3: HIGH - Inactive services (detect via metadata if available)
+        # Scenario 2: HIGH - Inactive services (detect via metadata if available)
         # Note: This requires service-level metadata, simplified here
         # In production, you'd fetch describe_services() to check desiredCount
         if active_services_count == 0 and running_tasks_count > 0 and optimization_score < 80:
@@ -5661,29 +5341,7 @@ class AWSInventoryScanner:
                 "recommendation": "Delete inactive services (no cost impact, but improves visibility)"
             })
 
-        # Scenario 4: MEDIUM - Mixed Fargate + EC2 (inefficient)
-        has_fargate = any("FARGATE" in cp for cp in capacity_providers)
-        has_ec2 = registered_container_instances > 0 or "EC2" in " ".join(capacity_providers)
-
-        if has_fargate and has_ec2 and optimization_score < 70:
-            optimization_score = max(optimization_score, 70)
-            optimization_priority = "medium" if optimization_priority == "none" else optimization_priority
-            potential_savings = max(potential_savings, monthly_cost * 0.2)
-            is_optimizable = True
-            recommendations.append({
-                "scenario": "mixed_capacity_providers",
-                "action": "standardize_launch_type",
-                "priority": "medium",
-                "estimated_savings": monthly_cost * 0.2,
-                "details": f"Cluster '{cluster_name}' uses both Fargate and EC2 instances. Standardize to pure Fargate or pure EC2 for better cost efficiency.",
-                "recommendation": "Use pure Fargate (easier management) or pure EC2 (lower cost for steady workloads)",
-                "alternatives": [
-                    {"name": "Pure Fargate", "savings": 0.0, "benefit": "Serverless, no instance management"},
-                    {"name": "Pure EC2", "savings": monthly_cost * 0.2, "benefit": "20% cheaper for steady workloads"}
-                ]
-            })
-
-        # Scenario 5: MEDIUM - No auto-scaling (heuristic: low CPU/memory utilization suggests over-provisioning)
+        # Scenario 3: MEDIUM - No auto-scaling (heuristic: low CPU/memory utilization suggests over-provisioning)
         if (avg_cpu_utilization < 30 or avg_memory_utilization < 30) and running_tasks_count > 3 and optimization_score < 65:
             optimization_score = max(optimization_score, 65)
             optimization_priority = "medium" if optimization_priority == "none" else optimization_priority
@@ -5816,12 +5474,12 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
 
                                 datapoints = cpu_response.get("Datapoints", [])
                                 if datapoints:
-                                    avg_cpu_utilization = datapoints[0].get("Average", 0.0)
+                                    avg_cpu_utilization = _mean(datapoints)
                             except Exception:
                                 pass
 
@@ -5836,23 +5494,19 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
 
                                 datapoints = memory_response.get("Datapoints", [])
                                 if datapoints:
-                                    avg_memory_utilization = datapoints[0].get("Average", 0.0)
+                                    avg_memory_utilization = _mean(datapoints)
                             except Exception:
                                 pass
 
                             # Calculate monthly cost
-                            monthly_cost = self._calculate_ecs_cluster_monthly_cost(
-                                total_fargate_vcpu=total_fargate_vcpu,
-                                total_fargate_memory_gb=total_fargate_memory_gb,
-                                total_ec2_instances=registered_container_instances,
-                                service_connect_enabled=service_connect_enabled,
-                                region=region,
-                            )
+                            # A cluster is free. Its tasks and instances are listed on
+                            # their own: adding them here would count them twice.
+                            monthly_cost = 0.0
 
                             # Calculate optimization metrics
                             (
@@ -6208,7 +5862,7 @@ class AWSInventoryScanner:
 
                                     datapoints = ingestion_response.get("Datapoints", [])
                                     if datapoints:
-                                        ingestion_bytes_per_month = datapoints[0].get("Sum", 0.0)
+                                        ingestion_bytes_per_month = _total(datapoints)
                                 except Exception:
                                     pass
 
@@ -6426,23 +6080,8 @@ class AWSInventoryScanner:
                 "recommendation": f"Migrate to Gateway endpoint for {service_type} (100% savings, from ${monthly_cost:.2f} to $0)"
             })
 
-        # Scenario 3: MEDIUM - Multi-AZ for dev/test (unnecessary redundancy)
-        # Heuristic: If endpoint has tags containing "dev", "test", "staging" with multi-AZ
-        if endpoint_type == "Interface" and availability_zone_count > 1 and optimization_score < 70:
-            optimization_score = max(optimization_score, 70)
-            optimization_priority = "medium" if optimization_priority == "none" else optimization_priority
-            # Reducing from multi-AZ to single AZ saves (az_count - 1) / az_count
-            savings = monthly_cost * ((availability_zone_count - 1) / availability_zone_count)
-            potential_savings = max(potential_savings, savings)
-            is_optimizable = True
-            recommendations.append({
-                "scenario": "multi_az_dev_test",
-                "action": "reduce_to_single_az",
-                "priority": "medium",
-                "estimated_savings": savings,
-                "details": f"VPC Endpoint '{endpoint_id}' is deployed in {availability_zone_count} AZs. For dev/test, single AZ is sufficient.",
-                "recommendation": f"Reduce to single AZ deployment ({((availability_zone_count - 1) / availability_zone_count) * 100:.0f}% savings)"
-            })
+        # No scenario on several zones: it is the normal setup in production, and
+        # nothing here tells which environment the endpoint serves.
 
         # Scenario 4: MEDIUM - Gateway type available but using Interface
         if endpoint_type == "Interface" and is_s3_or_dynamodb and optimization_score < 65:
@@ -6533,11 +6172,11 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = conn_response.get("Datapoints", [])
                                 if datapoints:
-                                    client_connections = datapoints[0].get("Average", 0.0)
+                                    client_connections = _mean(datapoints)
                             except Exception:
                                 pass
 
@@ -6557,7 +6196,7 @@ class AWSInventoryScanner:
                                 )
                                 datapoints = io_response.get("Datapoints", [])
                                 if datapoints:
-                                    total_io_bytes = datapoints[0].get("Sum", 0.0)
+                                    total_io_bytes = _total(datapoints)
                             except Exception:
                                 pass
 
@@ -7144,7 +6783,7 @@ class AWSInventoryScanner:
                                 )
                                 datapoints = hits_response.get("Datapoints", [])
                                 if datapoints:
-                                    cache_hits = datapoints[0].get("Sum", 0.0)
+                                    cache_hits = _total(datapoints)
                             except Exception:
                                 pass
 
@@ -7164,7 +6803,7 @@ class AWSInventoryScanner:
                                 )
                                 datapoints = misses_response.get("Datapoints", [])
                                 if datapoints:
-                                    cache_misses = datapoints[0].get("Sum", 0.0)
+                                    cache_misses = _total(datapoints)
                             except Exception:
                                 pass
 
@@ -7180,11 +6819,11 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = conn_response.get("Datapoints", [])
                                 if datapoints:
-                                    curr_connections = datapoints[0].get("Average", 0.0)
+                                    curr_connections = _mean(datapoints)
                             except Exception:
                                 pass
 
@@ -7200,11 +6839,11 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=end_time,
                                     Period=604800,  # 7 days
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = memory_response.get("Datapoints", [])
                                 if datapoints:
-                                    memory_usage_percent = datapoints[0].get("Average", 0.0)
+                                    memory_usage_percent = _mean(datapoints)
                             except Exception:
                                 pass
 
@@ -7357,7 +6996,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             incoming_records = (
-                                incoming_records_response["Datapoints"][0]["Sum"]
+                                _total(incoming_records_response["Datapoints"])
                                 if incoming_records_response.get("Datapoints")
                                 else 0.0
                             )
@@ -7373,7 +7012,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             incoming_bytes = (
-                                incoming_bytes_response["Datapoints"][0]["Sum"]
+                                _total(incoming_bytes_response["Datapoints"])
                                 if incoming_bytes_response.get("Datapoints")
                                 else 0.0
                             )
@@ -7389,7 +7028,7 @@ class AWSInventoryScanner:
                                 Statistics=["Sum"],
                             )
                             get_records_count = (
-                                get_records_response["Datapoints"][0]["Sum"]
+                                _total(get_records_response["Datapoints"])
                                 if get_records_response.get("Datapoints")
                                 else 0.0
                             )
@@ -7402,10 +7041,10 @@ class AWSInventoryScanner:
                                 StartTime=start_time,
                                 EndTime=end_time,
                                 Period=604800,
-                                Statistics=["Average"],
+                                Statistics=["Average", "SampleCount"],
                             )
                             iterator_age_ms = (
-                                iterator_age_response["Datapoints"][0]["Average"]
+                                _mean(iterator_age_response["Datapoints"])
                                 if iterator_age_response.get("Datapoints")
                                 else 0.0
                             )
@@ -9694,7 +9333,7 @@ class AWSInventoryScanner:
         # =============================================
         if not is_production and vpn_state == "available":
             # Dev/test VPN always up → Delete when not needed
-            potential_savings = current_cost * 0.5  # Assume 50% time not needed
+            potential_savings = 0.0  # how long it is really needed is unknown
             scenarios.append(
                 OptimizationScenario(
                     scenario_name="vpn_dev_test_always_up",
@@ -10801,7 +10440,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time_7d,
                                     EndTime=now,
                                     Period=3600,  # 1 hour
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 active_flow_count_7d = sum(
                                     dp["Average"]
@@ -11157,15 +10796,14 @@ class AWSInventoryScanner:
         # =============================================
         if not is_production and env in ["dev", "test", "staging", "development"]:
             # Dev/test with production instance → Downsize
-            # Estimate 50% savings by downsizing to db.t3.medium
-            potential_savings = current_cost * 0.5
+            potential_savings = 0.0  # its real load is not measured here
             scenarios.append(
                 OptimizationScenario(
                     scenario_name="documentdb_oversized_instance_dev",
                     priority="LOW",
                     estimated_monthly_savings=potential_savings,
                     current_monthly_cost=current_cost,
-                    optimized_monthly_cost=current_cost * 0.5,
+                    optimized_monthly_cost=current_cost,
                     confidence_level="medium",
                     description=(
                         f"DocumentDB Cluster '{cluster_id}' is tagged as '{env}' environment "
@@ -11287,7 +10925,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=now,
                                     Period=3600,  # 1 hour
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = connections_response.get("Datapoints", [])
                                 avg_connections_7d = (
@@ -11314,7 +10952,7 @@ class AWSInventoryScanner:
                                     StartTime=start_time,
                                     EndTime=now,
                                     Period=3600,  # 1 hour
-                                    Statistics=["Average"],
+                                    Statistics=["Average", "SampleCount"],
                                 )
                                 datapoints = cpu_response.get("Datapoints", [])
                                 avg_cpu_7d = (
@@ -11468,12 +11106,7 @@ class AzureInventoryScanner:
         self.logger = structlog.get_logger()
 
         # Create credential once for reuse across scan methods
-        from azure.identity import ClientSecretCredential
-        self.credential = ClientSecretCredential(
-            tenant_id=self.tenant_id,
-            client_id=self.client_id,
-            client_secret=self.client_secret
-        )
+        self.credential = self.provider.azure_credential()
 
     async def scan_virtual_machines(self, region: str) -> list[AllCloudResourceData]:
         """
@@ -11492,14 +11125,9 @@ class AzureInventoryScanner:
         all_vms: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.compute import ComputeManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -11638,14 +11266,9 @@ class AzureInventoryScanner:
         all_disks: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.compute import ComputeManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -11757,14 +11380,9 @@ class AzureInventoryScanner:
         all_ips: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -11880,15 +11498,10 @@ class AzureInventoryScanner:
             Average CPU utilization percentage (0-100)
         """
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.monitor import MonitorManagementClient
             from datetime import datetime, timedelta, timezone
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -11942,15 +11555,10 @@ class AzureInventoryScanner:
             Average network in MB/s
         """
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.monitor import MonitorManagementClient
             from datetime import datetime, timedelta, timezone
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -12268,14 +11876,9 @@ class AzureInventoryScanner:
         all_lbs: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -12482,14 +12085,9 @@ class AzureInventoryScanner:
         all_app_gateways: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             app_gateways = list(network_client.application_gateways.list_all())
@@ -12733,14 +12331,9 @@ class AzureInventoryScanner:
         all_storage_accounts: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.storage import StorageManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             storage_client = StorageManagementClient(credential, self.subscription_id)
             storage_accounts = list(storage_client.storage_accounts.list())
@@ -12972,14 +12565,9 @@ class AzureInventoryScanner:
         all_expressroute: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             expressroute_circuits = list(network_client.express_route_circuits.list_all())
@@ -13233,15 +12821,10 @@ class AzureInventoryScanner:
         all_snapshots: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.compute import ComputeManagementClient
             from datetime import datetime, timezone
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             snapshots = list(compute_client.snapshots.list())
@@ -13469,14 +13052,9 @@ class AzureInventoryScanner:
         all_nat_gateways: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             nat_gateways = list(network_client.nat_gateways.list_all())
@@ -13702,14 +13280,9 @@ class AzureInventoryScanner:
         all_sql_databases: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.sql import SqlManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             sql_client = SqlManagementClient(credential, self.subscription_id)
 
@@ -13981,14 +13554,9 @@ class AzureInventoryScanner:
         all_aks_clusters: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.containerservice import ContainerServiceClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             aks_client = ContainerServiceClient(credential, self.subscription_id)
             clusters = list(aks_client.managed_clusters.list())
@@ -14226,14 +13794,9 @@ class AzureInventoryScanner:
         all_function_apps: list[AllCloudResourceData] = []
 
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.web import WebSiteManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
 
             web_client = WebSiteManagementClient(credential, self.subscription_id)
 
@@ -23388,11 +22951,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Synapse client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             synapse_client = SynapseManagementClient(credential, self.subscription_id)
 
             # Iterate through workspaces
@@ -23665,11 +23224,7 @@ class AzureInventoryScanner:
 
         try:
             # Create network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -23924,11 +23479,7 @@ class AzureInventoryScanner:
 
         try:
             # Create network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -24175,11 +23726,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Front Door client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             frontdoor_client = FrontDoorManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -24430,11 +23977,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Container Registry client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             acr_client = ContainerRegistryManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -24694,11 +24237,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Service Bus client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             sb_client = ServiceBusManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -24848,11 +24387,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Service Bus client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             sb_client = ServiceBusManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -25186,11 +24721,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Event Grid client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             eventgrid_client = EventGridManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -25446,11 +24977,7 @@ class AzureInventoryScanner:
 
         try:
             # Create Key Vault client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.provider.azure_credential()
             kv_client = KeyVaultManagementClient(credential, self.subscription_id)
 
             # Get all resource groups
@@ -28779,6 +28306,10 @@ class AzureInventoryScanner:
         Returns:
             List of ALL ARM deployments as AllCloudResourceData objects
         """
+        # Deployment parameters and outputs can hold secrets: the role excludes them.
+        if self.provider.is_blocked("deployment_history"):
+            return []
+
         logger.info("inventory.scanning_arm_deployments", region=region)
 
         try:

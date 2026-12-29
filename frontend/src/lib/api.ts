@@ -4,6 +4,8 @@
 
 import type {
   AWSRoleConnectionStart,
+  AWSRoleUpdate,
+  AzureConnectionStart,
   AuthTokens,
   CloudAccount,
   CloudAccountCreate,
@@ -355,6 +357,32 @@ export const accountsAPI = {
       method: "POST",
       body: roleArn ? JSON.stringify({ role_arn: roleArn }) : undefined,
     });
+  },
+
+  async awsRoleUpdate(id: string): Promise<AWSRoleUpdate> {
+    return fetchAPI<AWSRoleUpdate>(`/api/v1/accounts/${id}/aws/role/update`);
+  },
+
+  async startAzure(data: {
+    subscription_id: string;
+    account_name: string;
+    regions?: string[];
+  }): Promise<AzureConnectionStart> {
+    return fetchAPI<AzureConnectionStart>("/api/v1/accounts/azure/app", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async sendAzureConsent(data: { tenant: string; state: string }): Promise<AzureConnectionStart> {
+    return fetchAPI<AzureConnectionStart>("/api/v1/accounts/azure/consent", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async verifyAzure(id: string): Promise<CloudAccount> {
+    return fetchAPI<CloudAccount>(`/api/v1/accounts/${id}/azure/verify`, { method: "POST" });
   },
 
   async validateCredentials(data: CloudAccountCreate): Promise<{
@@ -805,6 +833,11 @@ export const findingsAPI = {
   ): Promise<import("@/types/actions").ActionPage> {
     const account = cloudAccountId ? `&cloud_account_id=${cloudAccountId}` : "";
     return fetchAPI(`/api/v1/actions?limit=${limit}&offset=${offset}${account}`);
+  },
+
+  /** One health score per week (V1-02). Free plans only get the latest one. */
+  async scoreHistory(): Promise<import("@/types/scoreHistory").ScoreHistory> {
+    return fetchAPI("/api/v1/health-score/history");
   },
 
   async listFindings(

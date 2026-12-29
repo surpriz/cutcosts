@@ -66,7 +66,11 @@ async def _seed(db: AsyncSession, **options: Any) -> Organization:
 
 
 async def _demo_account(db: AsyncSession) -> CloudAccount:
-    return (await db.execute(select(CloudAccount).where(CloudAccount.is_demo))).scalar_one()
+    return (
+        await db.execute(
+            select(CloudAccount).where(CloudAccount.is_demo, CloudAccount.provider == "aws")
+        )
+    ).scalar_one()
 
 
 async def _real_customer(db: AsyncSession) -> Tenant:
@@ -104,21 +108,33 @@ async def test_every_row_of_the_script_is_flagged(db_session: AsyncSession) -> N
     assert {"delete", "optimize", "secure"} <= {f.action_type for f in findings}
     assert [f.control_id for f in findings if f.status == "resolved"] == ["AWS-15"]
     # The scan screen and the priority actions must tell the same amount.
-    latest = await db_session.scalar(
-        select(Scan.estimated_monthly_waste).order_by(Scan.created_at.desc()).limit(1)
-    )
-    possible = sum(f.monthly_saving for f in findings if f.status == "open")
-    assert possible == Decimal(str(latest))
+    accounts = (await db_session.execute(select(CloudAccount))).scalars().all()
+    assert {(a.provider, a.billing_currency) for a in accounts} == {
+        ("aws", "USD"),
+        ("azure", "EUR"),
+    }
+    for account in accounts:
+        latest = await db_session.scalar(
+            select(Scan.estimated_monthly_waste)
+            .where(Scan.cloud_account_id == account.id)
+            .order_by(Scan.created_at.desc())
+            .limit(1)
+        )
+        mine = [f for f in findings if f.cloud_account_id == account.id]
+        assert {f.currency for f in mine} == {account.billing_currency}
+        possible = sum(f.monthly_saving for f in mine if f.status == "open")
+        assert possible == Decimal(str(latest))
     score = (await db_session.execute(select(HealthScore))).scalar_one()
     assert 0 < score.score < 100 and score.partial is False
 
 
 async def test_account_holds_nothing_to_connect_with(db_session: AsyncSession) -> None:
     await _seed(db_session)
-    account = await _demo_account(db_session)
-    assert account.credentials_encrypted is None
-    assert account.role_arn is None and account.external_id is None
-    assert account.scheduled_scan_enabled is False
+    for account in (await db_session.execute(select(CloudAccount))).scalars().all():
+        assert account.credentials_encrypted is None
+        assert account.role_arn is None and account.external_id is None
+        assert account.azure_tenant_id is None and account.azure_principal_id is None
+        assert account.scheduled_scan_enabled is False
 
 
 # --- no demo data without the flag, no real data under it -------------------
@@ -132,7 +148,9 @@ async def test_database_refuses_a_flag_that_differs_from_the_organization(
     await _seed(db_session)
     account = (
         await db_session.execute(
-            select(CloudAccount).where(CloudAccount.is_demo.is_(demo_organization))
+            select(CloudAccount).where(
+                CloudAccount.is_demo.is_(demo_organization), CloudAccount.provider == "aws"
+            )
         )
     ).scalar_one()
     finding = (
@@ -348,6 +366,8 @@ async def test_demo_screens_show_the_demo_and_keep_the_paywall(
     body = (await async_client.get("/api/v1/actions")).json()
     assert body["total"] > 3 and body["health_score"] is not None
     assert body["redacted"] is not paid
+    if paid:
+        assert {i["finding"]["provider"] for i in body["items"]} == {"aws", "azure"}
     identifier = body["items"][0]["finding"]["resource_identifier"]
     assert (identifier != MASKED_IDENTIFIER) is paid
     # The volume both unattached and unencrypted: one action closes the flaw too.

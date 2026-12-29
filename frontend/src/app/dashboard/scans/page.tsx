@@ -5,6 +5,7 @@ import { useAccountStore } from "@/stores/useAccountStore";
 import { useScanStore } from "@/stores/useScanStore";
 import { ScanProgressModal } from "@/components/dashboard/ScanProgressModal";
 import { NoWasteNotice } from "@/components/scans/NoWasteNotice";
+import { apiDate } from "@/lib/dates";
 import { ScanIssueNotice } from "@/components/scans/ScanIssueNotice";
 import { scansAPI } from "@/lib/api";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
@@ -178,11 +179,13 @@ export default function ScansPage() {
     }
   };
 
+  const tDelete = useTranslations("deleteScans");
+
   const handleDeleteAll = async () => {
     const confirmed = await showDestructiveConfirm({
-      title: "Delete All Scans",
-      message: "Are you sure you want to delete all scans? This action is irreversible.",
-      confirmText: "Delete All",
+      title: tDelete("title"),
+      message: tDelete("message"),
+      confirmText: tDelete("confirm"),
     });
 
     if (!confirmed) {
@@ -581,8 +584,8 @@ function ScanRow({ scan, onViewProgress }: any) {
           </div>
           <div className="w-32 text-right text-gray-500">
             {scan.completed_at
-              ? new Date(scan.completed_at).toLocaleString()
-              : new Date(scan.created_at).toLocaleString()}
+              ? apiDate(scan.completed_at).toLocaleString()
+              : apiDate(scan.created_at).toLocaleString()}
           </div>
 
           {/* View Progress Button for in_progress scans */}

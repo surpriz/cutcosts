@@ -1,6 +1,7 @@
 """CRUD operations for all cloud resources (inventory mode)."""
 
 import uuid
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, func, select
@@ -30,6 +31,34 @@ def _in_latest_inventory(cloud_account_id: uuid.UUID) -> ColumnElement[bool]:
     return and_(
         AllCloudResource.cloud_account_id == cloud_account_id,
         AllCloudResource.scan_id == latest_scan_id,
+    )
+
+
+# A worker that died never writes its duration: stop waiting after this long.
+INVENTORY_TIMEOUT = timedelta(hours=1)
+
+
+async def is_inventory_pending(
+    db: AsyncSession, cloud_account_id: uuid.UUID, now: datetime | None = None
+) -> bool:
+    """Whether the last scan is still listing the resources of the account.
+
+    The inventory runs after the scan is shown as completed. The worker stores
+    its duration once everything is done.
+    """
+    scan = (
+        await db.execute(
+            select(Scan)
+            .where(Scan.cloud_account_id == cloud_account_id)
+            .order_by(Scan.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return (
+        scan is not None
+        and scan.status != "failed"
+        and scan.duration_seconds is None
+        and scan.created_at > (now or datetime.utcnow()) - INVENTORY_TIMEOUT
     )
 
 

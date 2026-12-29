@@ -4,7 +4,9 @@ from app.checks.aws.audit_logs import CloudTrailDisabledCheck, GuardDutyDisabled
 from app.checks.aws.commitments import MissingCommitmentCheck
 from app.checks.aws.common import AwsCheck
 from app.checks.aws.dangling_dns import DanglingDnsRecord
+from app.checks.aws.eks_spot import NonProductionNodesOnDemandCheck
 from app.checks.aws.encryption import UnencryptedStorageCheck
+from app.checks.aws.fargate import OversizedFargateServiceCheck
 from app.checks.aws.iam import ConsoleUserWithoutMfaCheck, RootAccountCheck, StaleAccessKeyCheck
 from app.checks.aws.rds_public import PublicRdsInstance
 from app.checks.aws.s3_public import PublicS3Bucket
@@ -34,7 +36,11 @@ POSTURE_CHECKS: tuple[type[AwsCheck], ...] = (
 )
 
 # The other waste controls (AWS-14 to AWS-19) come from the legacy scanner.
-COST_CHECKS: tuple[type[AwsCheck], ...] = (MissingCommitmentCheck,)
+COST_CHECKS: tuple[type[AwsCheck], ...] = (
+    MissingCommitmentCheck,
+    OversizedFargateServiceCheck,
+    NonProductionNodesOnDemandCheck,
+)
 
 AWS_CHECKS: tuple[type[AwsCheck], ...] = EXPOSURE_CHECKS + POSTURE_CHECKS + COST_CHECKS
 

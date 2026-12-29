@@ -320,6 +320,20 @@ sleep 10
 print_step "Application des migrations de base de données..."
 docker compose -f "$COMPOSE_FILE" run --rm "$BACKEND_SERVICE" alembic upgrade head
 
+# Let the worker finish its scans while the current version still serves the
+# site: replacing it kills them. New scans wait in the queue meanwhile.
+# Before "exec" was added to its command, the worker never received the signal
+# and waiting was useless: such a container only gets the usual 10 seconds.
+WORKER_CONTAINER=$(docker compose -f "$COMPOSE_FILE" ps -q celery_worker || true)
+if [ -n "$WORKER_CONTAINER" ]; then
+    WORKER_GRACE=600
+    if ! docker inspect -f '{{join .Config.Cmd " "}}' "$WORKER_CONTAINER" | grep -q "exec celery"; then
+        WORKER_GRACE=10
+    fi
+    print_step "Fin des scans en cours (au plus ${WORKER_GRACE}s)..."
+    docker compose -f "$COMPOSE_FILE" stop -t "$WORKER_GRACE" celery_worker
+fi
+
 # Start new containers with updated images
 print_step "Démarrage de tous les services avec les nouvelles images..."
 docker compose -f "$COMPOSE_FILE" up -d

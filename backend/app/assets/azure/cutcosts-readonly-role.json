@@ -1,0 +1,153 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "CutCosts read-only access. Creates one custom role and assigns it to the CutCosts application on this subscription. Configuration, metrics and costs only: no write action, no data action, no key. Delete the role assignment at any time to revoke access."
+  },
+  "parameters": {
+    "principalId": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "metadata": {
+        "description": "Filled in by CutCosts, do not change. Object ID of the CutCosts enterprise application in your tenant."
+      }
+    },
+    "connectionCode": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 64,
+      "metadata": {
+        "description": "Filled in by CutCosts, do not change. Ties this subscription to your CutCosts account."
+      }
+    },
+    "roleId": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "metadata": {
+        "description": "Filled in by CutCosts, do not change. Identifier of the custom role."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Authorization/roleDefinitions",
+      "apiVersion": "2022-04-01",
+      "name": "[parameters('roleId')]",
+      "properties": {
+        "roleName": "[format('CutCosts Read Only ({0})', substring(parameters('roleId'), 0, 8))]",
+        "description": "Read-only access for CutCosts: configuration, metrics and costs. Excludes logs, container images, keys, scripts and deployment values.",
+        "type": "CustomRole",
+        "permissions": [
+          {
+            "actions": [
+              "*/read"
+            ],
+            "notActions": [
+              "Microsoft.OperationalInsights/workspaces/query/read",
+              "Microsoft.OperationalInsights/workspaces/query/*/read",
+              "Microsoft.OperationalInsights/workspaces/tables/query/read",
+              "Microsoft.Insights/Logs/Read",
+              "Microsoft.Insights/Logs/*/Read",
+              "Microsoft.Insights/Components/Query/Read",
+              "Microsoft.Insights/Snapshots/Read",
+              "Microsoft.ContainerInstance/containerGroups/containers/logs/read",
+              "Microsoft.Web/sites/deployments/log/read",
+              "Microsoft.Web/sites/slots/deployments/log/read",
+              "Microsoft.Web/sites/instances/extensions/log/read",
+              "Microsoft.DBforPostgreSQL/flexibleServers/logFiles/read",
+              "Microsoft.DBforMySQL/flexibleServers/logFiles/read",
+              "Microsoft.DBforMySQL/servers/logFiles/read",
+              "Microsoft.DBforMariaDB/servers/logFiles/read",
+              "Microsoft.DBforPostgreSQL/flexibleServers/queryTexts/read",
+              "Microsoft.Sql/servers/databases/queryStore/queryTexts/read",
+              "Microsoft.Sql/servers/databases/dataWarehouseQueries/read",
+              "Microsoft.Sql/servers/databases/dataWarehouseQueries/*/read",
+              "Microsoft.ADHybridHealthService/logs/contents/read",
+              "Microsoft.OperationalInsights/workspaces/sharedKeys/read",
+              "Microsoft.OperationalInsights/workspaces/listKeys/read",
+              "Microsoft.Insights/Components/ApiKeys/Read",
+              "Microsoft.Insights/Components/GetToken/Read",
+              "Microsoft.Insights/Webtests/GetToken/Read",
+              "Microsoft.Insights/generateLiveToken/Read",
+              "Microsoft.Web/sites/config/appsettings/read",
+              "Microsoft.Web/sites/slots/config/appsettings/read",
+              "Microsoft.Web/sites/config/web/appsettings/read",
+              "Microsoft.Web/sites/config/web/connectionstrings/read",
+              "Microsoft.Web/sites/slots/config/web/connectionstrings/read",
+              "Microsoft.Web/sites/publishxml/read",
+              "Microsoft.Web/publishingusers/read",
+              "Microsoft.Web/sites/functions/token/read",
+              "Microsoft.Web/sites/hostruntime/*/read",
+              "Microsoft.Network/connections/sharedKey/read",
+              "Microsoft.Network/vpnGateways/vpnConnections/vpnLinkConnections/sharedKeys/read",
+              "Microsoft.Network/vpnGateways/vpnConnections/vpnLinkConnections/sharedKeys/*/read",
+              "Microsoft.Network/trafficManagerUserMetricsKeys/read",
+              "Microsoft.MachineLearningServices/workspaces/listNotebookAccessToken/read",
+              "Microsoft.MachineLearningServices/workspaces/listNotebookKeys/read",
+              "Microsoft.MachineLearningServices/workspaces/metadata/secrets/read",
+              "Microsoft.RecoveryServices/Vaults/vaultTokens/read",
+              "Microsoft.Logic/workflows/accessKeys/read",
+              "Microsoft.ApiManagement/service/namedValues/read",
+              "Microsoft.ApiManagement/service/workspaces/namedValues/read",
+              "Microsoft.ApiManagement/service/tenants/keys/read",
+              "Microsoft.ApiManagement/service/users/keys/read",
+              "Microsoft.DevTestLab/labs/secrets/read",
+              "Microsoft.DevTestLab/labs/users/secrets/read",
+              "Microsoft.Automation/automationAccounts/variables/read",
+              "Microsoft.ADHybridHealthService/addsservices/servicemembers/credentials/read",
+              "Microsoft.ADHybridHealthService/services/servicemembers/credentials/read",
+              "Microsoft.IoTFirmwareDefense/workspaces/firmwares/cryptoKeys/read",
+              "Microsoft.IoTFirmwareDefense/workspaces/firmwares/passwordHashes/read",
+              "Microsoft.Resources/deployments/read",
+              "Microsoft.Resources/deployments/*/read",
+              "Microsoft.Resources/subscriptions/resourceGroups/deployments/read",
+              "Microsoft.Resources/subscriptions/resourceGroups/deployments/*/read",
+              "Microsoft.Resources/deploymentStacks/read",
+              "Microsoft.Resources/deploymentStacksWhatIfResults/read",
+              "Microsoft.ContainerRegistry/registries/pull/read",
+              "Microsoft.Automation/automationAccounts/runbooks/content/read",
+              "Microsoft.Automation/automationAccounts/configurations/content/read",
+              "Microsoft.Automation/automationAccounts/nodes/reports/content/read",
+              "Microsoft.Automation/automationAccounts/jobs/output/read",
+              "Microsoft.Automation/automationAccounts/jobs/streams/read",
+              "Microsoft.Automation/automationAccounts/watchers/streams/read",
+              "Microsoft.Automation/automationAccounts/sourceControls/sourceControlSyncJobs/streams/read",
+              "Microsoft.Resources/deploymentScripts/read",
+              "Microsoft.Resources/deploymentScripts/logs/read",
+              "Microsoft.ApiManagement/service/contentTypes/contentItems/read",
+              "Microsoft.ApiManagement/service/apiKeys/read",
+              "Microsoft.ApiManagement/aigateways/apiKeys/read",
+              "Microsoft.Confluent/organizations/apiKeys/read",
+              "NGINX.NGINXPLUS/nginxDeployments/apiKeys/Read",
+              "Microsoft.Web/sites/instances/logs/read",
+              "Microsoft.Sql/servers/databases/syncGroups/logs/read",
+              "Microsoft.ADHybridHealthService/reports/badpassworduseridipfrequency/read"
+            ],
+            "dataActions": [],
+            "notDataActions": []
+          }
+        ],
+        "assignableScopes": [
+          "[subscription().id]"
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(subscription().id, parameters('principalId'), parameters('roleId'))]",
+      "dependsOn": [
+        "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('roleId'))]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('roleId'))]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "ServicePrincipal",
+        "description": "[format('CutCosts connection {0}', parameters('connectionCode'))]"
+      }
+    }
+  ],
+  "outputs": {}
+}

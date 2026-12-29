@@ -16,6 +16,7 @@ class IacSnippets(BaseModel):
 
     terraform: str | None = None
     cloudformation: str | None = None
+    bicep: str | None = None
     pulumi: str | None = None
 
 

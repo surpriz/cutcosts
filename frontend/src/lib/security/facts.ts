@@ -5,6 +5,7 @@
  * infrastructure has changed first, never the other way round.
  */
 import awsRolePermissions from "./aws-role-permissions.json";
+import azureRolePermissions from "./azure-role-permissions.json";
 
 /**
  * Permissions of the read-only role CutCosts assumes in a customer AWS account
@@ -15,6 +16,17 @@ export const AWS_ROLE = {
   managedPolicies: awsRolePermissions.managedPolicies,
   allow: awsRolePermissions.allow,
   deny: awsRolePermissions.deny,
+} as const;
+
+/**
+ * Permissions of the custom role CutCosts gets on a customer subscription
+ * (V1-10). Generated from backend/app/assets/azure/cutcosts-readonly-role.json:
+ * change the template, then run backend/scripts/sync_azure_role_permissions.py.
+ */
+export const AZURE_ROLE = {
+  actions: azureRolePermissions.actions,
+  notActions: azureRolePermissions.notActions,
+  dataActions: azureRolePermissions.dataActions as string[],
 } as const;
 
 /** Actions grouped by AWS service prefix (`ec2`, `s3`…), in their original order. */

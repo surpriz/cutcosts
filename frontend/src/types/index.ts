@@ -55,7 +55,7 @@ export interface CloudAccount {
   provider: "aws" | "azure" | "gcp" | "microsoft365";
   account_name: string;
   account_identifier: string;
-  connection_method?: "legacy_keys" | "role";
+  connection_method?: "legacy_keys" | "role" | "app_consent";
   connection_status?: "pending" | "connected" | "error";
   role_arn?: string | null;
   regions: string[] | null;
@@ -72,6 +72,13 @@ export interface CloudAccount {
   updated_at: string;
 }
 
+/** How to bring the role of a connected account up to date. */
+export interface AWSRoleUpdate {
+  console_url: string;
+  template_url: string;
+  stack_name: string;
+}
+
 export interface AWSRoleConnectionStart {
   account: CloudAccount;
   external_id: string;
@@ -79,6 +86,14 @@ export interface AWSRoleConnectionStart {
   template_url: string | null;
   cutcosts_principal_arn: string | null;
   role_name: string;
+}
+
+/** Next step of a pending Azure connection. */
+export interface AzureConnectionStart {
+  account: CloudAccount;
+  consent_url: string;
+  /** Null until the customer has accepted the CutCosts application. */
+  deploy_url: string | null;
 }
 
 export interface CloudAccountCreate {
@@ -674,6 +689,10 @@ export interface InventoryStats {
   potential_monthly_savings: number;
   potential_annual_savings: number;
   high_cost_resources: number;
+  /** The last scan is still listing resources. */
+  inventory_pending: boolean;
+  /** Last closed month as AWS billed it, before tax. */
+  last_bill: { month: string; amount: string; currency: string } | null;
 }
 
 export interface CostBreakdown {

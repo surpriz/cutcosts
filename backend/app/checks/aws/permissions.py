@@ -39,6 +39,13 @@ MANAGED_POLICY_GRANTS: dict[str, tuple[str, ...]] = {
         "cloudtrail:GetEventSelectors",
         "guardduty:Get*",
         "guardduty:List*",
+        "ecs:Describe*",
+        "ecs:List*",
+        "application-autoscaling:Describe*",
+        "eks:DescribeCluster",
+        "eks:DescribeNodeGroup",
+        "eks:ListClusters",
+        "eks:ListNodeGroups",
     ),
     "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess": (
         "s3:ListAllMyBuckets",
@@ -55,6 +62,7 @@ MANAGED_POLICY_GRANTS: dict[str, tuple[str, ...]] = {
 
 # Not in either managed policy: the template grants them explicitly.
 EXPLICIT_GRANTS: tuple[str, ...] = (
+    "ce:GetCostAndUsage",
     "pricing:GetProducts",
     "cloudwatch:GetMetricStatistics",
     "ce:GetSavingsPlansPurchaseRecommendation",

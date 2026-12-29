@@ -2,7 +2,7 @@
 
 The formula and every weight live in ``app/domain/scoring.py``. This module
 gathers what the formula needs: the active findings of the client's AWS
-accounts, their savings in euros, and the bills of those same accounts.
+and Azure accounts, their savings in euros, and the bills of those same accounts.
 """
 
 import uuid
@@ -28,16 +28,22 @@ from app.models.cloud_bill import CloudBill
 from app.models.finding import Finding, HealthScore
 from app.models.organization import ManagedClient
 from app.models.scan import Scan, ScanStatus, ScanType
-from app.services.cloud_bills import last_closed_month, refresh_aws_bill
+from app.services.cloud_bills import last_closed_month, refresh_bill
 from app.services.organizations import get_default_client
 
 logger = structlog.get_logger(__name__)
 
+SCORED_PROVIDERS = ("aws", "azure")
+# Start of the note a scan carries for the legacy checks CutCosts never runs on
+# purpose. None of them writes a finding: the score lacks nothing.
+LEFT_OUT_ON_PURPOSE = "Not checked, because it would need keys or access to your data"
+
 
 def _scored_accounts(client: ManagedClient) -> Select[tuple[uuid.UUID]]:
-    """AWS accounts behind the score: active and connected at least once.
+    """Accounts behind the score: active and connected at least once.
 
-    Only AWS writes findings so far; an Azure bill would dilute the waste.
+    Only the clouds whose checks write findings: the bill of another one would
+    dilute the waste.
     """
     of_client = CloudAccount.client_id == client.id
     if client.is_default:
@@ -45,7 +51,7 @@ def _scored_accounts(client: ManagedClient) -> Select[tuple[uuid.UUID]]:
     return select(CloudAccount.id).where(
         CloudAccount.organization_id == client.organization_id,
         of_client,
-        CloudAccount.provider == "aws",
+        CloudAccount.provider.in_(SCORED_PROVIDERS),
         CloudAccount.is_active.is_(True),
         CloudAccount.connection_status != ConnectionStatus.PENDING.value,
     )
@@ -79,8 +85,13 @@ async def _monthly_bill(
     return total
 
 
-async def _some_check_missing(db: AsyncSession, client: ManagedClient) -> bool:
-    """Whether the last finished scan of one of the accounts left a check out."""
+async def _some_check_missing(
+    db: AsyncSession, client: ManagedClient, being_scanned: uuid.UUID | None
+) -> bool:
+    """Whether the last finished scan of one of the accounts left a check out.
+
+    ``being_scanned``: its last finished scan is the one before, already outdated.
+    """
     rows = await db.execute(
         select(Scan.cloud_account_id, Scan.error_message)
         .where(
@@ -91,7 +102,9 @@ async def _some_check_missing(db: AsyncSession, client: ManagedClient) -> bool:
         .order_by(Scan.created_at)
     )
     latest = dict(rows.tuples().all())  # oldest first: the last one wins
-    return any(latest.values())
+    if being_scanned is not None:
+        latest.pop(being_scanned, None)
+    return any(m and not m.startswith(LEFT_OUT_ON_PURPOSE) for m in latest.values())
 
 
 async def store_health_score(
@@ -101,6 +114,7 @@ async def store_health_score(
     now: datetime | None = None,
     *,
     checks_incomplete: bool = False,
+    being_scanned: uuid.UUID | None = None,
 ) -> HealthScore:
     """Compute the score of the day and create or replace its row. Flushes.
 
@@ -146,7 +160,9 @@ async def store_health_score(
     row.risk_penalty = computed.risk_penalty
     row.waste_penalty = computed.waste_penalty
     row.partial = computed.partial
-    row.checks_incomplete = checks_incomplete or await _some_check_missing(db, client)
+    row.checks_incomplete = checks_incomplete or await _some_check_missing(
+        db, client, being_scanned
+    )
     await db.flush()
     return row
 
@@ -165,22 +181,31 @@ async def refresh_health_score_safely(
     fx: FxRates,
     scan_complete: bool,
     scan_usable: bool = True,
+    scan_running: bool = False,
     now: datetime | None = None,
 ) -> HealthScore | None:
     """Read the bill, store the score, commit. Never breaks the scan.
 
     One refused check must not freeze the score: it is stored and flagged. A scan
     that is not usable (no check ran) proves nothing: the previous score stays.
+    ``scan_running``: called before the scan is marked finished.
     """
     if not scan_usable:
         logger.info("health_score.skipped_unusable_scan", cloud_account_id=str(account.id))
         return None
     try:
         async with db.begin_nested():
-            await refresh_aws_bill(db, account, session, now)
+            await refresh_bill(db, account, session, now)
             client = await _client_of(db, account)
             row = (
-                await store_health_score(db, client, fx, now, checks_incomplete=not scan_complete)
+                await store_health_score(
+                    db,
+                    client,
+                    fx,
+                    now,
+                    checks_incomplete=not scan_complete,
+                    being_scanned=account.id if scan_running else None,
+                )
                 if client
                 else None
             )

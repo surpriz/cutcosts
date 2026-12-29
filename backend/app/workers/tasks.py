@@ -1,11 +1,15 @@
 """Celery background tasks for cloud resource scanning."""
 
 import asyncio
+import inspect
 import json
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from functools import wraps
 from typing import Any
 
+from celery.signals import worker_init, worker_ready
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
@@ -25,20 +29,23 @@ from app.domain.scan_timing import ScanTimer
 from app.providers.aws import AWSProvider
 from app.providers.aws_session import build_aws_session
 from app.providers.azure import AzureProvider
+from app.providers.azure_session import AzureAccessRefusedError, azure_provider_args
 from app.providers.gcp import GCPProvider
 from app.providers.microsoft365 import Microsoft365Provider
+from app.services import audit
 from app.services.email_service import send_scan_summary_email
 from app.services.findings_sync import (
     legacy_sources_complete,
     sync_aws_legacy_findings_safely,
 )
 from app.services.fx_rates import current_fx_rates
-from app.services.health_score import refresh_health_score_safely
+from app.services.health_score import LEFT_OUT_ON_PURPOSE, refresh_health_score_safely
 from app.services.ml_data_collector import (
     aggregate_monthly_cost_trends,
     collect_ml_training_data,
 )
 from app.services.pricing_service import PricingService, ScanPrices
+from app.services.aws_inventory import collect_aws_inventory
 from app.services.inventory_scanner import AWSInventoryScanner, AzureInventoryScanner
 from app.workers.celery_app import celery_app
 from app.models.all_cloud_resource import AllCloudResource
@@ -139,6 +146,118 @@ async def _store_timings_safely(scan_id: str, timer: ScanTimer) -> None:
         )
 
 
+PROVIDER_LABELS = {"aws": "AWS", "azure": "Azure"}
+
+# What a scan says about the Azure checks it leaves out on purpose.
+AZURE_BLOCKED_CHECKS = {
+    "aks_workloads": "AKS workloads",
+    "file_shares": "file shares",
+    "function_app_settings": "function app activity",
+    "storage_accounts": "activity of storage accounts",
+}
+
+
+def _blocked_checks_note(provider: AzureProvider) -> str | None:
+    """Same place as a failed AWS control: the scan is not presented as clean."""
+    names = [AZURE_BLOCKED_CHECKS.get(name, name) for name in sorted(provider.blocked_checks)]
+    if not names:
+        return None
+    return f"{LEFT_OUT_ON_PURPOSE}: {', '.join(names)}."
+
+
+class AzureScanProgress:
+    """Report every Azure check, not only the change of region.
+
+    A region runs more than a hundred checks one after the other: without this,
+    the screen stays at 0% for minutes and the scan looks stuck. The controls
+    run before the regions and take the first part of the bar.
+    """
+
+    MIN_SECONDS_BETWEEN_REPORTS = 1.0
+    CONTROLS_SHARE = 20
+
+    def __init__(
+        self,
+        task: Any,
+        provider: AzureProvider,
+        regions: int,
+        timer: ScanTimer,
+        findings_found: int = 0,
+    ) -> None:
+        self._findings_found = findings_found
+        self._task = task
+        self._timer = timer
+        self._regions = regions
+        self._region = ""
+        self._index = 0
+        self._done = 0
+        self._found = 0
+        self._last_report = float("-inf")
+        names = [
+            name
+            for name in dir(provider)
+            if name.startswith("scan_")
+            and name != "scan_all_resources"
+            and inspect.iscoroutinefunction(getattr(provider, name))
+        ]
+        self._expected = max(1, len(names))
+        for name in names:
+            setattr(provider, name, self._counted(getattr(provider, name)))
+
+    def _counted(self, check: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+        @wraps(check)
+        async def counted(*args: Any, **kwargs: Any) -> Any:
+            result = await check(*args, **kwargs)
+            self._done += 1
+            self._report()
+            return result
+
+        return counted
+
+    def start_region(self, index: int, region: str, found: int) -> None:
+        self._index, self._region, self._found, self._done = index, region, found, 0
+        self._report(force=True)
+
+    def _report(self, force: bool = False) -> None:
+        elapsed = self._timer.elapsed
+        if not force and elapsed - self._last_report < self.MIN_SECONDS_BETWEEN_REPORTS:
+            return
+        self._last_report = elapsed
+        # Later regions run fewer checks: they end early, never late.
+        in_region = min(self._done / self._expected, 1.0)
+        self._task.update_state(
+            state="PROGRESS",
+            meta={
+                "current": self._index + 1,
+                "total": self._regions,
+                "percent": self.CONTROLS_SHARE
+                + int((self._index + in_region) / self._regions * (95 - self.CONTROLS_SHARE)),
+                "current_step": f"{self._region}: {self._done} checks done",
+                "region": self._region,
+                "resources_found": self._found,
+                "findings_found": self._findings_found,
+                "elapsed_seconds": int(elapsed),
+            },
+        )
+
+
+async def _mark_access_refused(
+    db: AsyncSession, account: CloudAccount, error: AzureAccessRefusedError
+) -> None:
+    """The customer removed the role, or it never was theirs: say so on the account."""
+    account.connection_status = ConnectionStatus.ERROR.value
+    account.scheduled_scan_enabled = False
+    await audit.record(
+        db,
+        organization_id=account.organization_id,
+        actor=audit.SCAN_ACTOR,
+        action=audit.ACCOUNT_VERIFICATION_FAILED,
+        target=str(account.id),
+        details={"provider": account.provider, "reason": str(error)},
+    )
+    await db.commit()
+
+
 async def _run_scan(
     task: Any, scan_id: str, cloud_account_id: str, timer: ScanTimer
 ) -> dict[str, Any]:
@@ -192,16 +311,16 @@ async def _run_scan(
                 await db.commit()
                 return {"error": scan.error_message}
 
-            # AWS reaches the account through its session factory (role or
-            # legacy keys). The other providers still use stored secrets.
+            # AWS and Azure reach the account through their session factory. The
+            # other providers still use stored secrets.
             credentials: dict[str, Any] = {}
-            if account.provider != "aws":
+            if account.provider not in ("aws", "azure"):
                 credentials = json.loads(
                     credential_encryption.decrypt(account.credentials_encrypted)
                 )
             elif account.connection_status != ConnectionStatus.CONNECTED.value:
                 scan.status = ScanStatus.FAILED.value
-                scan.error_message = "AWS account is not connected yet"
+                scan.error_message = f"{PROVIDER_LABELS[account.provider]} account is not connected"
                 scan.completed_at = utcnow()
                 await db.commit()
                 return {"error": scan.error_message}
@@ -451,10 +570,6 @@ async def _run_scan(
                         regions=regions_to_scan,
                     )
 
-                    # The inventory feeds no finding and still covers three
-                    # regions only: it must not keep the worker busy for long.
-                    inventory_regions = regions_to_scan[:3]
-
                     # Create inventory scanner with user_id and db for detection rules
                     inventory_scanner = AWSInventoryScanner(
                         provider=provider,
@@ -467,351 +582,9 @@ async def _run_scan(
                     # Load user's detection rules
                     await inventory_scanner._load_detection_rules()
 
-                    all_inventory_resources = []
-
-                    # Scan all regions for complete inventory
-                    # NOTE: Only calling implemented methods in AWSInventoryScanner
-                    # Future methods will be added as they are implemented
-                    for i, region in enumerate(inventory_regions):
-                        logger.info(
-                            "inventory.scan_region_start",
-                            region=region,
-                            progress=f"{i+1}/{len(inventory_regions)}",
-                        )
-
-                        # Scan EC2 instances (all)
-                        ec2_resources = await inventory_scanner.scan_ec2_instances(region)
-                        all_inventory_resources.extend(ec2_resources)
-                        logger.info(
-                            "inventory.ec2_scanned",
-                            region=region,
-                            ec2_count=len(ec2_resources),
-                        )
-
-                        # Scan EBS volumes (all)
-                        ebs_resources = await inventory_scanner.scan_ebs_volumes(region)
-                        all_inventory_resources.extend(ebs_resources)
-                        logger.info(
-                            "inventory.ebs_scanned",
-                            region=region,
-                            ebs_count=len(ebs_resources),
-                        )
-
-                        # Scan Elastic IPs (all)
-                        eip_resources = await inventory_scanner.scan_elastic_ips(region)
-                        all_inventory_resources.extend(eip_resources)
-                        logger.info(
-                            "inventory.eip_scanned",
-                            region=region,
-                            eip_count=len(eip_resources),
-                        )
-
-                        # Scan AWS Load Balancers (all: ALB, NLB, GLB, CLB)
-                        lb_resources = await inventory_scanner.scan_aws_load_balancers(region)
-                        all_inventory_resources.extend(lb_resources)
-                        logger.info(
-                            "inventory.lb_scanned",
-                            region=region,
-                            lb_count=len(lb_resources),
-                        )
-
-                        # Scan EBS Snapshots (all)
-                        snapshot_resources = await inventory_scanner.scan_ebs_snapshots(region)
-                        all_inventory_resources.extend(snapshot_resources)
-                        logger.info(
-                            "inventory.snapshot_scanned",
-                            region=region,
-                            snapshot_count=len(snapshot_resources),
-                        )
-
-                        # Scan AWS NAT Gateways (all)
-                        nat_resources = await inventory_scanner.scan_aws_nat_gateways(region)
-                        all_inventory_resources.extend(nat_resources)
-                        logger.info(
-                            "inventory.nat_scanned",
-                            region=region,
-                            nat_count=len(nat_resources),
-                        )
-
-                        # Scan RDS instances (all)
-                        rds_resources = await inventory_scanner.scan_rds_instances(region)
-                        all_inventory_resources.extend(rds_resources)
-                        logger.info(
-                            "inventory.rds_scanned",
-                            region=region,
-                            rds_count=len(rds_resources),
-                        )
-
-                    # Scan S3 buckets (global, only once)
-                    if inventory_regions:
-                        s3_resources = await inventory_scanner.scan_s3_buckets()
-                        all_inventory_resources.extend(s3_resources)
-                        logger.info(
-                            "inventory.s3_scanned",
-                            s3_count=len(s3_resources),
-                        )
-
-                    # Scan EKS Clusters (all) - BATCH 2
-                    try:
-                        for region in inventory_regions:
-                            eks_resources = await inventory_scanner.scan_eks_clusters(region)
-                            all_inventory_resources.extend(eks_resources)
-                            logger.info(
-                                "inventory.eks_scanned",
-                                region=region,
-                                eks_count=len(eks_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.eks_scan_skipped", error=str(e))
-
-                    # Scan Lambda Functions (all) - BATCH 2
-                    try:
-                        for region in inventory_regions:
-                            lambda_resources = await inventory_scanner.scan_lambda_functions(region)
-                            all_inventory_resources.extend(lambda_resources)
-                            logger.info(
-                                "inventory.lambda_scanned",
-                                region=region,
-                                lambda_count=len(lambda_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.lambda_scan_skipped", error=str(e))
-
-                    # Scan DynamoDB Tables (all) - BATCH 2
-                    try:
-                        for region in inventory_regions:
-                            dynamodb_resources = await inventory_scanner.scan_dynamodb_tables(region)
-                            all_inventory_resources.extend(dynamodb_resources)
-                            logger.info(
-                                "inventory.dynamodb_scanned",
-                                region=region,
-                                dynamodb_count=len(dynamodb_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.dynamodb_scan_skipped", error=str(e))
-
-                    # Scan Fargate Tasks (all) - BATCH 2
-                    try:
-                        for region in inventory_regions:
-                            fargate_resources = await inventory_scanner.scan_fargate_tasks(region)
-                            all_inventory_resources.extend(fargate_resources)
-                            logger.info(
-                                "inventory.fargate_scanned",
-                                region=region,
-                                fargate_count=len(fargate_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.fargate_scan_skipped", error=str(e))
-
-                    # Scan ElastiCache Clusters (all) - BATCH 3
-                    try:
-                        for region in inventory_regions:
-                            elasticache_resources = await inventory_scanner.scan_elasticache_clusters(region)
-                            all_inventory_resources.extend(elasticache_resources)
-                            logger.info(
-                                "inventory.elasticache_scanned",
-                                region=region,
-                                elasticache_count=len(elasticache_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.elasticache_scan_skipped", error=str(e))
-
-                    # Scan Kinesis Streams (all) - BATCH 3
-                    try:
-                        for region in inventory_regions:
-                            kinesis_resources = await inventory_scanner.scan_kinesis_streams(region)
-                            all_inventory_resources.extend(kinesis_resources)
-                            logger.info(
-                                "inventory.kinesis_scanned",
-                                region=region,
-                                kinesis_count=len(kinesis_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.kinesis_scan_skipped", error=str(e))
-
-                    # Scan EFS File Systems (all) - BATCH 3
-                    try:
-                        for region in inventory_regions:
-                            efs_resources = await inventory_scanner.scan_efs_file_systems(region)
-                            all_inventory_resources.extend(efs_resources)
-                            logger.info(
-                                "inventory.efs_scanned",
-                                region=region,
-                                efs_count=len(efs_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.efs_scan_skipped", error=str(e))
-
-                    # Scan OpenSearch Domains (all) - BATCH 3
-                    try:
-                        for region in inventory_regions:
-                            opensearch_resources = await inventory_scanner.scan_opensearch_domains(region)
-                            all_inventory_resources.extend(opensearch_resources)
-                            logger.info(
-                                "inventory.opensearch_scanned",
-                                region=region,
-                                opensearch_count=len(opensearch_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.opensearch_scan_skipped", error=str(e))
-
-                    # Scan API Gateways (all) - BATCH 3
-                    try:
-                        for region in inventory_regions:
-                            api_gateway_resources = await inventory_scanner.scan_api_gateways(region)
-                            all_inventory_resources.extend(api_gateway_resources)
-                            logger.info(
-                                "inventory.api_gateway_scanned",
-                                region=region,
-                                api_gateway_count=len(api_gateway_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.api_gateway_scan_skipped", error=str(e))
-
-                    # Scan CloudWatch Log Groups (all) - BATCH 3
-                    try:
-                        for region in inventory_regions:
-                            cloudwatch_log_resources = await inventory_scanner.scan_cloudwatch_log_groups(region)
-                            all_inventory_resources.extend(cloudwatch_log_resources)
-                            logger.info(
-                                "inventory.cloudwatch_logs_scanned",
-                                region=region,
-                                cloudwatch_log_count=len(cloudwatch_log_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.cloudwatch_logs_scan_skipped", error=str(e))
-
-                    # Scan ECS Clusters (all) - BATCH 3
-                    try:
-                        for region in inventory_regions:
-                            ecs_cluster_resources = await inventory_scanner.scan_ecs_clusters(region)
-                            all_inventory_resources.extend(ecs_cluster_resources)
-                            logger.info(
-                                "inventory.ecs_clusters_scanned",
-                                region=region,
-                                ecs_cluster_count=len(ecs_cluster_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.ecs_clusters_scan_skipped", error=str(e))
-
-                    # Scan CloudFront Distributions (global, once) - BATCH 3
-                    try:
-                        if inventory_regions:
-                            cloudfront_resources = await inventory_scanner.scan_cloudfront_distributions()
-                            all_inventory_resources.extend(cloudfront_resources)
-                            logger.info(
-                                "inventory.cloudfront_scanned",
-                                cloudfront_count=len(cloudfront_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.cloudfront_scan_skipped", error=str(e))
-
-                    # =========================================================================
-                    # BATCH 4: Advanced Services ($561/month)
-                    # =========================================================================
-
-                    # Scan VPC Endpoints - BATCH 4
-                    try:
-                        for region in inventory_regions:
-                            vpc_endpoint_resources = await inventory_scanner.scan_vpc_endpoints(region)
-                            all_inventory_resources.extend(vpc_endpoint_resources)
-                            logger.info(
-                                "inventory.vpc_endpoints_scanned",
-                                region=region,
-                                vpc_endpoint_count=len(vpc_endpoint_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.vpc_endpoints_scan_skipped", error=str(e))
-
-                    # Scan Neptune Clusters - BATCH 4
-                    try:
-                        for region in inventory_regions:
-                            neptune_resources = await inventory_scanner.scan_neptune_clusters(region)
-                            all_inventory_resources.extend(neptune_resources)
-                            logger.info(
-                                "inventory.neptune_scanned",
-                                region=region,
-                                neptune_count=len(neptune_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.neptune_scan_skipped", error=str(e))
-
-                    # Scan MSK (Kafka) Clusters - BATCH 4
-                    try:
-                        for region in inventory_regions:
-                            msk_resources = await inventory_scanner.scan_msk_clusters(region)
-                            all_inventory_resources.extend(msk_resources)
-                            logger.info(
-                                "inventory.msk_scanned",
-                                region=region,
-                                msk_count=len(msk_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.msk_scan_skipped", error=str(e))
-
-                    # Scan Redshift Clusters - BATCH 4
-                    try:
-                        for region in inventory_regions:
-                            redshift_resources = await inventory_scanner.scan_redshift_clusters(region)
-                            all_inventory_resources.extend(redshift_resources)
-                            logger.info(
-                                "inventory.redshift_scanned",
-                                region=region,
-                                redshift_count=len(redshift_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.redshift_scan_skipped", error=str(e))
-
-                    # Scan VPN Connections - BATCH 4
-                    try:
-                        for region in inventory_regions:
-                            vpn_resources = await inventory_scanner.scan_vpn_connections(region)
-                            all_inventory_resources.extend(vpn_resources)
-                            logger.info(
-                                "inventory.vpn_connections_scanned",
-                                region=region,
-                                vpn_count=len(vpn_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.vpn_connections_scan_skipped", error=str(e))
-
-                    # Scan Transit Gateway Attachments - BATCH 4
-                    try:
-                        for region in inventory_regions:
-                            tgw_resources = await inventory_scanner.scan_transit_gateway_attachments(region)
-                            all_inventory_resources.extend(tgw_resources)
-                            logger.info(
-                                "inventory.transit_gateway_attachments_scanned",
-                                region=region,
-                                tgw_attachment_count=len(tgw_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.transit_gateway_attachments_scan_skipped", error=str(e))
-
-                    # Scan Global Accelerators (global, once) - BATCH 4
-                    try:
-                        if inventory_regions:
-                            global_accelerator_resources = await inventory_scanner.scan_global_accelerators("us-west-2")
-                            all_inventory_resources.extend(global_accelerator_resources)
-                            logger.info(
-                                "inventory.global_accelerators_scanned",
-                                global_accelerator_count=len(global_accelerator_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.global_accelerators_scan_skipped", error=str(e))
-
-                    # Scan DocumentDB Clusters - BATCH 4
-                    try:
-                        for region in inventory_regions:
-                            documentdb_resources = await inventory_scanner.scan_documentdb_clusters(region)
-                            all_inventory_resources.extend(documentdb_resources)
-                            logger.info(
-                                "inventory.documentdb_scanned",
-                                region=region,
-                                documentdb_count=len(documentdb_resources),
-                            )
-                    except Exception as e:
-                        logger.warning("inventory.documentdb_scan_skipped", error=str(e))
+                    all_inventory_resources: list[Any] = await collect_aws_inventory(
+                        inventory_scanner, regions_to_scan, settings.SCAN_REGION_CONCURRENCY
+                    )
 
                     # Save all inventory resources to database
                     for resource in all_inventory_resources:
@@ -883,17 +656,83 @@ async def _run_scan(
                 }
 
             elif account.provider == "azure":
+                # Checks again that the subscription was given to this account.
+                try:
+                    azure_args = await azure_provider_args(account)
+                except AzureAccessRefusedError as exc:
+                    await _mark_access_refused(db, account, exc)
+                    raise
+
                 provider = AzureProvider(
-                    tenant_id=credentials["tenant_id"],
-                    client_id=credentials["client_id"],
-                    client_secret=credentials["client_secret"],
-                    subscription_id=credentials["subscription_id"],
+                    **azure_args,
                     regions=account.regions if account.regions else None,
                     resource_groups=account.resource_groups if account.resource_groups else None,
                 )
 
                 # Validate credentials
                 await provider.validate_credentials()
+
+                # The controls first, on the whole subscription (V1-10): they
+                # bring the findings shown in "Priority actions".
+                from app.checks.azure import AZURE_CHECKS
+                from app.checks.azure.scan import azure_session, run_azure_controls
+
+                controls_done = 0
+                findings_found = 0
+
+                async def on_azure_control(run: ControlRun) -> None:
+                    """Commit each control: the customer sees its findings at once."""
+                    nonlocal controls_done, findings_found
+                    if run.findings and scan.first_finding_at is None:
+                        scan.first_finding_at = utcnow()
+                    await db.commit()
+                    controls_done += 1
+                    findings_found += run.findings
+                    share = min(controls_done / len(AZURE_CHECKS), 1.0)
+                    task.update_state(
+                        state="PROGRESS",
+                        meta={
+                            "percent": int(share * AzureScanProgress.CONTROLS_SHARE),
+                            "current_step": f"{controls_done} of {len(AZURE_CHECKS)} checks done",
+                            "resources_found": 0,
+                            "findings_found": findings_found,
+                            "elapsed_seconds": int(timer.elapsed),
+                        },
+                    )
+
+                scan_session = azure_session(provider)
+                fx = await current_fx_rates(db)
+
+                engine_result = await run_azure_controls(
+                    db,
+                    account,
+                    scan,
+                    scan_session,
+                    fx,
+                    timer=timer,
+                    on_control=on_azure_control,
+                )
+                await db.commit()
+                logger.info(
+                    "checks.engine_run",
+                    scan_id=str(scan.id),
+                    passed=len(engine_result.runs) - len(engine_result.failed),
+                    failed=[run.control_id for run in engine_result.failed],
+                    resolved=engine_result.resolved,
+                )
+
+                # The score now, not after the legacy checks: they take minutes and
+                # write no finding. Only the controls make it complete or not.
+                with timer.step("health_score"):
+                    await refresh_health_score_safely(
+                        db,
+                        account=account,
+                        session=scan_session,
+                        fx=fx,
+                        scan_running=True,
+                        scan_usable=len(engine_result.failed) < len(engine_result.runs),
+                        scan_complete=engine_result.complete,
+                    )
 
                 # Get regions to scan
                 regions_to_scan = (
@@ -908,17 +747,12 @@ async def _run_scan(
                 # Scan all regions
                 all_orphans = []
                 total_resources = 0
+                progress = AzureScanProgress(
+                    task, provider, len(regions_to_scan), timer, findings_found
+                )
 
                 for i, region in enumerate(regions_to_scan):
-                    # Update task progress
-                    task.update_state(
-                        state="PROGRESS",
-                        meta={
-                            "current": i + 1,
-                            "total": len(regions_to_scan),
-                            "region": region,
-                        },
-                    )
+                    progress.start_region(i, region, len(all_orphans))
 
                     # Scan all resource types in this region
                     # Pass user's detection rules
@@ -951,6 +785,10 @@ async def _run_scan(
                 scan.total_resources_scanned = total_resources
                 scan.orphan_resources_found = len(all_orphans)
                 scan.estimated_monthly_waste = total_waste
+                blocked = _blocked_checks_note(provider)
+                # The column holds 500 characters, for both notes together.
+                refused = engine_result.error_summary(limit=499 - len(blocked or ""))
+                scan.error_message = " ".join(n for n in (refused, blocked) if n) or None
                 scan.completed_at = utcnow()
 
                 # Update account last_scan_at
@@ -2380,6 +2218,55 @@ async def wake_expired_snoozes_and_audit(db: AsyncSession) -> dict[str, Any]:
         )
     await db.commit()
     return {"woken": len(woken)}
+
+
+# Later than the hard limit of a task: no worker can still be on such a scan.
+INTERRUPTED_AFTER = timedelta(seconds=celery_app.conf.task_time_limit) + timedelta(minutes=5)
+
+
+@celery_app.task(name="app.workers.tasks.close_interrupted_scans")
+def close_interrupted_scans(started_before: str | None = None) -> dict[str, Any]:
+    """Fail the scans that no worker is running any more.
+
+    Args:
+        started_before: ISO date, naive UTC. Default: old enough to be certain.
+    """
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
+    cutoff = (
+        datetime.fromisoformat(started_before) if started_before else utcnow() - INTERRUPTED_AFTER
+    )
+    return loop.run_until_complete(_close_interrupted_scans_async(cutoff))
+
+
+async def _close_interrupted_scans_async(cutoff: datetime) -> dict[str, Any]:
+    from app.services.interrupted_scans import fail_interrupted_scans
+
+    async with AsyncSessionLocal() as db:
+        return {"closed": await fail_interrupted_scans(db, cutoff)}
+
+
+@worker_init.connect
+def _remember_worker_start(**_: Any) -> None:
+    global _worker_started_at
+    _worker_started_at = utcnow()
+
+
+@worker_ready.connect
+def _close_scans_of_the_previous_worker(**_: Any) -> None:
+    """There is one worker per environment: a scan older than it lost its own."""
+    if _worker_started_at is not None:
+        close_interrupted_scans.delay(_worker_started_at.isoformat())
+
+
+_worker_started_at: datetime | None = None
 
 
 @celery_app.task(name="app.workers.tasks.refresh_demo_data")

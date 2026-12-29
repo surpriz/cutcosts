@@ -37,11 +37,13 @@ from app.providers.aws_session import (
     RoleTarget,
     parse_role_arn,
     quick_create_url,
+    stack_console_url,
     verify_role,
 )
 from app.schemas.cloud_account import (
     AWSRoleConnectionStart,
     AWSRoleConnectionVerify,
+    AWSRoleUpdate,
     CloudAccount,
 )
 from app.services import audit
@@ -230,3 +232,29 @@ async def verify_aws_role_connection(
     await db.commit()
     await db.refresh(account)
     return account
+
+
+@router.get(
+    "/{account_id}/aws/role/update",
+    response_model=AWSRoleUpdate,
+    summary="How to update the role of a connected AWS account",
+)
+async def aws_role_update(
+    account_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    organization: Annotated[Organization, Depends(get_real_org)],
+) -> AWSRoleUpdate:
+    """Where to update the stack, for an account whose role lacks a permission.
+
+    A customer keeps the template they deployed until they update their stack.
+    """
+    account = await get_owned_or_404(db, CloudAccountModel, account_id, organization.id)
+    if account.connection_method != ConnectionMethod.ROLE.value:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This account is not connected by role")
+    if not settings.AWS_ROLE_TEMPLATE_URL:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The role template is not published")
+    return AWSRoleUpdate(
+        console_url=stack_console_url(),
+        template_url=settings.AWS_ROLE_TEMPLATE_URL,
+        stack_name=settings.AWS_ROLE_STACK_NAME,
+    )

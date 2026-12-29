@@ -3,6 +3,8 @@
 from datetime import timedelta
 from typing import Any
 
+from azure.identity import ClientSecretCredential
+
 from app.providers.base import CloudProviderBase, OrphanResourceData
 
 
@@ -24,6 +26,7 @@ class AzureProvider(CloudProviderBase):
         subscription_id: str,
         regions: list[str] | None = None,
         resource_groups: list[str] | None = None,
+        credential: Any | None = None,
     ) -> None:
         """
         Initialize Azure provider client.
@@ -36,7 +39,13 @@ class AzureProvider(CloudProviderBase):
             regions: List of Azure regions to scan (e.g., ['eastus', 'westeurope'])
             resource_groups: List of Azure resource groups to scan (e.g., ['rg-prod', 'rg-dev'])
                            If None or empty, all resource groups will be scanned.
+            credential: CutCosts' own credential, for an account connected without a
+                        stored secret. ``client_secret`` is then empty, and the calls
+                        that return keys or data are never made.
         """
+        # (scan method, region) of the scans that missed a part because of an error.
+        self.incomplete_scans: set[tuple[str, str]] = set()
+
         # Azure uses different authentication than AWS, so we override the base class params
         self.tenant_id = tenant_id
         self.client_id = client_id
@@ -44,6 +53,27 @@ class AzureProvider(CloudProviderBase):
         self.subscription_id = subscription_id
         self.regions = regions or []
         self.resource_groups = resource_groups or []
+        self._app_credential = credential
+        # Checks left out because they need storage keys, blob listings or a
+        # cluster admin access. Reported on the scan, never shown as clean.
+        self.blocked_checks: set[str] = set()
+
+    def azure_credential(self) -> Any:
+        """The only place where this scanner gets its Azure credential."""
+        if self._app_credential is not None:
+            return self._app_credential
+        return ClientSecretCredential(
+            tenant_id=self.tenant_id,
+            client_id=self.client_id,
+            client_secret=self.client_secret,
+        )
+
+    def is_blocked(self, check: str) -> bool:
+        """True when ``check`` reads keys or data and the account forbids it."""
+        if self._app_credential is None:
+            return False
+        self.blocked_checks.add(check)
+        return True
 
     def _is_resource_in_scope(self, resource_id: str) -> bool:
         """
@@ -133,7 +163,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan disk resources with accurate cost estimates
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -143,11 +172,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Initialize Azure clients
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -197,7 +222,7 @@ class AzureProvider(CloudProviderBase):
                         'created_at': disk.time_created.isoformat() if disk.time_created else None,  # Renamed for consistency with AWS
                         'age_days': age_days,  # For "Already Wasted" calculation
                         'orphan_reason': orphan_reason,  # Display reason for frontend
-                        'os_type': disk.os_type.value if disk.os_type else None,
+                        'os_type': str(disk.os_type) if disk.os_type else None,  # a plain string in the SDK
                         'hyper_v_generation': disk.hyper_v_generation if hasattr(disk, 'hyper_v_generation') else None,
                         'bursting_enabled': disk.bursting_enabled if hasattr(disk, 'bursting_enabled') else False,
                         'network_access_policy': disk.network_access_policy if hasattr(disk, 'network_access_policy') else None,
@@ -230,6 +255,7 @@ class AzureProvider(CloudProviderBase):
             # Log error but don't fail the entire scan
             print(f"Error scanning unattached disks in {region}: {str(e)}")
             # In production, use proper logging
+            self.incomplete_scans.add(("scan_unattached_volumes", region))
             # logger.error(f"Error scanning unattached disks in {region}: {str(e)}", exc_info=True)
 
         return orphans
@@ -673,15 +699,13 @@ class AzureProvider(CloudProviderBase):
         Returns:
             Kubeconfig dict or None if failed
         """
+        if self.is_blocked("aks_workloads"):
+            return None
+
         try:
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.containerservice import ContainerServiceClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             aks_client = ContainerServiceClient(credential, self.subscription_id)
 
@@ -738,13 +762,8 @@ class AzureProvider(CloudProviderBase):
         try:
             from datetime import datetime, timedelta, timezone
             from azure.monitor.query import MetricsQueryClient, MetricAggregationType
-            from azure.identity import ClientSecretCredential
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             metrics_client = MetricsQueryClient(credential)
 
@@ -1763,7 +1782,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan public IP resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
@@ -1773,11 +1791,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Initialize Azure clients
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -1858,6 +1872,7 @@ class AzureProvider(CloudProviderBase):
             # Log error but don't fail the entire scan
             print(f"Error scanning unassociated Public IPs in {region}: {str(e)}")
             # In production, use proper logging
+            self.incomplete_scans.add(("scan_unassigned_ips", region))
             # logger.error(f"Error scanning unassociated Public IPs in {region}: {str(e)}", exc_info=True)
 
         return orphans
@@ -1877,18 +1892,13 @@ class AzureProvider(CloudProviderBase):
             List of orphan disk resources on stopped VMs
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
         min_stopped_days = detection_rules.get("min_stopped_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -2046,7 +2056,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan snapshot resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
         from azure.core.exceptions import ResourceNotFoundError
 
@@ -2054,11 +2063,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 90) if detection_rules else 90
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -2133,6 +2138,7 @@ class AzureProvider(CloudProviderBase):
 
         except Exception as e:
             print(f"Error scanning orphaned snapshots in {region}: {str(e)}")
+            self.incomplete_scans.add(("scan_orphaned_snapshots", region))
 
         return orphans
 
@@ -2161,7 +2167,6 @@ class AzureProvider(CloudProviderBase):
             List of redundant snapshot resources (keeping newest N, flagging rest)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -2171,11 +2176,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 90) if detection_rules else 90
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -2302,7 +2303,6 @@ class AzureProvider(CloudProviderBase):
             List of very old snapshot resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
         from azure.core.exceptions import ResourceNotFoundError
 
@@ -2314,11 +2314,7 @@ class AzureProvider(CloudProviderBase):
         exclude_tags_list = detection_rules.get("exclude_tags", ["keep", "permanent", "archive", "compliance", "DR"]) if detection_rules else ["keep", "permanent", "archive", "compliance", "DR"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -2459,7 +2455,6 @@ class AzureProvider(CloudProviderBase):
             List of large Premium source snapshot resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
         from azure.core.exceptions import ResourceNotFoundError
 
@@ -2470,11 +2465,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -2621,7 +2612,6 @@ class AzureProvider(CloudProviderBase):
             List of large unused snapshot resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
         from azure.core.exceptions import ResourceNotFoundError
 
@@ -2632,11 +2622,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 90) if detection_rules else 90
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -2785,7 +2771,6 @@ class AzureProvider(CloudProviderBase):
             List of disks using full snapshots instead of incremental (grouped by source disk)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -2796,11 +2781,7 @@ class AzureProvider(CloudProviderBase):
         assumed_change_rate = detection_rules.get("assumed_change_rate", 0.10) if detection_rules else 0.10  # 10% default
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -2956,7 +2937,6 @@ class AzureProvider(CloudProviderBase):
             List of disks with excessive snapshot retention (one entry per disk)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -2967,11 +2947,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -3083,7 +3059,6 @@ class AzureProvider(CloudProviderBase):
     ) -> list[OrphanResourceData]:
         """Scan for manual snapshots without rotation policy (>10 manual snapshots risk infinite accumulation)."""
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -3091,7 +3066,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(self.tenant_id, self.client_id, self.client_secret)
+            credential = self.azure_credential()
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             all_snapshots = list(compute_client.snapshots.list())
             region_snapshots = [s for s in all_snapshots if s.location == region and self._is_resource_in_scope(s.id)]
@@ -3147,7 +3122,6 @@ class AzureProvider(CloudProviderBase):
     ) -> list[OrphanResourceData]:
         """Scan for snapshots never restored since 90+ days (check via tags)."""
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -3155,7 +3129,7 @@ class AzureProvider(CloudProviderBase):
         exclude_tags = detection_rules.get("exclude_tags", ["DR", "disaster-recovery", "archive", "compliance"]) if detection_rules else ["DR", "disaster-recovery", "archive", "compliance"]
 
         try:
-            credential = ClientSecretCredential(self.tenant_id, self.client_id, self.client_secret)
+            credential = self.azure_credential()
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             snapshots = compute_client.snapshots.list()
 
@@ -3203,7 +3177,6 @@ class AzureProvider(CloudProviderBase):
     ) -> list[OrphanResourceData]:
         """Scan for snapshots created too frequently (>1/day) - daily vs weekly = 86% savings."""
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -3211,7 +3184,7 @@ class AzureProvider(CloudProviderBase):
         observation_period_days = detection_rules.get("observation_period_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(self.tenant_id, self.client_id, self.client_secret)
+            credential = self.azure_credential()
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             all_snapshots = list(compute_client.snapshots.list())
             region_snapshots = [s for s in all_snapshots if s.location == region and self._is_resource_in_scope(s.id)]
@@ -3290,7 +3263,6 @@ class AzureProvider(CloudProviderBase):
             List of ZRS disk resources in non-production environments
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -3300,11 +3272,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -3427,7 +3395,6 @@ class AzureProvider(CloudProviderBase):
             List of disks with unnecessary CMK encryption
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -3437,11 +3404,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -3552,7 +3515,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan public IP resources on stopped resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
         from azure.mgmt.compute import ComputeManagementClient
 
@@ -3560,11 +3522,7 @@ class AzureProvider(CloudProviderBase):
         min_stopped_days = detection_rules.get("min_stopped_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             compute_client = ComputeManagementClient(credential, self.subscription_id)
@@ -3712,18 +3670,13 @@ class AzureProvider(CloudProviderBase):
             List of orphan dynamic public IP resources stuck in anomalous state
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -3807,18 +3760,13 @@ class AzureProvider(CloudProviderBase):
             List of orphan public IP resources on orphaned NICs
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -3916,18 +3864,13 @@ class AzureProvider(CloudProviderBase):
             List of orphan reserved but unused public IP resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -4006,7 +3949,6 @@ class AzureProvider(CloudProviderBase):
             List of public IP resources using unnecessary Standard SKU
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
@@ -4016,11 +3958,7 @@ class AzureProvider(CloudProviderBase):
         ]) if detection_rules else ["dev", "test", "staging", "qa", "development", "non-prod", "sandbox"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -4126,7 +4064,6 @@ class AzureProvider(CloudProviderBase):
             List of public IP resources with unnecessary zone redundancy
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
@@ -4136,11 +4073,7 @@ class AzureProvider(CloudProviderBase):
         ]) if detection_rules else ["ha", "high-availability", "production", "critical", "tier:production", "prod"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -4240,18 +4173,13 @@ class AzureProvider(CloudProviderBase):
             List of public IP resources with unused DDoS Protection Standard
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
         min_observation_days = detection_rules.get("min_observation_days", 90) if detection_rules else 90
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -4375,14 +4303,9 @@ class AzureProvider(CloudProviderBase):
                 return orphans
 
             # Setup Azure credentials
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -4508,14 +4431,9 @@ class AzureProvider(CloudProviderBase):
             traffic_threshold_bytes = traffic_threshold_gb * 1024 * 1024 * 1024  # 1 GB = 1,073,741,824 bytes
 
             # Setup Azure credentials
-            from azure.identity import ClientSecretCredential
             from azure.mgmt.network import NetworkManagementClient
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
@@ -4674,18 +4592,13 @@ class AzureProvider(CloudProviderBase):
             List of deallocated VM resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
         min_stopped_days = detection_rules.get("min_stopped_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             vms = list(compute_client.virtual_machines.list_all())
@@ -4811,18 +4724,13 @@ class AzureProvider(CloudProviderBase):
             List of stopped (not deallocated) VM resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
         min_stopped_days = detection_rules.get("min_stopped_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             vms = list(compute_client.virtual_machines.list_all())
@@ -4900,6 +4808,7 @@ class AzureProvider(CloudProviderBase):
 
         except Exception as e:
             print(f"Error scanning stopped (not deallocated) VMs in {region}: {str(e)}")
+            self.incomplete_scans.add(("scan_stopped_not_deallocated_vms", region))
 
         return orphans
 
@@ -4924,7 +4833,6 @@ class AzureProvider(CloudProviderBase):
             List of VM resources that have never been started
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -4933,11 +4841,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -5088,7 +4992,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of oversized VM resources with premium disks
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -5098,11 +5001,7 @@ class AzureProvider(CloudProviderBase):
         disk_tier = detection_rules.get("disk_tier", "Premium_LRS") if detection_rules else "Premium_LRS"
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -5275,7 +5174,6 @@ class AzureProvider(CloudProviderBase):
             List of untagged VM resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -5285,11 +5183,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -5434,7 +5328,6 @@ class AzureProvider(CloudProviderBase):
             List of VMs using old generation SKUs
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -5453,11 +5346,7 @@ class AzureProvider(CloudProviderBase):
         }
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             vms = list(compute_client.virtual_machines.list_all())
@@ -5603,7 +5492,6 @@ class AzureProvider(CloudProviderBase):
             List of VMs eligible for Spot conversion
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -5618,11 +5506,7 @@ class AzureProvider(CloudProviderBase):
         exclude_ha_vms = detection_rules.get("exclude_ha_vms", True) if detection_rules else True
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             vms = list(compute_client.virtual_machines.list_all())
@@ -5773,7 +5657,6 @@ class AzureProvider(CloudProviderBase):
             List of underutilized VMs with rightsizing recommendations
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
         import re
 
@@ -5785,11 +5668,7 @@ class AzureProvider(CloudProviderBase):
         max_p95_cpu_percent = detection_rules.get("max_p95_cpu_percent", 40.0) if detection_rules else 40.0
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             vms = list(compute_client.virtual_machines.list_all())
@@ -5811,6 +5690,7 @@ class AzureProvider(CloudProviderBase):
                     )
                 except Exception as e:
                     print(f"Error getting instance view for VM {vm.name}: {str(e)}")
+                    self.incomplete_scans.add(("scan_underutilized_vms", region))
                     continue
 
                 # Check if VM is running
@@ -5930,10 +5810,12 @@ class AzureProvider(CloudProviderBase):
 
                 except Exception as e:
                     print(f"Error querying metrics for VM {vm.name}: {str(e)}")
+                    self.incomplete_scans.add(("scan_underutilized_vms", region))
                     continue
 
         except Exception as e:
             print(f"Error scanning underutilized VMs in {region}: {str(e)}")
+            self.incomplete_scans.add(("scan_underutilized_vms", region))
 
         return orphans
 
@@ -5966,7 +5848,6 @@ class AzureProvider(CloudProviderBase):
             List of memory-overprovisioned VMs
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -5977,11 +5858,7 @@ class AzureProvider(CloudProviderBase):
         memory_optimized_series = detection_rules.get("memory_optimized_series", ["E", "M", "G"]) if detection_rules else ["E", "M", "G"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             vms = list(compute_client.virtual_machines.list_all())
@@ -6172,14 +6049,9 @@ class AzureProvider(CloudProviderBase):
         """
         from datetime import datetime, timedelta, timezone
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
-        from azure.identity import ClientSecretCredential
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             metrics_client = MetricsQueryClient(credential)
 
@@ -6268,14 +6140,9 @@ class AzureProvider(CloudProviderBase):
         """
         from datetime import datetime, timedelta, timezone
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
-        from azure.identity import ClientSecretCredential
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             metrics_client = MetricsQueryClient(credential)
 
@@ -6373,14 +6240,9 @@ class AzureProvider(CloudProviderBase):
         """
         from datetime import datetime, timedelta, timezone
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
-        from azure.identity import ClientSecretCredential
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             metrics_client = MetricsQueryClient(credential)
 
@@ -6439,8 +6301,8 @@ class AzureProvider(CloudProviderBase):
 
         except Exception as e:
             print(f"Error querying Azure Monitor metrics for VM {vm_id}: {str(e)}")
-            # Return zeros if metrics unavailable
-            return {name: 0.0 for name in metric_names}
+            # Never zeros: a machine we cannot measure is not an idle machine.
+            raise
 
     async def scan_idle_disks(
         self, region: str, detection_rules: dict | None = None
@@ -6467,7 +6329,6 @@ class AzureProvider(CloudProviderBase):
             List of idle disk resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -6475,11 +6336,7 @@ class AzureProvider(CloudProviderBase):
         max_iops_threshold = detection_rules.get("max_iops_threshold", 0.1) if detection_rules else 0.1
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -6585,7 +6442,6 @@ class AzureProvider(CloudProviderBase):
             List of disks with unused bursting feature
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -6593,11 +6449,7 @@ class AzureProvider(CloudProviderBase):
         max_burst_usage = detection_rules.get("max_burst_usage_percent", 0.01) if detection_rules else 0.01
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -6721,7 +6573,6 @@ class AzureProvider(CloudProviderBase):
             List of over-provisioned disk resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -6742,11 +6593,7 @@ class AzureProvider(CloudProviderBase):
         ]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -6901,7 +6748,6 @@ class AzureProvider(CloudProviderBase):
             List of under-utilized HDD disk resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -6921,11 +6767,7 @@ class AzureProvider(CloudProviderBase):
         ]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -7058,7 +6900,6 @@ class AzureProvider(CloudProviderBase):
             List of idle VM resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.compute import ComputeManagementClient
 
         orphans = []
@@ -7069,11 +6910,7 @@ class AzureProvider(CloudProviderBase):
         max_network_mb_per_day = detection_rules.get("max_network_mb_per_day", 7.0) if detection_rules else 7.0
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             vms = list(compute_client.virtual_machines.list_all())
@@ -7165,7 +7002,7 @@ class AzureProvider(CloudProviderBase):
                                 'vm_name': vm.name,
                                 'vm_size': vm.hardware_profile.vm_size,
                                 'power_state': 'running',
-                                'os_type': vm.storage_profile.os_disk.os_type.value if vm.storage_profile.os_disk.os_type else 'Unknown',
+                                'os_type': str(vm.storage_profile.os_disk.os_type) if vm.storage_profile.os_disk.os_type else 'Unknown',
                                 'avg_cpu_percent': round(avg_cpu_percent, 2),
                                 'avg_network_in_mb': round(network_in_mb, 2),
                                 'avg_network_out_mb': round(network_out_mb, 2),
@@ -7219,7 +7056,6 @@ class AzureProvider(CloudProviderBase):
             List of Load Balancers with no backend instances
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -7228,11 +7064,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -7350,6 +7182,7 @@ class AzureProvider(CloudProviderBase):
             print(
                 f"Error scanning Load Balancers without backend instances in {region}: {str(e)}"
             )
+            self.incomplete_scans.add(("scan_load_balancer_no_backend_instances", region))
 
         return orphans
 
@@ -7378,17 +7211,12 @@ class AzureProvider(CloudProviderBase):
             List of Load Balancers with retired Basic SKU
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
         try:
             # Create Azure credential and network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -7499,7 +7327,6 @@ class AzureProvider(CloudProviderBase):
             List of Application Gateways with no backend targets
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
         from datetime import datetime, timezone
 
         orphans = []
@@ -7509,11 +7336,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -7684,7 +7507,6 @@ class AzureProvider(CloudProviderBase):
             List of Application Gateways with no HTTP requests
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
         from datetime import datetime, timedelta, timezone
 
@@ -7696,11 +7518,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credentials
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -7935,7 +7753,6 @@ class AzureProvider(CloudProviderBase):
             List of Load Balancers with no traffic
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
         from datetime import datetime, timedelta, timezone
 
@@ -7948,11 +7765,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credentials
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -8187,7 +8000,6 @@ class AzureProvider(CloudProviderBase):
             List of underutilized Application Gateways with optimization recommendations
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
         from datetime import datetime, timedelta, timezone
 
@@ -8200,11 +8012,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credentials
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -8459,7 +8267,6 @@ class AzureProvider(CloudProviderBase):
             List of Load Balancers with all backends unhealthy
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -8469,11 +8276,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credentials
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -8615,7 +8418,6 @@ class AzureProvider(CloudProviderBase):
             List of Load Balancers with no routing rules
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -8624,11 +8426,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credentials
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -8749,7 +8547,6 @@ class AzureProvider(CloudProviderBase):
             List of stopped Application Gateways
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -8758,11 +8555,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credentials
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -8875,7 +8668,6 @@ class AzureProvider(CloudProviderBase):
             List of Load Balancers that appear to have never been used
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -8884,11 +8676,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credentials
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -9026,18 +8814,13 @@ class AzureProvider(CloudProviderBase):
             List of orphan SQL Database resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.sql import SqlManagementClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             sql_client = SqlManagementClient(credential, self.subscription_id)
 
@@ -9119,7 +8902,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan SQL Database resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.sql import SqlManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -9128,11 +8910,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             sql_client = SqlManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -9226,7 +9004,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan SQL Database resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.sql import SqlManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -9236,11 +9013,7 @@ class AzureProvider(CloudProviderBase):
         max_utilization = detection_rules.get("max_dtu_utilization_percent", 30.0) if detection_rules else 30.0
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             sql_client = SqlManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -9342,7 +9115,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan SQL Database resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.sql import SqlManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -9351,11 +9123,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             sql_client = SqlManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -9446,7 +9214,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan Cosmos DB resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.cosmosdb import CosmosDBManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -9456,11 +9223,7 @@ class AzureProvider(CloudProviderBase):
         max_utilization = detection_rules.get("max_ru_utilization_percent", 30.0) if detection_rules else 30.0
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             cosmos_client = CosmosDBManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -9542,7 +9305,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan Cosmos DB container resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.cosmosdb import CosmosDBManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -9551,11 +9313,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             cosmos_client = CosmosDBManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -9631,7 +9389,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan Cosmos DB resources with hot partition issues
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.cosmosdb import CosmosDBManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -9641,11 +9398,7 @@ class AzureProvider(CloudProviderBase):
         hot_threshold = detection_rules.get("hot_partition_threshold_percent", 80.0) if detection_rules else 80.0
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             cosmos_client = CosmosDBManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -9720,7 +9473,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan PostgreSQL/MySQL resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.rdbms.postgresql_flexibleservers import PostgreSQLManagementClient as PGFlexClient
         from azure.mgmt.rdbms.mysql_flexibleservers import MySQLManagementClient as MySQLFlexClient
 
@@ -9728,11 +9480,7 @@ class AzureProvider(CloudProviderBase):
         min_stopped_days = detection_rules.get("min_stopped_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             # Scan PostgreSQL
             pg_client = PGFlexClient(credential, self.subscription_id)
@@ -9815,7 +9563,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan PostgreSQL/MySQL resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.rdbms.postgresql_flexibleservers import PostgreSQLManagementClient as PGFlexClient
         from azure.mgmt.rdbms.mysql_flexibleservers import MySQLManagementClient as MySQLFlexClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
@@ -9825,11 +9572,7 @@ class AzureProvider(CloudProviderBase):
         max_connections_threshold = detection_rules.get("max_connections_threshold", 0) if detection_rules else 0
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
 
             end_time = datetime.now(timezone.utc)
@@ -9964,7 +9707,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan PostgreSQL/MySQL resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.rdbms.postgresql_flexibleservers import PostgreSQLManagementClient as PGFlexClient
         from azure.mgmt.rdbms.mysql_flexibleservers import MySQLManagementClient as MySQLFlexClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
@@ -9974,11 +9716,7 @@ class AzureProvider(CloudProviderBase):
         max_cpu_utilization = detection_rules.get("max_cpu_utilization_percent", 20.0) if detection_rules else 20.0
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
 
             end_time = datetime.now(timezone.utc)
@@ -10156,7 +9894,6 @@ class AzureProvider(CloudProviderBase):
             List of PostgreSQL/MySQL resources that should upgrade from Burstable
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.rdbms.postgresql_flexibleservers import PostgreSQLManagementClient as PGFlexClient
         from azure.mgmt.rdbms.mysql_flexibleservers import MySQLManagementClient as MySQLFlexClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
@@ -10179,11 +9916,7 @@ class AzureProvider(CloudProviderBase):
         }
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
 
             end_time = datetime.now(timezone.utc)
@@ -10335,18 +10068,13 @@ class AzureProvider(CloudProviderBase):
             List of orphan Synapse SQL pool resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.synapse import SynapseManagementClient
 
         orphans = []
         min_paused_days = detection_rules.get("min_paused_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             synapse_client = SynapseManagementClient(credential, self.subscription_id)
 
@@ -10461,7 +10189,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan Redis cache resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -10470,11 +10197,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -10549,7 +10272,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan Redis cache resources
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -10559,11 +10281,7 @@ class AzureProvider(CloudProviderBase):
         max_memory = detection_rules.get("max_memory_utilization_percent", 30.0) if detection_rules else 30.0
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -10643,18 +10361,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $171/month (Premium P1 $223 -> Basic C2 $52)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
         dev_keywords = ['dev', 'test', 'staging', 'sandbox', 'poc', 'demo', 'lab', 'trial', 'qa']
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             for cache in redis_client.redis.list():
@@ -10725,17 +10438,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Security risk + compliance issue
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             for cache in redis_client.redis.list():
@@ -10790,17 +10498,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Data loss risk for Premium-tier cache
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             for cache in redis_client.redis.list():
@@ -10859,18 +10562,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Security risk + missing features
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
         min_version = detection_rules.get("min_redis_version", 6) if detection_rules else 6
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             for cache in redis_client.redis.list():
@@ -10931,17 +10629,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Security risk
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             for cache in redis_client.redis.list():
@@ -11017,18 +10710,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $52-208/month per duplicate cache
         """
         from collections import defaultdict
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
         min_caches = detection_rules.get("min_caches_per_rg", 2) if detection_rules else 2
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             rg_caches: dict[str, list] = defaultdict(list)
@@ -11110,17 +10798,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Compliance risk for premium workload
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             for cache in redis_client.redis.list():
@@ -11177,18 +10860,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Risk of downtime in production
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
         dev_keywords = ['dev', 'test', 'staging', 'sandbox', 'poc', 'demo', 'lab', 'trial', 'qa']
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             for cache in redis_client.redis.list():
@@ -11264,7 +10942,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: 50% savings by downsizing tier
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -11273,11 +10950,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -11358,7 +11031,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Cache not serving its purpose - review caching strategy
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -11367,11 +11039,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -11458,7 +11126,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Over-provisioned for workload
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -11467,11 +11134,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -11551,7 +11214,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Performance degradation, need larger tier
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -11560,11 +11222,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -11644,7 +11302,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Paying for wasted memory within tier
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -11653,11 +11310,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -11743,7 +11396,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Cache not being used
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -11752,11 +11404,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -11839,7 +11487,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Performance degradation, needs upgrade
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -11848,11 +11495,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -11932,18 +11575,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Security/compliance risk
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.redis import RedisManagementClient
 
         orphans: list[OrphanResourceData] = []
         min_tls = detection_rules.get("min_tls_version", "1.2") if detection_rules else "1.2"
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             redis_client = RedisManagementClient(credential, self.subscription_id)
 
             for cache in redis_client.redis.list():
@@ -12075,7 +11713,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $22-1094/month depending on tier (100% waste)
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -12083,11 +11720,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -12157,18 +11790,13 @@ class AzureProvider(CloudProviderBase):
         Scan for Premium/Standard Event Hubs in dev/test environments.
         SCENARIO 2: eventhub_premium_in_dev - Downgrade to save 80%+.
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
 
         orphans: list[OrphanResourceData] = []
         dev_keywords = ['dev', 'test', 'staging', 'sandbox', 'poc', 'demo', 'lab', 'trial', 'qa']
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
 
             for ns in eh_client.namespaces.list():
@@ -12230,17 +11858,12 @@ class AzureProvider(CloudProviderBase):
         Scan for Event Hubs with only $Default consumer group (no consumers).
         SCENARIO 3: eventhub_no_consumer_groups - No one is reading events.
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
 
             for ns in eh_client.namespaces.list():
@@ -12305,17 +11928,12 @@ class AzureProvider(CloudProviderBase):
         Scan for Event Hubs namespaces with 0 event hubs.
         SCENARIO 4: eventhub_empty_namespace - 100% waste.
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
 
             for ns in eh_client.namespaces.list():
@@ -12372,7 +11990,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 5: eventhub_excessive_throughput_units - Over-provisioned TUs.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -12381,11 +11998,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -12471,18 +12084,13 @@ class AzureProvider(CloudProviderBase):
         Scan for namespaces without auto-inflate and fixed TUs >= 2.
         SCENARIO 6: eventhub_auto_inflate_disabled - Waste during low-load.
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
 
         orphans: list[OrphanResourceData] = []
         min_tus = detection_rules.get("min_tus_for_auto_inflate", 2) if detection_rules else 2
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
 
             for ns in eh_client.namespaces.list():
@@ -12540,17 +12148,12 @@ class AzureProvider(CloudProviderBase):
         Scan for Standard+ Event Hubs without Capture (data archival).
         SCENARIO 7: eventhub_no_capture_configured - Missing data archival.
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
 
             for ns in eh_client.namespaces.list():
@@ -12613,18 +12216,13 @@ class AzureProvider(CloudProviderBase):
         Scan for Event Hubs with excessive message retention.
         SCENARIO 8: eventhub_excessive_retention - Paying for unnecessary storage.
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
 
         orphans: list[OrphanResourceData] = []
         max_retention_days = detection_rules.get("max_retention_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
 
             for ns in eh_client.namespaces.list():
@@ -12689,17 +12287,12 @@ class AzureProvider(CloudProviderBase):
         Scan for Premium Event Hubs without private endpoint.
         SCENARIO 9: eventhub_no_private_endpoint - Security gap.
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
 
             for ns in eh_client.namespaces.list():
@@ -12752,17 +12345,12 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 10: eventhub_multiple_namespaces_same_rg - Consolidation.
         """
         from collections import defaultdict
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
 
             rg_namespaces: dict[str, list] = defaultdict(list)
@@ -12830,7 +12418,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 11: eventhub_low_incoming_messages - Under-utilized.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -12839,11 +12426,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -12921,7 +12504,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 12: eventhub_low_outgoing_messages - Consumers not reading.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -12930,11 +12512,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -13015,7 +12593,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 13: eventhub_low_throughput_utilization - Over-provisioned.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -13024,11 +12601,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -13119,7 +12692,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 14: eventhub_high_throttled_requests - Upgrade needed.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -13128,11 +12700,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -13207,7 +12775,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 15: eventhub_zero_active_connections - No clients connected.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -13215,11 +12782,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -13290,7 +12853,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 16: eventhub_low_capture_utilization - Paying for unused Capture.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -13298,11 +12860,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -13378,7 +12936,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 17: eventhub_high_server_errors - Misconfigured or failing.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -13387,11 +12944,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -13473,7 +13026,6 @@ class AzureProvider(CloudProviderBase):
         SCENARIO 18: eventhub_low_incoming_bytes - Namespace barely used.
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.eventhub import EventHubManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -13482,11 +13034,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             eh_client = EventHubManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
@@ -13629,7 +13177,6 @@ class AzureProvider(CloudProviderBase):
             List of idle NetApp volumes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -13641,11 +13188,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -13747,7 +13290,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of premium NetApp volumes in dev environments
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
 
         rules = detection_rules or {}
@@ -13758,11 +13300,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
 
             for account in netapp_client.accounts.list_by_subscription():
@@ -13847,7 +13385,6 @@ class AzureProvider(CloudProviderBase):
             List of over-provisioned NetApp volumes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -13859,11 +13396,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -13966,7 +13499,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of NetApp volumes without snapshot policies
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
 
         rules = detection_rules or {}
@@ -13976,11 +13508,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
 
             for account in netapp_client.accounts.list_by_subscription():
@@ -14054,7 +13582,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of volumes with excessive snapshots
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
 
         rules = detection_rules or {}
@@ -14065,11 +13592,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
 
             for account in netapp_client.accounts.list_by_subscription():
@@ -14147,7 +13670,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of volumes without replication
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
 
         rules = detection_rules or {}
@@ -14158,11 +13680,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
 
             for account in netapp_client.accounts.list_by_subscription():
@@ -14249,7 +13767,6 @@ class AzureProvider(CloudProviderBase):
             List of volumes with old snapshots
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
 
         rules = detection_rules or {}
@@ -14260,11 +13777,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             now = datetime.now(timezone.utc)
 
@@ -14351,7 +13864,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of empty capacity pools
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
 
         rules = detection_rules or {}
@@ -14361,11 +13873,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
 
             for account in netapp_client.accounts.list_by_subscription():
@@ -14434,7 +13942,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of over-provisioned capacity pools
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
 
         rules = detection_rules or {}
@@ -14445,11 +13952,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
 
             for account in netapp_client.accounts.list_by_subscription():
@@ -14535,7 +14038,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of accounts with consolidation opportunities
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
 
         rules = detection_rules or {}
@@ -14545,11 +14047,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
 
             for account in netapp_client.accounts.list_by_subscription():
@@ -14627,7 +14125,6 @@ class AzureProvider(CloudProviderBase):
             List of low-IOPS NetApp volumes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -14639,11 +14136,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -14740,7 +14233,6 @@ class AzureProvider(CloudProviderBase):
             List of low-throughput NetApp volumes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -14752,11 +14244,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -14854,7 +14342,6 @@ class AzureProvider(CloudProviderBase):
             List of low read-ops NetApp volumes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -14866,11 +14353,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -14966,7 +14449,6 @@ class AzureProvider(CloudProviderBase):
             List of low write-ops NetApp volumes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -14978,11 +14460,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -15078,7 +14556,6 @@ class AzureProvider(CloudProviderBase):
             List of high-latency NetApp volumes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -15090,11 +14567,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -15195,7 +14668,6 @@ class AzureProvider(CloudProviderBase):
             List of under-allocated NetApp volumes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -15207,11 +14679,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -15315,7 +14783,6 @@ class AzureProvider(CloudProviderBase):
             List of volumes with low snapshot usage
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -15326,11 +14793,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -15434,7 +14897,6 @@ class AzureProvider(CloudProviderBase):
             List of under-utilized capacity pools
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.netapp import NetAppManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -15446,11 +14908,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             netapp_client = NetAppManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -15555,7 +15013,6 @@ class AzureProvider(CloudProviderBase):
             List of idle search services
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -15567,11 +15024,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -15658,7 +15111,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of premium search services in dev environments
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
 
         rules = detection_rules or {}
@@ -15669,11 +15121,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
 
             for svc in search_client.services.list_by_subscription():
@@ -15753,7 +15201,6 @@ class AzureProvider(CloudProviderBase):
             List of search services with no indexes
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -15764,11 +15211,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -15851,7 +15294,6 @@ class AzureProvider(CloudProviderBase):
             List of over-provisioned search services
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -15863,11 +15305,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -15958,7 +15396,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of search services without private endpoints
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
 
         rules = detection_rules or {}
@@ -15968,11 +15405,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
 
             for svc in search_client.services.list_by_subscription():
@@ -16043,7 +15476,6 @@ class AzureProvider(CloudProviderBase):
             List of search services with old configurations
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
 
         rules = detection_rules or {}
@@ -16054,11 +15486,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             now = datetime.now(timezone.utc)
 
@@ -16123,7 +15551,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of resource groups with multiple search services
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
 
         rules = detection_rules or {}
@@ -16133,11 +15560,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
 
             services_by_rg: dict[str, list] = {}
@@ -16206,7 +15629,6 @@ class AzureProvider(CloudProviderBase):
             List of search services with excessive partitions
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -16218,11 +15640,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -16312,7 +15730,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of search services without diagnostics
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -16323,11 +15740,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -16391,7 +15804,6 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of Free-tier search services in production
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
 
         rules = detection_rules or {}
@@ -16402,11 +15814,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
 
             for svc in search_client.services.list_by_subscription():
@@ -16477,7 +15885,6 @@ class AzureProvider(CloudProviderBase):
             List of low-query search services
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -16489,11 +15896,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -16586,7 +15989,6 @@ class AzureProvider(CloudProviderBase):
             List of search services with low document counts
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -16598,11 +16000,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -16691,7 +16089,6 @@ class AzureProvider(CloudProviderBase):
             List of high-latency search services
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -16703,11 +16100,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -16796,7 +16189,6 @@ class AzureProvider(CloudProviderBase):
             List of search services with high throttling
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -16808,11 +16200,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -16901,7 +16289,6 @@ class AzureProvider(CloudProviderBase):
             List of low-CPU search services
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -16913,11 +16300,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -17010,7 +16393,6 @@ class AzureProvider(CloudProviderBase):
             List of low-storage search services
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -17022,11 +16404,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -17113,7 +16491,6 @@ class AzureProvider(CloudProviderBase):
             List of search services with low skillset usage
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -17125,11 +16502,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -17221,7 +16594,6 @@ class AzureProvider(CloudProviderBase):
             List of search services with low indexer utilization
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.search import SearchManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -17233,11 +16605,7 @@ class AzureProvider(CloudProviderBase):
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             search_client = SearchManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -17339,7 +16707,6 @@ class AzureProvider(CloudProviderBase):
             List of NAT Gateways without subnets
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
@@ -17348,11 +16715,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             nat_gateways = list(network_client.nat_gateways.list_all())
@@ -17458,7 +16821,6 @@ class AzureProvider(CloudProviderBase):
             List of never-used NAT Gateways
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
         from azure.mgmt.compute import ComputeManagementClient
 
@@ -17468,11 +16830,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(credential, self.subscription_id)
             compute_client = ComputeManagementClient(credential, self.subscription_id)
@@ -17612,7 +16970,6 @@ class AzureProvider(CloudProviderBase):
             List of NAT Gateways without Public IP addresses
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -17623,11 +16980,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -17757,7 +17110,6 @@ class AzureProvider(CloudProviderBase):
         """
         from azure.mgmt.network import NetworkManagementClient
         from azure.mgmt.compute import ComputeManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -17768,11 +17120,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and clients
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -17981,7 +17329,6 @@ class AzureProvider(CloudProviderBase):
             List of redundant NAT Gateways in same VNet
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
         from collections import defaultdict
 
         orphans = []
@@ -17993,11 +17340,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -18184,7 +17527,6 @@ class AzureProvider(CloudProviderBase):
             List of dev/test NAT Gateways running 24/7
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -18200,11 +17542,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -18405,7 +17743,6 @@ class AzureProvider(CloudProviderBase):
         """
         from azure.mgmt.network import NetworkManagementClient
         from azure.mgmt.compute import ComputeManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -18416,11 +17753,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and clients
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -18663,7 +17996,6 @@ class AzureProvider(CloudProviderBase):
         """
         from azure.mgmt.network import NetworkManagementClient
         from azure.monitor.query import MetricsQueryClient
-        from azure.identity import ClientSecretCredential
         from datetime import datetime, timedelta
 
         orphans = []
@@ -18680,11 +18012,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and clients
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -18858,7 +18186,6 @@ class AzureProvider(CloudProviderBase):
         """
         from azure.mgmt.network import NetworkManagementClient
         from azure.monitor.query import MetricsQueryClient
-        from azure.identity import ClientSecretCredential
         from datetime import datetime, timedelta
 
         orphans = []
@@ -18880,11 +18207,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and clients
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -19087,7 +18410,6 @@ class AzureProvider(CloudProviderBase):
             List of NAT Gateways where Private Link is a better alternative
         """
         from azure.mgmt.network import NetworkManagementClient
-        from azure.identity import ClientSecretCredential
 
         orphans = []
 
@@ -19098,11 +18420,7 @@ class AzureProvider(CloudProviderBase):
 
         try:
             # Create Azure credential and network client
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             network_client = NetworkManagementClient(
                 credential, self.subscription_id
@@ -20245,7 +19563,6 @@ class AzureProvider(CloudProviderBase):
             List of orphan AKS cluster resources
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.containerservice import ContainerServiceClient
 
         orphans: list[OrphanResourceData] = []
@@ -20254,11 +19571,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             aks_client = ContainerServiceClient(credential, self.subscription_id)
 
@@ -20535,15 +19848,10 @@ class AzureProvider(CloudProviderBase):
             Dict with aggregated metrics
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             metrics_client = MetricsQueryClient(credential)
 
@@ -20623,8 +19931,10 @@ class AzureProvider(CloudProviderBase):
         Returns:
             OrphanResourceData if waste detected, None otherwise
         """
+        if self.is_blocked("storage_accounts"):
+            return None
+
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.storage.blob import BlobServiceClient
 
         min_age_days = detection_rules.get("min_age_days", 30)
@@ -20644,11 +19954,7 @@ class AzureProvider(CloudProviderBase):
                 return None
 
             # Connect to Blob Service
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             account_url = f"https://{storage_account.name}.blob.core.windows.net"
             blob_service_client = BlobServiceClient(account_url, credential=credential)
@@ -20715,7 +20021,6 @@ class AzureProvider(CloudProviderBase):
             OrphanResourceData if waste detected, None otherwise
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.storage import StorageManagementClient
 
         min_size_threshold = detection_rules.get("min_size_threshold", 100)  # GB
@@ -20740,11 +20045,7 @@ class AzureProvider(CloudProviderBase):
                     return None
 
             # Check if lifecycle management policy exists
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             storage_client = StorageManagementClient(credential, self.subscription_id)
 
@@ -20814,8 +20115,10 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of OrphanResourceData (can return multiple container-level detections)
         """
+        if self.is_blocked("storage_accounts"):
+            return []
+
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.storage.blob import BlobServiceClient
 
         orphans = []
@@ -20829,11 +20132,7 @@ class AzureProvider(CloudProviderBase):
             if access_tier != "Hot":
                 return orphans
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             account_url = f"https://{storage_account.name}.blob.core.windows.net"
             blob_service_client = BlobServiceClient(account_url, credential=credential)
@@ -21121,18 +20420,16 @@ class AzureProvider(CloudProviderBase):
         self, storage_account, detection_rules: dict
     ) -> OrphanResourceData | None:
         """Detect soft-deleted blobs with retention too long (>30 days)."""
-        from azure.identity import ClientSecretCredential
+        if self.is_blocked("storage_accounts"):
+            return None
+
         from azure.storage.blob import BlobServiceClient
 
         max_retention_days = detection_rules.get("max_retention_days", 30)
         min_deleted_size_gb = detection_rules.get("min_deleted_size_gb", 10)
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             account_url = f"https://{storage_account.name}.blob.core.windows.net"
             blob_service_client = BlobServiceClient(account_url, credential=credential)
@@ -21186,18 +20483,16 @@ class AzureProvider(CloudProviderBase):
         self, storage_account, detection_rules: dict
     ) -> OrphanResourceData | None:
         """Detect blob versioning with excessive versions accumulated (>20 per blob)."""
-        from azure.identity import ClientSecretCredential
+        if self.is_blocked("storage_accounts"):
+            return None
+
         from azure.storage.blob import BlobServiceClient
 
         max_versions_per_blob = detection_rules.get("max_versions_per_blob", 5)
         min_age_days = detection_rules.get("min_age_days", 30)
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             account_url = f"https://{storage_account.name}.blob.core.windows.net"
             blob_service_client = BlobServiceClient(account_url, credential=credential)
@@ -21312,8 +20607,11 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of all detected orphan storage resources
         """
+        # Without the blob listing every account would look empty, hence deletable.
+        if self.is_blocked("storage_accounts"):
+            return []
+
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.storage import StorageManagementClient
         from azure.storage.blob import BlobServiceClient
 
@@ -21323,11 +20621,7 @@ class AzureProvider(CloudProviderBase):
         rules = detection_rules or {}
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             storage_client = StorageManagementClient(credential, self.subscription_id)
 
@@ -21473,8 +20767,10 @@ class AzureProvider(CloudProviderBase):
         Returns:
             List of all detected orphan file share resources
         """
+        if self.is_blocked("file_shares"):
+            return []
+
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.storage import StorageManagementClient
         from azure.storage.fileshare import ShareServiceClient
 
@@ -21484,11 +20780,7 @@ class AzureProvider(CloudProviderBase):
         rules = detection_rules or {}
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
 
             storage_client = StorageManagementClient(credential, self.subscription_id)
 
@@ -22102,6 +21394,9 @@ class AzureProvider(CloudProviderBase):
         Returns:
             Query results dictionary
         """
+        if self.is_blocked("function_app_settings"):
+            return {}
+
         try:
             # Try to get Application Insights configuration
             if not hasattr(function_app, "site_config") or not function_app.site_config:
@@ -24423,16 +23718,11 @@ class AzureProvider(CloudProviderBase):
         """
         try:
             from azure.monitor.query import MetricsQueryClient, MetricAggregationType
-            from azure.identity import ClientSecretCredential
             from datetime import datetime, timezone
 
             # Create metrics client if not provided
             if metrics_client is None:
-                credential = ClientSecretCredential(
-                    tenant_id=self.tenant_id,
-                    client_id=self.client_id,
-                    client_secret=self.client_secret,
-                )
+                credential = self.azure_credential()
                 metrics_client = MetricsQueryClient(credential)
 
             # Map aggregation string to enum
@@ -24544,18 +23834,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $39.42-$146/month (Consumption 0.5 vCPU+1GiB to D4 Dedicated)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
 
         orphans = []
         min_stopped_days = detection_rules.get("min_stopped_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
 
             for app in client.container_apps.list_by_subscription():
@@ -24644,18 +23929,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $15-146/month depending on plan (Consumption vs Dedicated)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             client = ContainerAppsAPIClient(credential, self.subscription_id)
 
@@ -24773,7 +24053,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $67-$1,089/month savings (migrate Dedicated → Consumption)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
 
         orphans = []
@@ -24787,11 +24066,7 @@ class AzureProvider(CloudProviderBase):
         }
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
 
             # List all managed environments
@@ -24915,18 +24190,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $19.71/month savings (25% overhead removal)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
 
         orphans = []
         dev_tags = detection_rules.get("dev_tags", ["dev", "test", "staging", "sandbox", "qa"]) if detection_rules else ["dev", "test", "staging", "sandbox", "qa"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
 
             for env in client.managed_environments.list_by_subscription():
@@ -25009,18 +24279,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $78.83/month (use Functions Consumption instead)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 60) if detection_rules else 60
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
 
             for app in client.container_apps.list_by_subscription():
@@ -25096,7 +24361,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $146/month (D4) to $1,168/month (D32) waste
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
 
         orphans = []
@@ -25107,11 +24371,7 @@ class AzureProvider(CloudProviderBase):
         }
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
 
             # Build a map of environment_id → app count
@@ -25213,7 +24473,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Minimal direct cost, mainly hygiene/complexity
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
 
         orphans = []
@@ -25221,11 +24480,7 @@ class AzureProvider(CloudProviderBase):
         min_revision_age_days = detection_rules.get("min_revision_age_days", 90) if detection_rules else 90
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
 
             for app in client.container_apps.list_by_subscription():
@@ -25306,7 +24561,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $118.24/month savings (rightsizing)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
         from azure.monitor.query import MetricsQueryClient
 
@@ -25315,11 +24569,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -25434,7 +24684,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Custom domain free, but certificate costs if external
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
         from azure.monitor.query import MetricsQueryClient
 
@@ -25443,11 +24692,7 @@ class AzureProvider(CloudProviderBase):
         max_requests_threshold = detection_rules.get("max_requests_threshold", 10) if detection_rules else 10
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -25524,17 +24769,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: No direct cost, security hygiene
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
 
         orphans = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
 
             for app in client.container_apps.list_by_subscription():
@@ -25628,7 +24868,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $94.60/month savings (75% reduction: 2 vCPU → 0.5 vCPU)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
         from azure.monitor.query import MetricsQueryClient
 
@@ -25637,11 +24876,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -25733,7 +24968,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $23.64/month savings (75% reduction: 4 GiB → 1 GiB)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
         from azure.monitor.query import MetricsQueryClient
 
@@ -25742,11 +24976,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -25837,7 +25067,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $78.83/month waste (100% - app not used)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
         from azure.monitor.query import MetricsQueryClient
 
@@ -25846,11 +25075,7 @@ class AzureProvider(CloudProviderBase):
         max_requests_threshold = detection_rules.get("max_requests_threshold", 100) if detection_rules else 100
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -25939,7 +25164,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $276.32/month savings (70% reduction: 10 replicas → 3)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
         from azure.monitor.query import MetricsQueryClient
 
@@ -25949,11 +25173,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -26058,7 +25278,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Waste capacity (stuck at max) or underprovisioned (stuck at min)
         """
         import math
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
         from azure.monitor.query import MetricsQueryClient
 
@@ -26067,11 +25286,7 @@ class AzureProvider(CloudProviderBase):
         max_stddev = detection_rules.get("max_stddev", 0.5) if detection_rules else 0.5
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -26183,7 +25398,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Trade-off: +$39.42/month (minReplicas=1) vs eliminate cold starts
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.appcontainers import ContainerAppsAPIClient
         from azure.monitor.query import MetricsQueryClient
 
@@ -26192,11 +25406,7 @@ class AzureProvider(CloudProviderBase):
         min_restart_count = detection_rules.get("min_restart_count", 50) if detection_rules else 50
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             client = ContainerAppsAPIClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -26284,18 +25494,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Infrastructure cost varies ($0-50/month depending on environment)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
@@ -26388,7 +25593,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $32/month per host (OS disk $12.29 + FSLogix storage)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
         from azure.mgmt.compute import ComputeManagementClient
 
@@ -26396,9 +25600,7 @@ class AzureProvider(CloudProviderBase):
         min_stopped_days = detection_rules.get("min_stopped_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -26495,16 +25697,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $140-180/month per host (VM + disk)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             for hp in avd_client.host_pools.list():
@@ -26586,16 +25785,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $933/month for 10 hosts (always-on $1,400 vs autoscale $467)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         min_hosts_for_autoscale = detection_rules.get("min_hosts_for_autoscale", 5) if detection_rules else 5
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             # Build scaling plan → host pool mapping
@@ -26678,16 +25874,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $840/month savings (10 hosts → 4 hosts)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         max_utilization = detection_rules.get("max_utilization_threshold", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             for hp in avd_client.host_pools.list():
@@ -26769,16 +25962,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: No direct cost but complexity waste
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             for ag in avd_client.application_groups.list_by_subscription():
@@ -26851,16 +26041,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Minimal but hygiene
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         min_age_days = detection_rules.get("min_age_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             for ws in avd_client.workspaces.list_by_subscription():
@@ -26919,7 +26106,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $10.11/month savings per host (Premium $22.40 → Standard $12.29)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
         from azure.mgmt.compute import ComputeManagementClient
 
@@ -26927,9 +26113,7 @@ class AzureProvider(CloudProviderBase):
         dev_tags = detection_rules.get("dev_environments", ["dev", "test", "staging", "qa", "sandbox"]) if detection_rules else ["dev", "test", "staging", "qa", "sandbox"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -27024,7 +26208,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $350/month for 10 hosts (~25% zone redundancy overhead)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
         from azure.mgmt.compute import ComputeManagementClient
 
@@ -27032,9 +26215,7 @@ class AzureProvider(CloudProviderBase):
         dev_tags = detection_rules.get("dev_environments", ["dev", "test", "staging", "qa", "sandbox"]) if detection_rules else ["dev", "test", "staging", "qa", "sandbox"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -27129,16 +26310,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $140-180/month per personal desktop
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         min_unused_days = detection_rules.get("min_unused_days", 60) if detection_rules else 60
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             for hp in avd_client.host_pools.list():
@@ -27220,16 +26398,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $143/month savings per 1TB (Premium $204 → Standard $61)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.storage import StorageManagementClient
 
         orphans = []
         max_utilization = detection_rules.get("max_utilization_threshold", 50) if detection_rules else 50
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             storage_client = StorageManagementClient(credential, self.subscription_id)
 
             for account in storage_client.storage_accounts.list():
@@ -27320,7 +26495,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $28/month per host (20% savings) + 20% performance gain
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
         from azure.mgmt.compute import ComputeManagementClient
 
@@ -27328,9 +26502,7 @@ class AzureProvider(CloudProviderBase):
         max_generation = detection_rules.get("max_generation_allowed", 3) if detection_rules else 3
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
             compute_client = ComputeManagementClient(credential, self.subscription_id)
 
@@ -27419,7 +26591,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $70/month savings (D4s_v4 $140 → D2s_v4 $70)
         """
         from datetime import datetime, timezone, timedelta as td
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
         from azure.mgmt.compute import ComputeManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
@@ -27429,9 +26600,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -27539,7 +26708,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $40/month savings (E4s_v4 $180 → D4s_v4 $140)
         """
         from datetime import datetime, timezone, timedelta as td
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
         from azure.mgmt.compute import ComputeManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
@@ -27549,9 +26717,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
             compute_client = ComputeManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
@@ -27677,16 +26843,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $700/month for 5 hosts (100% waste)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         min_idle_days = detection_rules.get("min_idle_days", 60) if detection_rules else 60
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             for hp in avd_client.host_pools.list():
@@ -27764,7 +26927,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $1,960/month savings (20 hosts → 6 hosts)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
@@ -27772,9 +26934,7 @@ class AzureProvider(CloudProviderBase):
         max_utilization = detection_rules.get("max_utilization_threshold", 20) if detection_rules else 20
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             for hp in avd_client.host_pools.list():
@@ -27852,16 +27012,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $140-280/month potential savings (reclaim capacity)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
         min_disconnected = detection_rules.get("min_disconnected_threshold", 5) if detection_rules else 5
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             for hp in avd_client.host_pools.list():
@@ -27940,15 +27097,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $2,301/month waste (4h/day mismatch × 10 hosts)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.desktopvirtualization import DesktopVirtualizationMgmtClient
 
         orphans = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             avd_client = DesktopVirtualizationMgmtClient(credential, self.subscription_id)
 
             # Build scaling plan info
@@ -28080,16 +27234,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $840/month for small cluster (storage only when stopped)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
         min_stopped_days = detection_rules.get("min_stopped_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -28164,7 +27315,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $8,400/month typical cluster
         """
         from datetime import datetime, timezone, timedelta as td
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -28172,9 +27322,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -28266,16 +27414,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $800/month savings per cluster (Premium → Standard)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
         dev_tags = detection_rules.get("dev_environments", ["dev", "test", "staging", "qa"]) if detection_rules else ["dev", "test", "staging", "qa"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -28332,16 +27477,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $5,600/month for 24/7 cluster vs scheduled/autoscaled
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
         min_worker_nodes = detection_rules.get("min_worker_nodes", 5) if detection_rules else 5
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -28394,16 +27536,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Security risk + no support
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
         min_version = detection_rules.get("min_cluster_version", "5.0") if detection_rules else "5.0"
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -28457,15 +27596,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $73/month for S0 tier SQL DB
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -28520,7 +27656,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $8,400/month typical cluster (100% waste)
         """
         from datetime import datetime, timezone, timedelta as td
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -28528,9 +27663,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -28600,16 +27733,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $200/month savings per head node
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
         recommended_sizes = detection_rules.get("max_head_node_sizes", ["Standard_D4_v2", "Standard_D4s_v3", "Standard_E4_v3"]) if detection_rules else ["Standard_D4_v2", "Standard_D4s_v3", "Standard_E4_v3"]
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -28662,15 +27792,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $490/month for D13_v2 edge node
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -28716,16 +27843,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Performance degradation
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
         min_disk_size_gb = detection_rules.get("min_disk_size_gb", 256) if detection_rules else 256
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -28781,7 +27905,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $2,800/month savings (reduce workers)
         """
         from datetime import datetime, timezone, timedelta as td
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -28790,9 +27913,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -28897,7 +28018,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $8,400/month if consistently idle
         """
         from datetime import datetime, timezone, timedelta as td
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -28905,9 +28025,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -28986,15 +28104,12 @@ class AzureProvider(CloudProviderBase):
         """
         # YARN memory metrics require Ambari API access which needs cluster credentials.
         # Detect via proxy: large memory-optimized workers with low activity.
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -29050,16 +28165,13 @@ class AzureProvider(CloudProviderBase):
         """
         # Shuffle metrics require Spark History Server / Ambari API access.
         # Flag clusters with many workers + high disk config as candidates for shuffle review.
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
         min_workers = detection_rules.get("min_workers_for_shuffle_review", 8) if detection_rules else 8
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -29108,15 +28220,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Not saving money if autoscale doesn't scale
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -29168,15 +28277,12 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $1,200/month savings
         """
         # Overlaps with scenario 14 (YARN memory waste) but focuses on VM-level downsizing
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
 
         orphans = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
 
             for cluster in hdi_client.clusters.list():
@@ -29237,7 +28343,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Wasted compute + developer time
         """
         from datetime import datetime, timezone, timedelta as td
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.hdinsight import HDInsightManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -29245,9 +28350,7 @@ class AzureProvider(CloudProviderBase):
         monitoring_days = detection_rules.get("monitoring_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id, client_id=self.client_id, client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             hdi_client = HDInsightManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 
@@ -29328,7 +28431,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $54-432/month depending on VM size
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.resource import ResourceManagementClient
         import requests
 
@@ -29336,11 +28438,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             resource_client = ResourceManagementClient(credential, self.subscription_id)
 
@@ -29580,17 +28678,12 @@ class AzureProvider(CloudProviderBase):
     async def _list_ml_compute_instances(self, region: str) -> list[dict]:
         """List all ML Compute Instances across workspaces in a region."""
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.resource import ResourceManagementClient
         import requests
 
         instances: list[dict] = []
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             resource_client = ResourceManagementClient(credential, self.subscription_id)
             token = credential.get_token('https://management.azure.com/.default')
 
@@ -29890,7 +28983,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $75/month waste downsizing DS12_v2 -> DS3_v2
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
         orphans: list[OrphanResourceData] = []
@@ -29902,11 +28994,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
 
             end_time = datetime.now(timezone.utc)
@@ -30447,7 +29535,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $107/month waste (75% reduction downsizing)
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
         orphans: list[OrphanResourceData] = []
@@ -30457,11 +29544,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=observation_days)
@@ -30544,7 +29627,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $500/month waste for NC6 (60-80% savings)
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
         orphans: list[OrphanResourceData] = []
@@ -30554,11 +29636,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=observation_days)
@@ -30643,7 +29721,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $54/month waste (50% savings with auto-shutdown)
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
         orphans: list[OrphanResourceData] = []
@@ -30653,11 +29730,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=observation_days)
@@ -30744,7 +29817,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $143/month waste (100% unused)
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
         orphans: list[OrphanResourceData] = []
@@ -30754,11 +29826,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=min_days)
@@ -30843,7 +29911,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $143/month waste
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         import requests
 
         orphans: list[OrphanResourceData] = []
@@ -30852,11 +29919,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             token = credential.get_token('https://management.azure.com/.default')
 
             end_time = datetime.now(timezone.utc)
@@ -30950,7 +30013,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $71/month waste (E8s_v3 -> E4s_v3)
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
         orphans: list[OrphanResourceData] = []
@@ -30960,11 +30022,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=observation_days)
@@ -31046,7 +30104,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $143/month waste
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
         orphans: list[OrphanResourceData] = []
@@ -31056,11 +30113,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=observation_days)
@@ -31144,7 +30197,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $143/month waste
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
         orphans: list[OrphanResourceData] = []
@@ -31154,11 +30206,7 @@ class AzureProvider(CloudProviderBase):
         try:
             instances = await self._list_ml_compute_instances(region)
 
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             metrics_client = MetricsQueryClient(credential)
             end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=observation_days)
@@ -31244,18 +30292,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $70-876/month depending on SKU (100% waste)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
 
         orphans: list[OrphanResourceData] = []
         min_empty_days = detection_rules.get("min_empty_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
 
             for plan in web_client.app_service_plans.list():
@@ -31331,18 +30374,13 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $91/month savings (P1v2 $146 -> B2 $55)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
 
         orphans: list[OrphanResourceData] = []
         dev_keywords = ['dev', 'test', 'staging', 'sandbox', 'poc', 'demo', 'lab', 'trial', 'qa']
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
 
             for plan in web_client.app_service_plans.list():
@@ -31425,7 +30463,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $140/month for S2 (50% waste during off-peak)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -31433,11 +30470,7 @@ class AzureProvider(CloudProviderBase):
         min_instances = detection_rules.get("min_instances_for_autoscale", 2) if detection_rules else 2
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -31518,7 +30551,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $7/month for S1 (10% overhead)
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -31527,11 +30559,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -31624,7 +30652,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $146/month per P1v2 slot
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -31632,11 +30659,7 @@ class AzureProvider(CloudProviderBase):
         min_days_no_traffic = detection_rules.get("min_days_no_traffic", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -31730,7 +30753,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $70/month (S2 $140 -> S1 $70)
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -31740,11 +30762,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -31844,17 +30862,12 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $70/month for S1
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
 
             # Cache plan details by ID
@@ -31935,18 +30948,13 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $70/month (3x S1 $210 -> 1x S2 $140)
         """
         from collections import defaultdict
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
 
         orphans: list[OrphanResourceData] = []
         max_apps_per_plan = detection_rules.get("max_apps_per_plan_threshold", 5) if detection_rules else 5
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
 
             # Group plans by SKU tier in this region
@@ -32033,17 +31041,12 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Premium tier premium for VNet integration
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
 
         orphans: list[OrphanResourceData] = []
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
 
             for app in web_client.web_apps.list():
@@ -32109,7 +31112,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: Security risk + missing performance features
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
 
         orphans: list[OrphanResourceData] = []
@@ -32126,11 +31128,7 @@ class AzureProvider(CloudProviderBase):
         }
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
 
             for app in web_client.web_apps.list():
@@ -32234,7 +31232,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $52/month (S2 $140 -> S1 $88)
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -32243,11 +31240,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -32339,7 +31332,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $42/month (S2 $140 -> B3 $98)
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -32348,11 +31340,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -32444,7 +31432,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $70/month S1 waste (move to Functions/Container Apps)
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -32454,11 +31441,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
 
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
@@ -32581,7 +31564,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $28/month (40% savings with auto-shutdown)
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -32590,11 +31572,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -32686,7 +31664,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Waste compute serving errors
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -32696,11 +31673,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -32794,7 +31767,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Performance issue + potential over-provisioning needed
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -32803,11 +31775,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -32890,7 +31858,6 @@ class AzureProvider(CloudProviderBase):
 
         Cost Impact: $140/month for 2x S1 (could scale to 1)
         """
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -32898,11 +31865,7 @@ class AzureProvider(CloudProviderBase):
         min_days = detection_rules.get("min_days_with_autoscale", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -32995,7 +31958,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: Poor user experience + performance issue
         """
         from datetime import datetime, timezone, timedelta
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.web import WebSiteManagementClient
         from azure.mgmt.monitor import MonitorManagementClient
 
@@ -33004,11 +31966,7 @@ class AzureProvider(CloudProviderBase):
         observation_days = detection_rules.get("min_observation_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret
-            )
+            credential = self.azure_credential()
             web_client = WebSiteManagementClient(credential, self.subscription_id)
             monitor_client = MonitorManagementClient(credential, self.subscription_id)
 
@@ -33093,7 +32051,6 @@ class AzureProvider(CloudProviderBase):
         - Unlimited plan: $950-6,400/month
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
@@ -33101,11 +32058,7 @@ class AzureProvider(CloudProviderBase):
         min_not_provisioned_days = detection_rules.get("min_not_provisioned_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
             circuits = list(network_client.express_route_circuits.list_all())
@@ -33214,7 +32167,6 @@ class AzureProvider(CloudProviderBase):
         Cost Impact: $950-6,400/month (same as not provisioned)
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
 
         orphans = []
@@ -33223,11 +32175,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 7) if detection_rules else 7
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             network_client = NetworkManagementClient(credential, self.subscription_id)
 
             circuits = list(network_client.express_route_circuits.list_all())
@@ -33352,7 +32300,6 @@ class AzureProvider(CloudProviderBase):
         - UltraPerformance: $1,367/month
         """
         from datetime import datetime, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
         from azure.mgmt.resource import ResourceManagementClient
 
@@ -33361,11 +32308,7 @@ class AzureProvider(CloudProviderBase):
         min_age_days = detection_rules.get("min_age_days", 14) if detection_rules else 14
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             network_client = NetworkManagementClient(credential, self.subscription_id)
             resource_client = ResourceManagementClient(credential, self.subscription_id)
 
@@ -33509,7 +32452,6 @@ class AzureProvider(CloudProviderBase):
         - 10 Gbps: $6,400/month (Unlimited plan)
         """
         from datetime import datetime, timedelta, timezone
-        from azure.identity import ClientSecretCredential
         from azure.mgmt.network import NetworkManagementClient
         from azure.monitor.query import MetricsQueryClient, MetricAggregationType
 
@@ -33519,11 +32461,7 @@ class AzureProvider(CloudProviderBase):
         min_underutilized_days = detection_rules.get("min_underutilized_days", 30) if detection_rules else 30
 
         try:
-            credential = ClientSecretCredential(
-                tenant_id=self.tenant_id,
-                client_id=self.client_id,
-                client_secret=self.client_secret,
-            )
+            credential = self.azure_credential()
             network_client = NetworkManagementClient(credential, self.subscription_id)
             metrics_client = MetricsQueryClient(credential)
 

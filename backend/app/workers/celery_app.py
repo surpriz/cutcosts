@@ -53,6 +53,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.wake_expired_snoozes",
         "schedule": crontab(minute="*/15"),  # Every 15 minutes
     },
+    "close-interrupted-scans": {
+        "task": "app.workers.tasks.close_interrupted_scans",
+        "schedule": crontab(minute="*/15"),  # Every 15 minutes
+    },
     "refresh-demo-data": {
         "task": "app.workers.tasks.refresh_demo_data",
         "schedule": crontab(hour=3, minute=30),  # Every day at 3:30 AM UTC

@@ -1,5 +1,6 @@
 """Cloud bill and health score stored after a complete scan (V0-12)."""
 
+import json
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -16,8 +17,9 @@ from app.models.finding import HealthScore
 from app.models.scan import Scan
 from app.services.cloud_bills import last_closed_month
 from app.services.findings_sync import legacy_sources_complete
-from app.services.health_score import refresh_health_score_safely
+from app.services.health_score import LEFT_OUT_ON_PURPOSE, refresh_health_score_safely
 from tests.checks.aws_fakes import FakeAws, client_error
+from tests.checks.azure_fakes import SUBSCRIPTION, FakeAzure, error
 from tests.factories import (
     FX,
     IDLE_VOLUME,
@@ -49,9 +51,7 @@ async def seed(db: AsyncSession, tenant: Tenant, **context: Any) -> None:
     await db.commit()
 
 
-async def refresh(
-    db: AsyncSession, tenant: Tenant, session: FakeAws, **kw: Any
-) -> HealthScore | None:
+async def refresh(db: AsyncSession, tenant: Tenant, session: Any, **kw: Any) -> HealthScore | None:
     params: dict[str, Any] = {"scan_complete": True, "now": NOW, **kw}
     return await refresh_health_score_safely(
         db, account=tenant.account, session=session, fx=FX, **params
@@ -228,3 +228,126 @@ def test_disabled_detection_does_not_make_a_scan_incomplete() -> None:
     assert legacy_sources_complete(["eu-west-3"], unrelated)
     assert not legacy_sources_complete(["eu-west-3"], off | denied, off)
     assert not legacy_sources_complete([], set())
+
+
+# --- Azure -------------------------------------------------------------------
+
+
+@pytest.fixture
+async def azure_tenant(db_session: AsyncSession, tenant: Tenant) -> Tenant:
+    """The same waste and flaw, on an Azure subscription."""
+    tenant.account.provider = "azure"
+    tenant.account.account_identifier = SUBSCRIPTION
+    tenant.account.connection_method = "app_consent"
+    await db_session.commit()
+    return tenant
+
+
+def azure_bill(*rows: list[Any]) -> FakeAzure:
+    columns = [{"name": "Cost"}, {"name": "Currency"}]
+    answer = {"properties": {"nextLink": None, "columns": columns, "rows": list(rows)}}
+    return FakeAzure().provide("Microsoft.CostManagement/query", answer)
+
+
+async def test_azure_counts_like_aws_on_its_own_bill(
+    db_session: AsyncSession, azure_tenant: Tenant
+) -> None:
+    azure = azure_bill([200.0, "EUR"])
+
+    row = await refresh(db_session, azure_tenant, azure.session())
+    await refresh(db_session, azure_tenant, azure.session(), now=NOW + timedelta(hours=5))
+
+    assert row is not None and (row.score, row.partial) == (80, False)
+    [request] = azure.requests  # once a day
+    period = json.loads(request.content)["timePeriod"]
+    assert period == {"from": "2027-01-01T00:00:00Z", "to": "2027-01-31T23:59:59Z"}
+
+
+@pytest.mark.parametrize(
+    "azure",
+    [
+        azure_bill([10, "EUR"], [5, "USD"]),
+        azure_bill([-3, "EUR"]),
+        FakeAzure().provide("Microsoft.CostManagement/query", error(403, "AuthorizationFailed")),
+    ],
+    ids=["two-currencies", "refund", "refused"],
+)
+async def test_azure_without_a_bill_is_partial_never_estimated(
+    db_session: AsyncSession, azure_tenant: Tenant, azure: FakeAzure
+) -> None:
+    row = await refresh(db_session, azure_tenant, azure.session())
+    assert row is not None and (row.score, row.partial) == (90, True)
+    assert (await db_session.execute(select(CloudBill))).first() is None
+
+
+@pytest.mark.parametrize("rows", [[], [[0, "EUR"]]], ids=["no-row", "zero"])
+async def test_an_empty_azure_subscription_does_not_hide_the_other_bills(
+    db_session: AsyncSession, tenant: Tenant, rows: list[list[Any]]
+) -> None:
+    """Seen on staging: one new subscription took the waste out of the whole score."""
+    await refresh(db_session, tenant, aws(bill("250")))
+    empty = CloudAccount(
+        user_id=tenant.user.id,
+        organization_id=tenant.organization.id,
+        client_id=tenant.client.id,
+        provider="azure",
+        account_name="new",
+        account_identifier=SUBSCRIPTION,
+        connection_method="app_consent",
+        connection_status="connected",
+    )
+    db_session.add(empty)
+    await db_session.commit()
+
+    row = await refresh_health_score_safely(
+        db_session,
+        account=empty,
+        session=azure_bill(*rows).session(),
+        fx=FX,
+        scan_complete=True,
+        now=NOW,
+    )
+    assert row is not None and (row.score, row.partial) == (80, False)
+
+
+async def test_a_bill_of_zero_alone_keeps_the_score_partial(
+    db_session: AsyncSession, azure_tenant: Tenant
+) -> None:
+    row = await refresh(db_session, azure_tenant, azure_bill().session())
+    assert row is not None and (row.score, row.partial) == (90, True)
+
+
+async def test_the_scan_before_does_not_flag_the_one_running(
+    db_session: AsyncSession, tenant: Tenant
+) -> None:
+    """The score is stored before the scan ends: its own last result is outdated."""
+    db_session.add(
+        Scan(cloud_account_id=tenant.account.id, status="completed", error_message="AZ-01 (x)")
+    )
+    await db_session.commit()
+
+    row = await refresh(db_session, tenant, aws(bill("250")), scan_running=True)
+
+    assert row is not None and row.checks_incomplete is False
+
+
+async def test_checks_left_out_on_purpose_do_not_flag_the_score(
+    db_session: AsyncSession, azure_tenant: Tenant
+) -> None:
+    note = f"{LEFT_OUT_ON_PURPOSE}: AKS workloads."
+    for day, message, flagged in (
+        (1, note, False),
+        (2, f"Controls that could not run: AZ-05 (AuthorizationFailed) {note}", True),
+    ):
+        db_session.add(
+            Scan(
+                cloud_account_id=azure_tenant.account.id,
+                status="completed",
+                scan_type="manual",
+                error_message=message,
+                created_at=datetime(2027, 2, day),
+            )
+        )
+        await db_session.commit()
+        row = await refresh(db_session, azure_tenant, azure_bill([200.0, "EUR"]).session())
+        assert row is not None and row.checks_incomplete is flagged

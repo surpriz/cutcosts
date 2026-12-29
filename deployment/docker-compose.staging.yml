@@ -34,7 +34,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cutcosts}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cutcosts} -d ${POSTGRES_DB:-cutcosts_staging}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -71,6 +71,8 @@ services:
     volumes:
       - encryption_key:/encryption_key_data
       - ../init_encryption.sh:/app/init_encryption.sh:ro
+      # Certificate of the CutCosts Azure application (infra/azure/README.md)
+      - /etc/cutcosts/azure-staging:/run/cutcosts-azure:ro
     <<: *backend-env
     depends_on:
       postgres:
@@ -92,10 +94,12 @@ services:
     image: cutcosts_staging-backend
     container_name: cutcosts_staging_celery_worker
     restart: unless-stopped
-    command: sh -c "./init_encryption.sh && celery -A app.workers.celery_app worker --loglevel=info --concurrency=1"
+    command: sh -c "./init_encryption.sh && exec celery -A app.workers.celery_app worker --loglevel=info --concurrency=1"
     volumes:
       - encryption_key:/encryption_key_data
       - ../init_encryption.sh:/app/init_encryption.sh:ro
+      # Certificate of the CutCosts Azure application (infra/azure/README.md)
+      - /etc/cutcosts/azure-staging:/run/cutcosts-azure:ro
     <<: *backend-env
     depends_on:
       staging-backend:
@@ -128,7 +132,15 @@ services:
         condition: service_started
       redis:
         condition: service_healthy
-    mem_limit: 256m
+    # The image checks the API by default, which beat does not serve.
+    healthcheck:
+      test: ["CMD-SHELL", "ps aux | grep '[c]elery.*beat' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # Loading the tasks alone takes about 265 MB: at 256m it was killed on every start.
+    mem_limit: 384m
     networks:
       - internal
 
@@ -141,6 +153,7 @@ services:
         NEXT_PUBLIC_APP_NAME: CutCosts
         NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
         NEXT_PUBLIC_SENTRY_ENVIRONMENT: staging
+        NEXT_PUBLIC_ENABLED_PROVIDERS: ${ENABLED_PROVIDERS:-aws}
     image: cutcosts_staging-staging-frontend
     container_name: cutcosts_staging_frontend
     restart: unless-stopped

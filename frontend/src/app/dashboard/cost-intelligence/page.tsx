@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useInventoryStore } from "@/stores/useInventoryStore";
 import { useAccountStore } from "@/stores/useAccountStore";
 import {
@@ -68,6 +69,8 @@ import {
 import type { ResourceType } from "@/types";
 import useSubscriptionStore from "@/stores/useSubscriptionStore";
 import { PaywallOverlay } from "@/components/subscription";
+import { BillCard } from "@/components/inventory/BillCard";
+import { InventoryStatus } from "@/components/inventory/InventoryStatus";
 import { EstimateNotice } from "@/components/findings/EstimateNotice";
 import { actionLabel, effectivePriority, hasSavings } from "@/lib/optimization";
 
@@ -208,6 +211,7 @@ function formatResourceType(type: string): string {
 }
 
 export default function CostIntelligencePage() {
+  const t = useTranslations("inventory");
   const router = useRouter();
   const { accounts, fetchAccounts } = useAccountStore();
   const {
@@ -255,16 +259,12 @@ export default function CostIntelligencePage() {
     }
   }, [accounts, selectedAccountId]);
 
-  useEffect(() => {
-    if (selectedAccountId) {
-      fetchStats(selectedAccountId);
-      fetchCostBreakdown(selectedAccountId);
-      fetchHighCostResources(selectedAccountId, minCostFilter, 10);
-      fetchAllResources({
-        cloud_account_id: selectedAccountId,
-        limit: 100,
-      });
-    }
+  const refresh = React.useCallback(() => {
+    if (!selectedAccountId) return;
+    fetchStats(selectedAccountId);
+    fetchCostBreakdown(selectedAccountId);
+    fetchHighCostResources(selectedAccountId, minCostFilter, 10);
+    fetchAllResources({ cloud_account_id: selectedAccountId, limit: 100 });
   }, [
     selectedAccountId,
     minCostFilter,
@@ -273,6 +273,8 @@ export default function CostIntelligencePage() {
     fetchHighCostResources,
     fetchAllResources,
   ]);
+
+  useEffect(refresh, [refresh]);
 
   // Get resource color based on status
   const getResourceColor = (resource: any) => {
@@ -292,10 +294,10 @@ export default function CostIntelligencePage() {
       };
     } else {
       return {
-        bg: "from-green-50 to-emerald-50",
-        border: "border-green-200",
-        badge: "bg-green-100 text-green-700",
-        label: "Optimized",
+        bg: "from-gray-50 to-white",
+        border: "border-gray-200",
+        badge: "bg-gray-100 text-gray-700",
+        label: "No advice",
       };
     }
   };
@@ -433,6 +435,20 @@ export default function CostIntelligencePage() {
 
       <EstimateNotice />
 
+      {stats && (
+        <InventoryStatus
+          pending={stats.inventory_pending}
+          empty={stats.total_resources === 0}
+          onRefresh={refresh}
+        />
+      )}
+      {stats && (
+        <BillCard
+          bill={stats.last_bill}
+          provider={accounts.find((a) => a.id === selectedAccountId)?.provider ?? "aws"}
+        />
+      )}
+
       {/* Stats Cards */}
       {stats && (
         <div className="grid gap-6 sm:grid-cols-3">
@@ -560,12 +576,12 @@ export default function CostIntelligencePage() {
                             className={`font-medium ${
                               resource.is_optimizable
                                 ? "text-orange-600"
-                                : "text-green-600"
+                                : "text-gray-600"
                             }`}
                           >
                             {resource.is_optimizable
                               ? "Optimizable"
-                              : "Optimized"}
+                              : "No advice here"}
                           </span>
                         </p>
                       </div>
@@ -736,8 +752,8 @@ export default function CostIntelligencePage() {
           <div className="flex items-center gap-6 mb-6 p-4 bg-gray-50 rounded-lg">
             <span className="text-sm font-medium text-gray-700">Legend:</span>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded"></div>
-              <span className="text-sm text-gray-600">Optimized (no savings)</span>
+              <div className="w-4 h-4 bg-gradient-to-r from-gray-50 to-white border border-gray-300 rounded"></div>
+              <span className="text-sm text-gray-600">No advice here</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 bg-gradient-to-r from-orange-50 to-amber-50 border border-orange-200 rounded"></div>
@@ -823,12 +839,8 @@ export default function CostIntelligencePage() {
                         </p>
                       </>
                     ) : resource.is_optimizable ? (
-                      <p className="text-sm font-medium text-gray-600">No savings</p>
-                    ) : (
-                      <p className="text-lg font-bold text-green-600">
-                        ✓ Optimized
-                      </p>
-                    )}
+                      <p className="text-sm font-medium text-gray-600">{t("notMeasured")}</p>
+                    ) : null}
                   </div>
                 </div>
               );
@@ -847,34 +859,6 @@ export default function CostIntelligencePage() {
         </PaywallOverlay>
       )}
 
-      {/* Empty State */}
-      {!isLoading && stats && stats.total_resources === 0 && (
-        <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-lg">
-          <BarChart3 className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-xl font-bold text-gray-900 mb-2">
-            No Resources Found
-          </h3>
-          <p className="text-gray-600 mb-6">
-            No resources found for this account.
-            {accounts.length > 1 && (
-              <span className="block mt-2">
-                Try selecting a different account above, or run a scan to discover resources.
-              </span>
-            )}
-            {accounts.length === 1 && (
-              <span className="block mt-2">
-                Run a scan to discover your cloud resources and costs.
-              </span>
-            )}
-          </p>
-          <a
-            href="/dashboard/scans"
-            className="inline-flex items-center px-6 py-3 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors"
-          >
-            Run Your First Scan
-          </a>
-        </div>
-      )}
     </div>
   );
 }

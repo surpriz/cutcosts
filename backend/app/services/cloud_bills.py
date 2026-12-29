@@ -1,4 +1,4 @@
-"""Monthly cloud bill of an AWS account, from Cost Explorer.
+"""Monthly cloud bill of an account, from Cost Explorer or Azure Cost Management.
 
 AWS bills the customer 0.01 USD for each Cost Explorer request, so a bill read
 successfully is kept for a day. A bill that cannot be read is unknown, never
@@ -15,7 +15,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.checks.aws.client import AWS_CONFIG, GLOBAL_REGION, AwsCaller
+from app.checks.azure.client import AzureCaller, AzureSession
+from app.checks.azure.pricing import read_total
 from app.checks.engine.base import CheckFailedError
+from app.core.tenancy import scoped
 from app.domain.findings_service import utcnow
 from app.domain.money import Money
 from app.models.cloud_account import CloudAccount
@@ -71,7 +74,23 @@ async def read_aws_bill(session: Any, account_identifier: str, month: date) -> M
     return bill if bill.amount > 0 else None
 
 
-async def refresh_aws_bill(
+async def read_azure_bill(session: AzureSession, month: date) -> Money | None:
+    """Bill of ``month``, or None when Azure does not give a usable amount.
+
+    Usage and purchases of the subscription, before tax and credits. The whole
+    subscription, even when the scan is limited to some resource groups. Zero is
+    a usable amount: a new subscription must not hide the bills of the others.
+    """
+    end = (month + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    try:
+        bill = await read_total(AzureCaller("cloud-bill", session), month, end)
+    except CheckFailedError as exc:
+        logger.warning("cloud_bill.unavailable", error=exc.code)
+        return None
+    return bill if bill is not None and bill.amount >= 0 else None
+
+
+async def refresh_bill(
     db: AsyncSession, account: CloudAccount, session: Any, now: datetime | None = None
 ) -> CloudBill | None:
     """Bill of the last closed month, read at most once a day. Flushes."""
@@ -88,7 +107,10 @@ async def refresh_aws_bill(
     if stored is not None and current - stored.fetched_at < BILL_MAX_AGE:
         return stored
 
-    bill = await read_aws_bill(session, account.account_identifier, month)
+    if account.provider == "azure":
+        bill = await read_azure_bill(session, month)
+    else:
+        bill = await read_aws_bill(session, account.account_identifier, month)
     if bill is None:
         return stored
     if stored is None:
@@ -104,3 +126,16 @@ async def refresh_aws_bill(
     stored.fetched_at = current
     await db.flush()
     return stored
+
+
+async def latest_bill(
+    db: AsyncSession, organization_id: uuid.UUID, cloud_account_id: uuid.UUID
+) -> CloudBill | None:
+    """The most recent monthly bill stored for one account of the organization."""
+    result = await db.execute(
+        scoped(select(CloudBill), CloudBill, organization_id)
+        .where(CloudBill.cloud_account_id == cloud_account_id)
+        .order_by(CloudBill.month.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
