@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Download, RefreshCw } from "lucide-react";
 import { reportsAPI } from "@/lib/api";
-import { formatPeriod } from "@/lib/reports";
+import { formatPeriod, nextPeriod } from "@/lib/reports";
 import type { Report, ReportList, ReportLocale, ReportSettingsChange } from "@/types/reports";
 
 const REFRESH_MS = 3000;
@@ -150,8 +150,13 @@ export function Reports() {
                 </button>
               </div>
             )}
-            {list.items.length === 0 && !missing && (
-              <p className="p-6 text-sm text-gray-600">{t("empty")}</p>
+            {/* This month's report comes out on the 1st of the next one. */}
+            {list.items.length === 0 && !missing && list.next_period && (
+              <p className="p-6 text-sm text-gray-600">
+                {t("empty", {
+                  month: formatPeriod(nextPeriod(nextPeriod(list.next_period)), locale),
+                })}
+              </p>
             )}
             <ul className="divide-y border-t first:border-t-0">
               {list.items.map((report) => (

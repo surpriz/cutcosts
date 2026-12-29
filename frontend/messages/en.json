@@ -866,7 +866,7 @@
     "paidOnly": "Paid plans get a one-page report every month, as a PDF and by email.",
     "available": "The {month} report has not been created yet.",
     "generate": "Create the report",
-    "empty": "No report yet. The first one covers the first full month with a completed scan.",
+    "empty": "Your first report will be available on 1 {month}, if a scan finishes by then.",
     "download": "Download",
     "downloadOf": "Download the {month} report",
     "pending": "Being created…",
