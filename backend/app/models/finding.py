@@ -20,6 +20,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -27,7 +28,7 @@ from sqlalchemy import (
     false,
 )
 from sqlalchemy.dialects.postgresql import JSON, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 from sqlalchemy.sql import func
 
 from app.core.database import Base
@@ -37,6 +38,7 @@ from app.domain.enums import (
     Environment,
     FindingStatus,
     RemediationType,
+    ReportStatus,
 )
 
 MONEY = Numeric(14, 4)
@@ -242,9 +244,23 @@ class HealthScore(Base):
 
 
 class Report(Base):
-    """Executive report generated for a managed client."""
+    """Monthly executive report of a managed client (V1-03).
+
+    The PDF is stored here: the API and the worker share no disk, and it goes
+    away with its organization.
+    """
 
     __tablename__ = "reports"
+    __table_args__ = (
+        UniqueConstraint("client_id", "period", "locale", name="uq_reports_client_period_locale"),
+        # Same demo flag as the organization: demo and real rows never mix (V0-16).
+        ForeignKeyConstraint(
+            ["organization_id", "is_demo"],
+            ["organizations.id", "organizations.is_demo"],
+            name="fk_reports_organization_demo",
+            ondelete="CASCADE",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     organization_id: Mapped[uuid.UUID] = _organization_fk()
@@ -255,8 +271,21 @@ class Report(Base):
         index=True,
     )
     period: Mapped[str] = mapped_column(String(7), nullable=False)  # YYYY-MM
-    pdf_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     locale: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20),
+        default=ReportStatus.PENDING.value,
+        server_default=ReportStatus.PENDING.value,
+        nullable=False,
+    )
+    # Loaded only when asked for: lists do not carry the files.
+    pdf: Mapped[bytes | None] = deferred(mapped_column(LargeBinary, nullable=True))
+    requested_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+    # Set once the owners got the monthly email: it is sent once.
+    emailed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
 

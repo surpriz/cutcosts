@@ -393,6 +393,9 @@ export default function PrivacyPolicyPage() {
             <strong>Scan history and detected resources:</strong> Until you remove the cloud account they belong to, or your account is deleted
           </li>
           <li>
+            <strong>Monthly reports:</strong> 24 months, or until your account is deleted
+          </li>
+          <li>
             <strong>ML data:</strong> Only if you opted in. Kept up to 3 years, then deleted automatically. Withdrawing consent stops new collection; to delete what was already collected, email privacy@cutcosts.tech
           </li>
           <li>

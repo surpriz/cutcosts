@@ -91,12 +91,19 @@ class ConnectionMethod(str, Enum):
     ROLE = "role"  # sts:AssumeRole + ExternalId, nothing secret stored
     APP_CONSENT = "app_consent"  # Azure: CutCosts application + custom role, same rule
 
+
 class ConnectionStatus(str, Enum):
     """Whether CutCosts can currently reach a cloud account."""
 
     PENDING = "pending"  # ExternalId issued, role not verified yet
     CONNECTED = "connected"
     ERROR = "error"  # last verification or scan could not assume the role
+
+
+class ReportStatus(str, Enum):
+    PENDING = "pending"
+    READY = "ready"
+    FAILED = "failed"
 
 
 class RemediationType(str, Enum):
