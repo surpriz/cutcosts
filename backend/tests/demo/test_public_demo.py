@@ -52,7 +52,7 @@ async def test_a_visitor_sees_the_paid_view_without_an_account(
     assert page["health_score"]["score"] > 0
     assert page["items"][0]["finding"]["fix_guidance"]["cli"]
     resolved = await async_client.get("/api/v1/demo/findings", params={"status": "resolved"})
-    assert [f["status"] for f in resolved.json()["items"]] == ["resolved"]
+    assert {f["status"] for f in resolved.json()["items"]} == {"resolved"}
 
 
 async def test_real_data_never_shows(async_client: AsyncClient, db_session: AsyncSession) -> None:

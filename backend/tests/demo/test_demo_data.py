@@ -5,6 +5,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -12,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from httpx import AsyncClient
+from pypdf import PdfReader
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,13 +22,14 @@ from app.checks.engine import persist_drafts
 from app.core.security import create_access_token
 from app.domain.money import Money
 from app.models.cloud_account import CloudAccount
-from app.models.finding import Finding, HealthScore, SavingsLedger
+from app.models.finding import Finding, HealthScore, Report, SavingsLedger
 from app.models.organization import Member, Organization
 from app.models.scan import Scan
 from app.models.subscription_plan import SubscriptionPlan
 from app.models.user import User
 from app.models.user_preferences import UserPreferences
 from app.schemas.finding import MASKED_IDENTIFIER
+from app.services import executive_report
 from app.services.health_score import store_health_score
 from app.services.ml_data_collector import has_ml_consent
 from app.services.savings import identified_savings
@@ -100,13 +103,19 @@ async def test_every_row_of_the_script_is_flagged(db_session: AsyncSession) -> N
     organization = await _seed(db_session)
 
     assert organization.is_demo is True
-    for model in (CloudAccount, Scan, Finding, SavingsLedger):
+    for model in (CloudAccount, Scan, Finding, SavingsLedger, Report):
         flags = (await db_session.execute(select(model.is_demo))).scalars().all()
         assert flags and all(flags), model.__name__
 
     findings = (await db_session.execute(select(Finding))).scalars().all()
     assert {"delete", "optimize", "secure"} <= {f.action_type for f in findings}
-    assert [f.control_id for f in findings if f.status == "resolved"] == ["AWS-15"]
+    assert {f.control_id for f in findings if f.status == "resolved"} == {
+        "AWS-04",
+        "AWS-07",
+        "AWS-14",
+        "AWS-15",
+        "AWS-18",
+    }
     # The scan screen and the priority actions must tell the same amount.
     accounts = (await db_session.execute(select(CloudAccount))).scalars().all()
     assert {(a.provider, a.billing_currency) for a in accounts} == {
@@ -124,8 +133,11 @@ async def test_every_row_of_the_script_is_flagged(db_session: AsyncSession) -> N
         assert {f.currency for f in mine} == {account.billing_currency}
         possible = sum(f.monthly_saving for f in mine if f.status == "open")
         assert possible == Decimal(str(latest))
-    score = (await db_session.execute(select(HealthScore))).scalar_one()
-    assert 0 < score.score < 100 and score.partial is False
+    scores = (await db_session.execute(select(HealthScore).order_by(HealthScore.date))).scalars()
+    history = [(score.score, score.partial) for score in scores]
+    # Six closed months and today, better and better.
+    assert len(history) == 7 and history == sorted(history)
+    assert all(0 < score < 100 and not partial for score, partial in history)
 
 
 async def test_account_holds_nothing_to_connect_with(db_session: AsyncSession) -> None:
@@ -406,3 +418,35 @@ async def test_delete_removes_the_demo_and_only_the_demo(db_session: AsyncSessio
         flags = (await db_session.execute(select(model.is_demo))).scalars().all()
         assert not any(flags), model.__name__
     await _seed(db_session)  # and it can be created again
+
+
+# --- executive report (V1-03) -----------------------------------------------
+
+
+async def test_the_demo_report_says_it_is_a_demonstration_and_is_never_emailed(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    pro_subscription_plan: SubscriptionPlan,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    send = MagicMock(return_value=True)
+    monkeypatch.setattr(executive_report, "send_email", send)
+    organization = await _seed(db_session, paid=True)
+    _sign_in(async_client, await _demo_user_id(db_session, organization))
+
+    items = (await async_client.get("/api/v1/reports")).json()["items"]
+    assert {(item["locale"], item["status"]) for item in items} == {
+        ("en", "ready"),
+        ("fr", "ready"),
+    }
+    marks = {"en": "Demonstration: made-up", "fr": "Démonstration : entreprise"}
+    for item in items:
+        response = await async_client.get(f"/api/v1/reports/{item['id']}/pdf")
+        text = "".join(p.extract_text() for p in PdfReader(BytesIO(response.content)).pages)
+        assert marks[item["locale"]] in text
+        assert "-demo" in response.headers["content-disposition"]
+
+    assert await executive_report.monthly_reports(db_session) == []
+    result = await executive_report.generate(uuid.UUID(items[0]["id"]), db_session, send=True)
+    assert result == {"status": "ready", "emails": 0}
+    send.assert_not_called()

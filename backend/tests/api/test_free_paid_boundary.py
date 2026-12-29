@@ -25,7 +25,7 @@ from app.domain.enums import FindingStatus, MemberRole
 from app.domain.money import Money
 from app.main import app
 from app.models.all_cloud_resource import AllCloudResource
-from app.models.finding import Finding
+from app.models.finding import Finding, Report
 from app.models.organization import Member
 from app.models.orphan_resource import OrphanResource
 from app.models.scan import Scan
@@ -69,6 +69,7 @@ SERVED_PREFIXES = (
     "findings",
     "actions",
     "health-score",
+    "reports",
     "assets",
     "resources",
     "scans",
@@ -88,6 +89,10 @@ CASES = [
     ("GET", "/actions", 200),
     ("GET", "/actions?limit=100&offset=3", 200),
     ("GET", "/health-score/history", 200),
+    ("GET", "/reports", 200),
+    ("POST", "/reports", 402),
+    ("PATCH", "/reports/settings", 402),
+    ("GET", "/reports/{report}/pdf", 402),
     ("GET", "/resources/", 200),
     ("GET", "/resources/?cloud_account_id={account}", 200),
     ("GET", "/resources/stats", 200),
@@ -109,6 +114,8 @@ CASES = [
     ("GET", "/inventory/resources/{inventory}", 402),
 ]
 BODIES = {
+    "/reports": {"locale": "en"},
+    "/reports/settings": {"locale": "fr"},
     "/findings/{previewed}/status": {"status": "acknowledged"},
     "/assets/{asset}": {"owner": "me"},
     "/resources/{orphan}": {"status": "ignored"},
@@ -117,7 +124,12 @@ BODIES = {
 # resource of a kind makes the total equal to its cost.
 AGGREGATES = ("/resources/stats", "/scans/summary", "/inventory/stats", "/inventory/cost-breakdown")
 # Start a scan: nothing about a finding comes back.
-NOT_SERVING = {("POST", "/scans/"), ("POST", "/scans/inventory")}
+NOT_SERVING = {
+    ("POST", "/scans/"),
+    ("POST", "/scans/inventory"),
+    # Public link of the monthly email: turns it off, answers 204.
+    ("POST", "/reports/unsubscribe"),
+}
 
 
 def _orphan(tenant: Tenant, scan: Scan) -> OrphanResource:
@@ -194,7 +206,17 @@ async def ids(db_session: AsyncSession, test_user: User) -> dict[str, str]:
         potential_monthly_savings=5.0,
         tags={"Owner": "owner-hidden"},
     )
-    db_session.add_all([orphan, _orphan(tenant, old_scan), inventory])
+    # Written while the organization was paying.
+    report = Report(
+        id=uuid.uuid4(),
+        organization_id=tenant.organization.id,
+        client_id=tenant.client.id,
+        period="2026-01",
+        locale="en",
+        status="ready",
+        pdf=b"%PDF vol-hidden",
+    )
+    db_session.add_all([orphan, _orphan(tenant, old_scan), inventory, report])
     await db_session.commit()
     return {
         "account": str(tenant.account.id),
@@ -206,6 +228,7 @@ async def ids(db_session: AsyncSession, test_user: User) -> dict[str, str]:
         "old_scan": str(old_scan.id),
         "latest_scan": str(latest_scan.id),
         "inventory": str(inventory.id),
+        "report": str(report.id),
     }
 
 
@@ -254,6 +277,7 @@ async def test_the_same_calls_do_return_the_details_on_a_paid_plan(
         "/findings": SECRETS,
         "/findings/{withheld}": ("vol-hidden", "name-hidden", UNIT_COST, "delete-volume", REGION),
         "/actions": ("vol-hidden", "owner-hidden", "evidence-hidden", "delete-volume", REGION),
+        "/reports/{report}/pdf": ("vol-hidden",),
         "/resources/": ("vol-hidden", "name-hidden", UNIT_COST, REGION),
         "/scans/{latest_scan}": ("vol-hidden", UNIT_COST, REGION),
         "/scans/{old_scan}": ("vol-hidden", UNIT_COST, REGION),
