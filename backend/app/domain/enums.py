@@ -100,6 +100,16 @@ class ConnectionStatus(str, Enum):
     ERROR = "error"  # last verification or scan could not assume the role
 
 
+class TokenService(str, Enum):
+    """Third-party services whose token the vault can hold (rule 7.3)."""
+
+    SLACK = "slack"
+    TEAMS = "teams"
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+    GITHUB = "github"
+
+
 class ReportStatus(str, Enum):
     PENDING = "pending"
     READY = "ready"

@@ -980,5 +980,42 @@
     "done": "C'est fait. Votre compte utilise maintenant cette adresse.",
     "badLink": "Ce lien ne fonctionne pas pour ce compte. Il est trop ancien, déjà utilisé, ou fait pour un autre compte.",
     "failed": "Une erreur est survenue. Réessayez."
+  },
+  "connectedServices": {
+    "title": "Services connectés",
+    "intro": "Les jetons qui permettent à CutCosts d'accéder à vos outils. Ils sont chiffrés avec une clé propre à votre organisation et ne sont plus jamais affichés, sauf leurs quatre derniers caractères.",
+    "loadError": "Vos services connectés n'ont pas pu être chargés.",
+    "retry": "Réessayer",
+    "paidOnly": "La connexion d'un service fait partie des offres payantes. Vous pouvez toujours révoquer un jeton.",
+    "viewPlans": "Voir les offres",
+    "empty": "Aucun service connecté pour l'instant.",
+    "endsWith": "jeton finissant par",
+    "addedOn": "Ajouté le {date}",
+    "replacedOn": "Remplacé le {date}",
+    "usedOn": "Dernier usage le {date}",
+    "neverUsed": "Jamais utilisé",
+    "service": "Service",
+    "token": "Jeton",
+    "newToken": "Nouveau jeton",
+    "add": "Ajouter",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "replace": "Remplacer",
+    "replaceLabel": "Remplacer le jeton {service}",
+    "replaceHint": "Le jeton actuel est effacé dès que le nouveau est enregistré. Révoquez ensuite l'ancien chez {service}.",
+    "revoke": "Révoquer",
+    "revokeLabel": "Révoquer le jeton {service}",
+    "revokeWarning": "CutCosts efface ce jeton et n'utilise plus {service}. Pour le rendre inutilisable partout, il faut aussi le révoquer chez {service}.",
+    "confirmRevoke": "Révoquer et effacer",
+    "added": "Jeton {service} ajouté.",
+    "replaced": "Jeton {service} remplacé.",
+    "revoked": "Jeton {service} effacé. Pensez à le révoquer aussi chez {service}.",
+    "errors": {
+      "invalid_token": "Ceci ne ressemble pas à un jeton. Copiez-le à nouveau, sans espaces.",
+      "already_connected": "Ce service a déjà un jeton. Rechargez la page, puis remplacez-le.",
+      "service_closed": "Ce service ne peut pas encore être connecté.",
+      "vault_unavailable": "Les jetons ne peuvent pas être enregistrés pour le moment. Rien n'a été gardé. Réessayez plus tard.",
+      "other": "Ce changement n'a pas été enregistré. Réessayez."
+    }
   }
 }

@@ -24,6 +24,7 @@ from app.models.notification import (
     NotificationRule,
 )
 from app.models.fx_rate import FxRate
+from app.models.vault import OrganizationKey, ServiceToken, VaultErasure
 from app.models.finding import (
     Control,
     Finding,
@@ -68,4 +69,7 @@ __all__ = [
     "NotificationRecipient",
     "NotificationRule",
     "NotificationDelivery",
+    "OrganizationKey",
+    "ServiceToken",
+    "VaultErasure",
 ]

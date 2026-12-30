@@ -930,6 +930,37 @@ export const notificationsAPI = {
   },
 };
 
+/** Tokens of third-party services (rule 7.3). No answer ever holds a token. */
+export const serviceTokensAPI = {
+  async list(): Promise<import("@/types/serviceTokens").ServiceTokens> {
+    return fetchAPI("/api/v1/service-tokens");
+  },
+
+  async add(
+    service: import("@/types/serviceTokens").TokenServiceName,
+    token: string
+  ): Promise<import("@/types/serviceTokens").ServiceToken> {
+    return fetchAPI("/api/v1/service-tokens", {
+      method: "POST",
+      body: JSON.stringify({ service, token }),
+    });
+  },
+
+  async replace(
+    id: string,
+    token: string
+  ): Promise<import("@/types/serviceTokens").ServiceToken> {
+    return fetchAPI(`/api/v1/service-tokens/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ token }),
+    });
+  },
+
+  async revoke(id: string): Promise<void> {
+    return fetchAPI(`/api/v1/service-tokens/${id}`, { method: "DELETE" });
+  },
+};
+
 /** Monthly executive reports (V1-03). Paid plans only. */
 export const reportsAPI = {
   async list(): Promise<import("@/types/reports").ReportList> {
