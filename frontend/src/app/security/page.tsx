@@ -7,6 +7,7 @@ import {
   AZURE_ROLE,
   HOSTING,
   LEGACY_KEYS_IN_USE,
+  REPORT_RETENTION_MONTHS,
   RETENTION_DAYS_AFTER_DELETION,
   awsActionsByService,
 } from "@/lib/security/facts";
@@ -178,7 +179,9 @@ export default async function SecurityPage() {
               t("stored.findings"),
               t("stored.chat"),
               t("stored.cloudBill"),
+              t("stored.reports"),
               t("stored.billing"),
+              t("stored.alerts"),
             ]}
           />
         </Section>
@@ -197,6 +200,7 @@ export default async function SecurityPage() {
 
         <Section title={t("retention.title")}>
           <p>{t("retention.active")}</p>
+          <p>{t("retention.reports", { months: REPORT_RETENTION_MONTHS })}</p>
           <p>{t("retention.cloudAccount")}</p>
           <p>{t("retention.account", { days: RETENTION_DAYS_AFTER_DELETION })}</p>
           <p>{t("retention.anonymized")}</p>

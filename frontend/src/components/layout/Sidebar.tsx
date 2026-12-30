@@ -18,6 +18,7 @@ import {
   CreditCard,
   DollarSign,
   ListChecks,
+  FileText,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HOME_PATH } from "@/lib/routes";
@@ -47,9 +48,12 @@ export function Sidebar({ isMobileMenuOpen = false, onCloseMobileMenu }: Sidebar
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
   const tActions = useTranslations("priorityActions");
+  const tReports = useTranslations("reports");
   const items = [
     { name: tActions("nav"), href: HOME_PATH, icon: ListChecks },
-    ...navigation,
+    ...navigation.slice(0, 1),
+    { name: tReports("nav"), href: "/dashboard/reports", icon: FileText },
+    ...navigation.slice(1),
   ];
 
   const SidebarContent = () => (

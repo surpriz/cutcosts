@@ -931,7 +931,8 @@ async def resend_verification_email(
     description="""
 Update current user's profile information and preferences.
 
-Can update: email, full_name, password, email_scan_notifications.
+Can update: full_name, email_scan_notifications. The email address changes through
+POST /auth/me/email and the password through POST /auth/change-password.
 """,
     response_description="User profile updated successfully",
     responses={
@@ -952,10 +953,10 @@ Can update: email, full_name, password, email_scan_notifications.
             }
         },
         400: {
-            "description": "Email already taken",
+            "description": "Email address change refused here",
             "content": {
                 "application/json": {
-                    "example": {"detail": "Email already registered"}
+                    "example": {"detail": "Use POST /auth/me/email to change your email address"}
                 }
             }
         },
@@ -978,7 +979,7 @@ async def update_current_user(
     Update current user information and preferences.
 
     Args:
-        user_update: User update data (email, password, full_name, email_scan_notifications)
+        user_update: User update data (full_name, email_scan_notifications)
         current_user: Current authenticated user
         db: Database session
 
@@ -986,16 +987,21 @@ async def update_current_user(
         Updated user
 
     Raises:
-        HTTPException: If email is already taken by another user
+        HTTPException: If the email address or the password is changed here
     """
-    # Check if email is being changed and is already taken
+    # Alerts are routed by verified address (V1-04): a new one must be proven.
     if user_update.email and user_update.email != current_user.email:
-        existing_user = await user_crud.get_user_by_email(db, user_update.email)
-        if existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Email already registered",
-            )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Use POST /auth/me/email to change your email address",
+        )
+
+    # Changing the password needs the current one, which this route does not ask.
+    if user_update.password is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Use POST /auth/change-password to change your password",
+        )
 
     # Update user
     updated_user = await user_crud.update_user(db, current_user, user_update)

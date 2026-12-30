@@ -10,6 +10,8 @@ import { Toast } from "@/components/ui/Toast";
 import { NotificationHistory } from "@/components/ui/NotificationHistory";
 import { BasicModeView } from "@/components/detection/BasicModeView";
 import { ExpertModeView } from "@/components/detection/ExpertModeView";
+import { AlertSettings } from "@/components/settings/AlertSettings";
+import { ConnectedServices } from "@/components/settings/ConnectedServices";
 
 interface DetectionRule {
   resource_type: string;
@@ -2127,27 +2129,12 @@ export default function SettingsPage() {
         )}
 
         {/* Notifications Tab */}
-        {activeTab === "notifications" && (
-          <div className="rounded-2xl bg-white p-8 shadow-lg">
-            <h2 className="mb-6 text-2xl font-bold text-gray-900">Notification Preferences</h2>
-            <div className="space-y-6">
-              <div className="flex items-center justify-between border-b border-gray-200 pb-4">
-                <div>
-                  <h3 className="font-semibold text-gray-900">Scan Completion</h3>
-                  <p className="text-sm text-gray-600">Get notified when scans finish</p>
-                </div>
-                <label className="relative inline-flex cursor-pointer items-center">
-                  <input type="checkbox" className="peer sr-only" defaultChecked />
-                  <div className="peer h-6 w-11 rounded-full bg-gray-300 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:bg-blue-600 peer-checked:after:translate-x-full"></div>
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
+        {activeTab === "notifications" && <AlertSettings />}
 
         {/* Security Tab */}
         {activeTab === "security" && (
           <div className="space-y-6">
+            <ConnectedServices />
             <div className="rounded-2xl bg-white p-8 shadow-lg">
               <h2 className="mb-6 text-2xl font-bold text-gray-900">Change Password</h2>
 

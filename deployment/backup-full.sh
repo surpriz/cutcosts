@@ -357,6 +357,7 @@ Docker Volumes:
 ✓ PostgreSQL data: $PGDATA_SIZE (volumes/postgres_data.tar.gz)
 $([ -f "$BACKUP_DIR/volumes/redis_data.tar.gz" ] && echo "✓ Redis data: $REDISDATA_SIZE (volumes/redis_data.tar.gz)" || echo "⚠ Redis data: Skipped")
 ✓ Encryption key: CRITICAL (volumes/encryption_key.txt)
+✗ Master key of the token vault: left out on purpose, see infra/vault/README.md
 
 Configuration Files:
 ===================

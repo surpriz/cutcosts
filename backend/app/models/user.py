@@ -28,6 +28,11 @@ class User(Base):
         index=True,
         nullable=False,
     )
+    # New address asked by the user, used only once its link was opened.
+    pending_email: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
     hashed_password: Mapped[str | None] = mapped_column(
         String(255),
         nullable=True,

@@ -15,7 +15,7 @@ celery_app = Celery(
     "cloudwaste",
     broker=str(settings.REDIS_URL),
     backend=str(settings.REDIS_URL),
-    include=["app.workers.tasks", "app.workers.ml_tasks"],
+    include=["app.workers.tasks", "app.workers.ml_tasks", "app.workers.report_tasks"],
 )
 
 # Celery configuration
@@ -53,6 +53,15 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.wake_expired_snoozes",
         "schedule": crontab(minute="*/15"),  # Every 15 minutes
     },
+    "send-notifications": {
+        "task": "app.workers.tasks.send_notifications",
+        "schedule": crontab(minute="*/5"),  # Every 5 minutes
+    },
+    "queue-weekly-digests": {
+        "task": "app.workers.tasks.queue_weekly_digests",
+        # Monday morning. Several tries, one email: a worker may be restarting.
+        "schedule": crontab(day_of_week="mon", hour="7-9", minute=0),
+    },
     "close-interrupted-scans": {
         "task": "app.workers.tasks.close_interrupted_scans",
         "schedule": crontab(minute="*/15"),  # Every 15 minutes
@@ -60,6 +69,12 @@ celery_app.conf.beat_schedule = {
     "refresh-demo-data": {
         "task": "app.workers.tasks.refresh_demo_data",
         "schedule": crontab(hour=3, minute=30),  # Every day at 3:30 AM UTC
+    },
+    "send-monthly-reports": {
+        # Five days, so a stopped worker or a mail failure on the 1st is caught
+        # up. A report already sent is left alone.
+        "task": "app.workers.report_tasks.send_monthly_reports",
+        "schedule": crontab(day_of_month="1-5", hour=7, minute=0),
     },
     "update-pricing-cache": {
         "task": "app.workers.tasks.update_pricing_cache",

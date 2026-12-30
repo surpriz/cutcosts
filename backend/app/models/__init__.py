@@ -18,7 +18,13 @@ from app.models.subscription_plan import SubscriptionPlan
 from app.models.user_subscription import UserSubscription
 from app.models.organization import AuditLog, ManagedClient, Member, Organization
 from app.models.cloud_bill import CloudBill
+from app.models.notification import (
+    NotificationDelivery,
+    NotificationRecipient,
+    NotificationRule,
+)
 from app.models.fx_rate import FxRate
+from app.models.vault import OrganizationKey, ServiceToken, VaultErasure
 from app.models.finding import (
     Control,
     Finding,
@@ -60,4 +66,10 @@ __all__ = [
     "SavingsLedger",
     "CloudBill",
     "FxRate",
+    "NotificationRecipient",
+    "NotificationRule",
+    "NotificationDelivery",
+    "OrganizationKey",
+    "ServiceToken",
+    "VaultErasure",
 ]

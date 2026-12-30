@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.enums import MemberRole, OrganizationType
 from app.models.organization import ManagedClient, Member, Organization
 from app.models.user import User
+from app.vault.service import erase_organization
 
 DEFAULT_ORGANIZATION_NAME = "My organization"
 DEFAULT_CLIENT_NAME = "Default"
@@ -114,6 +115,7 @@ async def delete_organizations_owned_only_by(db: AsyncSession, user_id: uuid.UUI
     )
     organizations = list(result.scalars().all())
     for organization in organizations:
+        await erase_organization(db, organization.id)
         await db.delete(organization)
     await db.flush()
     return len(organizations)

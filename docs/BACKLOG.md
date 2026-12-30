@@ -15,7 +15,7 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Noms de plans restants | `subscription_dependencies.py` (scans illimités si plan `free`) et les messages « Pro or Enterprise » de `subscription_service.py` : hors frontière des constats, à passer sur des capacités | V1-11 |
 | Interface sur `findings` | « Actions prioritaires », les totaux du tableau de bord et le haut de « Waste Detection » lisent `findings`. Restent sur `orphan_resources` : les « autres pistes » de « Waste Detection », « Impact » et les listes du tableau de bord. Les basculer, puis arrêter l'écriture legacy | V1-01 |
 | Autres pistes de coût à mesurer | AWS-21 (taille Fargate) et AWS-22 (EKS hors production sans Spot) remplacent les estimations. Sur un compte réel, les plus gros postes restants ne sont couverts par aucun contrôle : DocumentDB, Client VPN, métriques CloudWatch lues par un outil externe, services Fargate presque toujours inactifs | V1-01 |
-| Économies « réalisées » à tort | `resolve_missing` date l'économie comme réalisée dès qu'un constat disparaît, même s'il disparaît parce que la règle a été corrigée. À distinguer avant tout chiffre public ou calcul de garantie | V1-11 |
+| Économies « réalisées » à tort | `resolve_missing` date l'économie comme réalisée dès qu'un constat disparaît, même s'il disparaît parce que la règle a été corrigée. Le rapport mensuel (V1-03) montre ce montant et le dit : « quand un scan ne retrouve plus la dépense ». À distinguer avant tout chiffre public ou calcul de garantie | V1-11 |
 | Inventaire coupé | Un scan coupé pendant l'inventaire reste « terminé » : l'ancien inventaire s'affiche, sans le dire, jusqu'au scan suivant. Le déploiement attend désormais la fin des scans, il ne reste que les pannes du worker | V1-01 |
 | Coûts de l'inventaire | EC2, RDS et Fargate sont au prix catalogue de la région. Les autres services utilisent encore une table de prix américains, et le trafic, les requêtes et les métriques n'ont pas de ligne. La vraie facture est affichée à côté | V1-01 |
 | Score marqué incomplet pour toujours | Avec le rôle v3, AWS-12 n'est plus refusé que pour une Lambda chiffrée avec une clé du client. L'écran le dit, mais le score garde son avertissement | V1-02 |
@@ -26,11 +26,21 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Prérequis de correction en anglais seulement | `fix_guidance.prerequisites` n'a pas de version française, elle s'affiche en anglais sur l'écran « Actions prioritaires » | V1-12 |
 | Score après une modification | Changer un statut ou un environnement reclasse la liste tout de suite, mais le score attend le prochain scan complet | V1-02 |
 | Devise d'affichage | `organizations.display_currency` (EUR par défaut) n'est modifiable dans aucun écran | V1-11 |
+| Rapport mensuel : langue de départ | `organizations.locale` vaut « en » pour tout le monde. Chacun la change dans « Rapports ». La déduire de la langue du navigateur à l'inscription | V1-12 |
+| Rapport mensuel : après la connexion | Le lien de l'e-mail mène à « Rapports ». Un utilisateur déconnecté arrive, une fois connecté, sur « Actions prioritaires » et doit rouvrir la page | V1-12 |
+| Rapport mensuel : constats ignorés | Un constat ignoré ne garde pas la date de la décision : un rapport demandé en cours de mois l'exclut, même s'il était ouvert à la fin du mois couvert | V1-12 |
+| Rapport dans la démo publique | Les rapports de démonstration existent dans le compte de démo, pas encore sur `/demo` | V1-12 |
 | Purge des scans | Aucune purge : scans et ressources détectées sont gardés jusqu'à la suppression du compte cloud. Décider d'une durée, l'implémenter, puis mettre à jour `/security` et la politique de confidentialité | V0 |
 | Suppression de compte utilisateur en libre-service | Seul un admin peut supprimer un utilisateur. Aujourd'hui l'utilisateur supprime ses comptes cloud lui-même et écrit à privacy@ pour le reste | V0 |
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
 | Premier résultat en production | Pas encore relevé : il faut un accès au serveur. Après la mise en production et un premier scan : `docker exec cloudwaste_backend python scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
 | Reprises des clients AWS legacy | Beaucoup de détections legacy ouvrent leurs clients sans `AWSProvider.config` (reprises adaptatives). À corriger au rattachement de chaque détection | V1-01 |
+| Alertes : Slack et Teams | Seconde partie de V1-04. La couche commune est prête (`app/notifications/`) : ajouter un canal dans `channels/`, une valeur dans `ChannelName` et un écran de connexion. Le jeton Slack passe par le coffre : `use_token` dans `app/vault/service.py`, puis ouvrir `slack` dans `ENABLED_TOKEN_SERVICES` | V1-04 |
+| Alertes : inviter des membres | Aucune invitation n'existe : chaque organisation n'a que son propriétaire. Le routage vers un membre est codé et testé, mais ne sert qu'avec des invitations. En attendant, une règle vers une adresse confirmée fait le travail | V1-11 |
+| Alertes : plusieurs comptes scannés à la même heure | Un e-mail par scan, donc un par compte cloud. À regrouper si des clients ont beaucoup de comptes | V1-04 |
+| Vérification à l'inscription | Le lien de vérification agit dès l'ouverture de la page : un antivirus de messagerie peut le valider seul. Passer à un clic, comme `/auth/confirm-email`. Les anciens modèles d'e-mail insèrent aussi le nom de l'utilisateur sans l'échapper | V0 |
+| Écran de changement d'e-mail | L'API (`POST /auth/me/email`) et la page de confirmation existent, pas le formulaire dans les réglages | V1-12 |
+| E-mail de fin de scan | Encore en anglais, lit les détections legacy et part aussi en gratuit | V1-12 |
 | Abonnement affiché lu sur l'utilisateur | L'API lit la capacité `has_finding_details` sur les propriétaires de l'organisation. `/subscriptions/current`, le chat, l'impact et les quotas lisent encore l'abonnement du membre : à basculer quand on pourra inviter des membres. `Organization.tier` n'est lu nulle part | V1-11 |
 
 ## Identifiants « cloudwaste » conservés (liste blanche V0-02)
@@ -76,7 +86,10 @@ Reste hors du périmètre du test (dépôt public, mais pas lu par un client) : 
 | MFA (colonne `members.mfa_enabled` déjà prévue) | V1 |
 | Révocation des refresh tokens | V1 |
 | Clé de chiffrement unique pour tous les secrets legacy : disparaît avec les connexions par clés | V0-04, V1-10 |
-| Jetons tiers : chiffrement par enveloppe, clé par tenant | V1-08 |
+| Coffre de jetons tiers : codé, voir `infra/vault/README.md`. **À faire sur le serveur** : créer les deux fichiers de clé maîtresse et en garder une copie hors du serveur | avant d'ouvrir un service |
+| Coffre de jetons tiers : au premier service ouvert, ajouter les jetons aux données stockées affichées sur `/security` et dans la politique de confidentialité | V1-04, V1-08 |
+| Coffre de jetons tiers : l'adresse d'un webhook Teams est elle-même un secret. Ne pas laisser le client HTTP l'écrire dans les logs ou l'envoyer à Sentry | V1-04 |
+| Erreurs 422 : FastAPI renvoie la valeur reçue. Coupé sur les routes du coffre seulement (`NoEchoRoute`), pas sur la saisie de clés cloud legacy ni les mots de passe | V1 |
 | Outils d'administration du serveur à restreindre (question ouverte 15) | dès que possible |
 | Déploiement : `git reset --hard` et purge Docker automatiques sur le serveur | à revoir avec le premier client payant |
 

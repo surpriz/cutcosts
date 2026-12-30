@@ -7,7 +7,9 @@ Allow: /
 # Block private/authenticated pages
 Disallow: /dashboard/
 Disallow: /auth/verify-email/
+Disallow: /auth/confirm-email
 Disallow: /debug-onboarding/
+Disallow: /notifications/
 Disallow: /api/
 
 # Allow auth pages (login, register) for SEO
