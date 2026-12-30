@@ -96,12 +96,8 @@ async def ensure_personal_organization(db: AsyncSession, user: User) -> Organiza
     return organization
 
 
-async def delete_organizations_owned_only_by(db: AsyncSession, user_id: uuid.UUID) -> int:
-    """Delete the organizations whose only member is this user.
-
-    Called before deleting a user so no tenant data outlives its last member.
-    Returns the number of organizations deleted.
-    """
+async def organizations_owned_only_by(db: AsyncSession, user_id: uuid.UUID) -> list[Organization]:
+    """The organizations whose only member is this user."""
     member_counts = (
         select(Member.organization_id, func.count(Member.id).label("members"))
         .group_by(Member.organization_id)
@@ -113,7 +109,16 @@ async def delete_organizations_owned_only_by(db: AsyncSession, user_id: uuid.UUI
         .join(member_counts, member_counts.c.organization_id == Organization.id)
         .where(Member.user_id == user_id, member_counts.c.members == 1)
     )
-    organizations = list(result.scalars().all())
+    return list(result.scalars().all())
+
+
+async def delete_organizations_owned_only_by(db: AsyncSession, user_id: uuid.UUID) -> int:
+    """Delete the organizations whose only member is this user.
+
+    Called before deleting a user so no tenant data outlives its last member.
+    Returns the number of organizations deleted.
+    """
+    organizations = await organizations_owned_only_by(db, user_id)
     for organization in organizations:
         await erase_organization(db, organization.id)
         await db.delete(organization)

@@ -120,7 +120,7 @@ describe("ChatChannels", () => {
 
   it.each([
     ["slack", true, /revoked and erased/],
-    ["slack", false, /did not confirm/],
+    ["slack", false, /not revoked at Slack/],
     ["teams", false, /still works until you delete the workflow/],
   ] as const)("says what is left after leaving %s (revoked: %s)", async (service, revoked, text) => {
     api.disconnect.mockResolvedValue({ revoked });

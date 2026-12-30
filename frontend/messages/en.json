@@ -1059,7 +1059,7 @@
     "gone": {
       "slackRevoked": "Slack disconnected. Our access is revoked and erased.",
       "slackShared": "{name} is disconnected and its address erased. Slack keeps the CutCosts app for your other channels.",
-      "slackUnconfirmed": "{name} is disconnected and our access erased here, but Slack did not confirm. Remove the CutCosts app in your Slack settings.",
+      "slackUnconfirmed": "{name} is disconnected and our access erased here, but it was not revoked at Slack. To end it there too, remove the CutCosts app in your Slack settings.",
       "teams": "{name} is disconnected and its address erased here. It still works until you delete the workflow in Teams."
     },
     "slack": {

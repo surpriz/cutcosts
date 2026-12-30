@@ -9,7 +9,7 @@ Code: `backend/app/notifications/` (`chat.py`, `slack_app.py`, `channels/`). Eve
 | Mode | CutCosts application installed with OAuth, scope `incoming-webhook` only | Workflows webhook, created by the customer, who pastes its address |
 | What we can do | Post in the one channel chosen on the Slack page. Nothing to read | Post in the one channel of the workflow. Nothing to read |
 | Secrets stored | The webhook address of each channel, and the token of the workspace, used only to revoke | The address of each channel |
-| Disconnecting | Erased here. With the last channel of a workspace, `auth.revoke` removes the token and its webhooks at Slack | Erased here. Microsoft documents no way to cancel it from outside: the customer deletes the workflow |
+| Disconnecting | Erased here. When no channel of any organization uses the workspace any more, `auth.revoke` removes the token and its webhooks at Slack. Same thing before an organization is deleted | Erased here. Microsoft documents no way to cancel it from outside: the customer deletes the workflow |
 
 Not chosen: `chat:write` in Slack (its token is not limited to one channel), Microsoft Graph (no normal message without a signed-in user), a Teams bot (an application to install in every team), Office 365 connectors (stopped in May 2026).
 
@@ -35,6 +35,6 @@ UPDATE subscription_plans SET has_chat_alerts = true WHERE name = 'starter';
 The documentation does not settle these points:
 
 - Slack: installing twice in one workspace keeps both webhooks working, and `auth.revoke` stops both.
-- Slack: two CutCosts organizations connected to the same workspace probably share one token. Disconnecting one would then stop the other: its channels would show as not working and its alerts go to the owners by email.
+- Slack: two CutCosts organizations connected to the same workspace probably share one token. We assume so: it is revoked with the last of them.
 - Teams: the host of the addresses given today. Accepted: `*.api.powerplatform.com` and `*.logic.azure.com`, with a `sig` parameter (`channels/teams.py`).
 - Teams: what a deleted or stopped workflow answers. 401, 403, 404 and 410 mark the channel as not working at once; anything else after five tries.

@@ -170,9 +170,7 @@ async def connect_slack(
         await db.rollback()
         if not await _workspace_in_use(db, organization_id, install.team_id):
             # We keep nothing: do not leave a working token behind.
-            try:
-                await slack_app.revoke(install.token)
-            except slack_app.SlackError:
+            if not await _revoke_unless_shared(db, install.team_id, install.token):
                 logger.warning("chat.unused_slack_token_not_revoked")
         raise
 
@@ -185,6 +183,7 @@ async def _store_slack(
     locale: str,
 ) -> tuple[ChatChannel, NotificationRecipient]:
     await _lock(db, organization.id)
+    await _lock_workspace(db, install.team_id)
     found = await db.execute(
         scoped(
             select(ChatChannel, NotificationRecipient).join(
@@ -321,8 +320,8 @@ async def disconnect(
     Works without the vault key and on any plan: a customer can always leave.
 
     Returns False when the address still works at the service: Teams, which has
-    no way to revoke it from here, another channel left in the Slack workspace,
-    or Slack that did not confirm.
+    no way to revoke it from here, a Slack workspace still used by another
+    channel or another organization, or Slack that did not confirm.
     """
     service, channel_id, workspace_id = (
         TokenService(channel.service),
@@ -337,7 +336,7 @@ async def disconnect(
     await db.commit()
     if service is not TokenService.SLACK or workspace_id is None or others:
         return False
-    revoked = await _revoke_slack(db, organization.id, workspace_id, user)
+    revoked = await _revoke_workspace(db, organization.id, workspace_id, str(user.id))
     await _lock(db, organization.id)
     if not await _workspace_in_use(db, organization.id, workspace_id):
         await _erase_secret(db, organization.id, service, _workspace_slot(workspace_id), user)
@@ -394,8 +393,52 @@ async def _workspace_in_use(
     return found.first() is not None
 
 
-async def _revoke_slack(
-    db: AsyncSession, organization_id: uuid.UUID, workspace_id: str, user: User
+async def _lock_workspace(db: AsyncSession, workspace_id: str) -> None:
+    """Until the end of the transaction, across organizations: they share the token."""
+    if db.get_bind().dialect.name == "postgresql":
+        key = func.hashtextextended(f"slack-workspace:{workspace_id}", 0)
+        await db.execute(select(func.pg_advisory_xact_lock(key)))
+
+
+async def _revoke_unless_shared(
+    db: AsyncSession,
+    workspace_id: str,
+    token: SecretStr,
+    *,
+    leaving: uuid.UUID | None = None,
+) -> bool:
+    """Revoke at Slack, unless an organization still uses this workspace. Commits.
+
+    Slack gives one token per workspace: revoking it for one organization would
+    cut the channels of the others. ``leaving`` is an organization about to be
+    deleted, whose own channels do not count.
+    """
+    await _lock_workspace(db, workspace_id)
+    # Across organizations on purpose: only whether there is one comes out.
+    users = select(ChatChannel.id).where(
+        ChatChannel.service == TokenService.SLACK.value, ChatChannel.workspace_id == workspace_id
+    )
+    if leaving is not None:
+        users = users.where(ChatChannel.organization_id != leaving)
+    shared = (await db.execute(users.limit(1))).first() is not None
+    revoked = False
+    if not shared:
+        try:
+            await slack_app.revoke(token)
+            revoked = True
+        except slack_app.SlackError:
+            pass
+    await db.commit()
+    return revoked
+
+
+async def _revoke_workspace(
+    db: AsyncSession,
+    organization_id: uuid.UUID,
+    workspace_id: str,
+    actor: str,
+    *,
+    leaving: uuid.UUID | None = None,
 ) -> bool:
     try:
         token = await use_token(
@@ -403,10 +446,28 @@ async def _revoke_slack(
             organization_id,
             TokenService.SLACK,
             slot=_workspace_slot(workspace_id),
-            actor=str(user.id),
+            actor=actor,
             purpose="revoke",
         )
-        await slack_app.revoke(token)
-    except (VaultError, slack_app.SlackError):
+    except VaultError:
         return False
-    return True
+    return await _revoke_unless_shared(db, workspace_id, token, leaving=leaving)
+
+
+async def revoke_before_deletion(db: AsyncSession, organization_id: uuid.UUID) -> None:
+    """Give the Slack accesses back before an organization is deleted. Commits.
+
+    Never blocks the deletion: what Slack did not confirm is logged.
+    """
+    found = await db.execute(
+        scoped(select(ChatChannel.workspace_id).distinct(), ChatChannel, organization_id).where(
+            ChatChannel.workspace_id.is_not(None)
+        )
+    )
+    for workspace_id in found.scalars().all():
+        if workspace_id is not None and not await _revoke_workspace(
+            db, organization_id, workspace_id, "system:deletion", leaving=organization_id
+        ):
+            logger.warning(
+                "chat.slack_token_not_revoked_on_deletion", organization_id=str(organization_id)
+            )

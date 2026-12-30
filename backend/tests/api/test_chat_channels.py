@@ -19,6 +19,7 @@ from app.api.no_echo import NoEchoRoute
 from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.core.security import create_access_token
+from app.crud.user import delete_user
 from app.domain.enums import MemberRole
 from app.domain.findings_service import utcnow
 from app.main import app
@@ -300,6 +301,58 @@ class TestSlack:
 
         assert gone.json() == {"revoked": revoked}
         assert await secrets(db_session) == set()
+
+    async def test_a_shared_workspace_is_revoked_by_the_last_organization(
+        self, async_client: AsyncClient, db_session: AsyncSession, tenant: Tenant, outside: Outside
+    ) -> None:
+        """Slack gives both the same token: one must not cut the other."""
+        other = await paid_tenant(db_session, "other@example.com")
+        mine = (await add_slack(async_client, tenant)).json()["id"]
+        theirs = (await add_slack(async_client, other)).json()["id"]
+
+        first = await async_client.delete(f"{API}/{mine}", headers=auth(tenant))
+        assert first.json() == {"revoked": False}
+        assert outside.to("auth.revoke") == []
+        assert await secrets(db_session) == {("slack", theirs), ("slack", "workspace:T1")}
+
+        last = await async_client.delete(f"{API}/{theirs}", headers=auth(other))
+        assert last.json() == {"revoked": True}
+        assert len(outside.to("auth.revoke")) == 1
+
+    async def test_a_failed_connection_does_not_cut_another_organization(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        tenant: Tenant,
+        outside: Outside,
+        key_file: Path,  # noqa: F811
+    ) -> None:
+        other = await paid_tenant(db_session, "other@example.com")
+        assert (await add_slack(async_client, other)).status_code == 201
+        key_file.unlink()
+        assert (await add_slack(async_client, tenant)).status_code == 503
+        assert outside.to("auth.revoke") == []
+
+    @pytest.mark.parametrize("shared", [False, True])
+    @pytest.mark.parametrize("answer", [{"ok": True, "revoked": True}, {"ok": False}])
+    async def test_deleting_the_organization_gives_the_access_back(
+        self,
+        async_client: AsyncClient,
+        db_session: AsyncSession,
+        tenant: Tenant,
+        outside: Outside,
+        shared: bool,
+        answer: dict[str, object],
+    ) -> None:
+        outside.revoke = answer
+        await add_slack(async_client, tenant)
+        if shared:
+            other = await paid_tenant(db_session, "other@example.com")
+            await add_slack(async_client, other)
+        await delete_user(db_session, tenant.user)
+
+        assert len(outside.to("auth.revoke")) == (0 if shared else 1)
+        assert len(await secrets(db_session)) == (2 if shared else 0)
 
 
 class TestTeams:

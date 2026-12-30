@@ -15,6 +15,7 @@ from app.models.user_subscription import UserSubscription
 from app.schemas.user import UserCreate, UserUpdate
 from app.services.organizations import (
     delete_organizations_owned_only_by,
+    organizations_owned_only_by,
     demo_user_ids,
     ensure_personal_organization,
 )
@@ -313,6 +314,11 @@ async def delete_user(db: AsyncSession, db_user: User) -> None:
         db: Database session
         db_user: User object to delete
     """
+    # Imported here: the notifications import the API dependencies, which import this module.
+    from app.notifications.chat import revoke_before_deletion
+
+    for organization in await organizations_owned_only_by(db, db_user.id):
+        await revoke_before_deletion(db, organization.id)
     await delete_organizations_owned_only_by(db, db_user.id)
     await db.delete(db_user)
     await db.commit()

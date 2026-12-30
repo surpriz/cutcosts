@@ -1059,7 +1059,7 @@
     "gone": {
       "slackRevoked": "Slack est déconnecté. Notre accès est révoqué et effacé.",
       "slackShared": "{name} est déconnecté et son adresse effacée. Slack garde l'application CutCosts pour vos autres canaux.",
-      "slackUnconfirmed": "{name} est déconnecté et notre accès effacé ici, mais Slack n'a pas confirmé. Retirez l'application CutCosts dans les réglages de Slack.",
+      "slackUnconfirmed": "{name} est déconnecté et notre accès effacé ici, mais il n'a pas été révoqué chez Slack. Pour y mettre fin aussi là-bas, retirez l'application CutCosts dans les réglages de Slack.",
       "teams": "{name} est déconnecté et son adresse effacée ici. Elle fonctionne encore tant que vous n'avez pas supprimé le workflow dans Teams."
     },
     "slack": {
