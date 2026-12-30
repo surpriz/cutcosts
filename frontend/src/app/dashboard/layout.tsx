@@ -14,6 +14,7 @@ import { useScanStore } from "@/stores/useScanStore";
 import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import { isAuthenticated, ensureValidToken } from "@/lib/auth";
 import { preferencesAPI } from "@/lib/api";
+import { rememberPage } from "@/lib/returnTo";
 
 export default function DashboardLayout({
   children,
@@ -36,6 +37,7 @@ export default function DashboardLayout({
 
   useEffect(() => {
     if (!isAuthenticated()) {
+      rememberPage();
       router.push("/auth/login");
       return;
     }

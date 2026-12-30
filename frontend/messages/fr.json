@@ -384,7 +384,8 @@
       "stripe": "Stripe, pour les paiements. CutCosts ne voit ni ne stocke jamais votre numéro de carte.",
       "ses": "Amazon SES, pour envoyer les e-mails liés à votre compte et les alertes : l'adresse e-mail et le contenu du message, qui comprend les noms des ressources concernées.",
       "sentry": "Sentry, pour les rapports d'erreurs de l'application.",
-      "google": "Google, uniquement si vous vous connectez avec Google."
+      "google": "Google, uniquement si vous vous connectez avec Google.",
+      "chat": "Slack ou Microsoft Teams, uniquement si vous connectez un canal : les alertes que vous y envoyez, avec le type de problème, son coût, la région et les quatre derniers caractères de l'identifiant de la ressource."
     },
     "stored": {
       "title": "Ce que nous conservons",
@@ -396,7 +397,8 @@
       "billing": "Votre offre et les identifiants Stripe de votre abonnement.",
       "cloudBill": "Votre facture cloud du dernier mois clos, un total par compte, et le score de santé calculé à partir d'elle.",
       "reports": "Vos rapports mensuels en PDF, avec une offre payante. Ils nomment les ressources des trois actions conseillées.",
-      "alerts": "Vos réglages d'alerte : les règles et les adresses e-mail destinataires, y compris celles de personnes extérieures à votre organisation qui ont accepté. En cas de refus, l'adresse est gardée pour ne pas redemander."
+      "alerts": "Vos réglages d'alerte : les règles et les adresses e-mail destinataires, y compris celles de personnes extérieures à votre organisation qui ont accepté. En cas de refus, l'adresse est gardée pour ne pas redemander.",
+      "chatChannels": "Vos canaux Slack et Teams, si vous en connectez : leur nom, ainsi que l'adresse et le jeton chiffrés qui nous permettent d'y écrire. Ils sont effacés à la déconnexion."
     },
     "notStored": {
       "title": "Ce que nous ne lisons ni ne conservons jamais",
@@ -539,7 +541,13 @@
       "required": "Le responsable ne peut pas être vide."
     },
     "saveError": "La modification n'a pas été enregistrée : {detail}",
-    "saved": "Enregistré."
+    "saved": "Enregistré.",
+    "linked": {
+      "title": "Le constat de votre alerte",
+      "missing": "Ce constat n'existe plus, ou appartient à une autre organisation.",
+      "paid": "Ce constat fait partie des offres payantes.",
+      "failed": "Ce constat n'a pas pu être chargé. Rechargez la page."
+    }
   },
   "scanIssue": {
     "failed": "Le scan a échoué",
@@ -939,8 +947,10 @@
       "status": {
         "active": "Active",
         "pending": "En attente de son accord",
-        "declined": "Refusée"
-      }
+        "declined": "Refusée",
+        "broken": "Canal en panne"
+      },
+      "target": "Envoyer à"
     },
     "errors": {
       "invalid": "Vérifiez le responsable et l'adresse e-mail.",
@@ -949,7 +959,8 @@
       "too_many_rules": "Vous avez atteint le nombre maximum de règles.",
       "daily_limit": "Trop de nouvelles adresses aujourd'hui. Réessayez demain.",
       "asked_recently": "La demande date de moins d'une heure. Réessayez plus tard.",
-      "not_pending": "Cette adresse a déjà répondu. Rechargez la page."
+      "not_pending": "Cette adresse a déjà répondu. Rechargez la page.",
+      "plan_without_chat": "Votre offre ne comprend pas les alertes Slack et Teams."
     }
   },
   "alertLinks": {
@@ -1015,6 +1026,75 @@
       "already_connected": "Ce service a déjà un jeton. Rechargez la page, puis remplacez-le.",
       "service_closed": "Ce service ne peut pas encore être connecté.",
       "vault_unavailable": "Les jetons ne peuvent pas être enregistrés pour le moment. Rien n'a été gardé. Réessayez plus tard.",
+      "other": "Ce changement n'a pas été enregistré. Réessayez."
+    }
+  },
+  "chatChannels": {
+    "title": "Slack et Teams",
+    "intro": "Envoyez les alertes d'une équipe dans son canal. Un canal ne reçoit que les responsables que vous lui donnez dans les règles ci-dessous. Rien n'y part par défaut.",
+    "content": "Le message dit ce qui a été trouvé, ce que ça coûte ou risque, et renvoie vers le constat. Tout le canal peut le lire : les noms de ressources et les corrections restent dans CutCosts.",
+    "notInPlan": "Votre offre ne comprend pas les alertes Slack et Teams. Vous pouvez toujours déconnecter un canal.",
+    "viewPlans": "Voir les offres",
+    "status": {
+      "connected": "Connecté",
+      "broken": "En panne"
+    },
+    "brokenHint": "Le dernier message a été refusé. Ses alertes partent par e-mail aux propriétaires de votre organisation. Testez le canal pour reprendre, ou reconnectez-le.",
+    "receives": "Ce que reçoit {name}",
+    "language": "Langue",
+    "test": "Tester",
+    "testLabel": "Envoyer un message de test à {name}",
+    "tested": {
+      "slack": "Message envoyé à {name}.",
+      "teams": "Teams a accepté le message pour {name}. Vérifiez qu'il apparaît dans le canal : Teams ne nous le confirme pas."
+    },
+    "disconnect": "Déconnecter",
+    "disconnectLabel": "Déconnecter {name}",
+    "disconnectWarning": {
+      "slack": "CutCosts efface l'adresse de ce canal et ses règles. Si c'est le dernier canal de cet espace Slack, notre accès est aussi révoqué chez Slack.",
+      "teams": "CutCosts efface l'adresse de ce canal et ses règles. Teams ne nous permet pas d'annuler l'adresse : supprimez aussi le workflow dans Teams."
+    },
+    "confirmDisconnect": "Déconnecter et effacer",
+    "cancel": "Annuler",
+    "gone": {
+      "slackRevoked": "Slack est déconnecté. Notre accès est révoqué et effacé.",
+      "slackShared": "{name} est déconnecté et son adresse effacée. Slack garde l'application CutCosts pour vos autres canaux.",
+      "slackUnconfirmed": "{name} est déconnecté et notre accès effacé ici, mais Slack n'a pas confirmé. Retirez l'application CutCosts dans les réglages de Slack.",
+      "teams": "{name} est déconnecté et son adresse effacée ici. Elle fonctionne encore tant que vous n'avez pas supprimé le workflow dans Teams."
+    },
+    "slack": {
+      "hint": "Slack vous demande de choisir un canal. CutCosts peut seulement y écrire et ne lit rien.",
+      "connect": "Connecter un canal Slack",
+      "returnTitle": "Connexion à Slack",
+      "finishing": "Connexion en cours…",
+      "connected": "{name} est connecté. Ajoutez maintenant une règle pour choisir les alertes à y envoyer.",
+      "cancelled": "Slack n'a pas été connecté. Rien n'a été enregistré.",
+      "back": "Retour aux réglages d'alerte"
+    },
+    "teams": {
+      "step1": "Dans Teams, ouvrez le menu du canal, puis Workflows.",
+      "step2": "Choisissez le modèle qui publie dans un canal à la réception d'une requête webhook. Tout le monde doit pouvoir le déclencher.",
+      "step3": "Copiez l'adresse donnée par Teams et collez-la ici.",
+      "name": "Nom du canal",
+      "url": "Adresse du workflow",
+      "urlHint": "Elle vaut un mot de passe. Nous la chiffrons et ne l'affichons plus jamais.",
+      "connect": "Connecter le canal Teams",
+      "connected": "Teams a accepté un premier message pour {name}. Vérifiez qu'il apparaît dans le canal, puis ajoutez une règle."
+    },
+    "errors": {
+      "plan_without_chat": "Votre offre ne comprend pas les alertes Slack et Teams.",
+      "service_closed": "Ce service ne peut pas encore être connecté.",
+      "vault_unavailable": "Les secrets ne peuvent pas être enregistrés pour le moment. Rien n'a été gardé. Réessayez plus tard.",
+      "too_many_channels": "Vous avez atteint le nombre maximum de canaux.",
+      "channel_gone": "Ce canal refuse nos messages. L'adresse a été retirée ou le canal fermé : reconnectez-le.",
+      "channel_unreachable": "Le service n'a pas donné de réponse valable. Réessayez dans quelques minutes.",
+      "slack_unreachable": "Slack ne répond pas. Réessayez dans quelques minutes.",
+      "slack_refused": "Slack a refusé la connexion. Recommencez.",
+      "slack_scope": "Slack a donné plus de droits que demandé. Nous n'avons rien gardé.",
+      "slack_expired": "Cette demande est trop ancienne ou vient de quelqu'un d'autre. Recommencez.",
+      "teams_address": "Ce n'est pas une adresse de workflow Teams. Copiez-la à nouveau depuis Teams.",
+      "teams_retired": "C'est un ancien connecteur Teams, arrêté par Microsoft. Créez plutôt un workflow.",
+      "teams_not_open": "Ce workflow n'accepte que les personnes de votre entreprise. Dans Teams, autorisez tout le monde à le déclencher, puis recopiez l'adresse.",
       "other": "Ce changement n'a pas été enregistré. Réessayez."
     }
   }

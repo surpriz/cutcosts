@@ -52,6 +52,8 @@ interface FindingCardProps {
   onResourceCorrected: (resource: CorrectedResource) => void;
   /** Public demo: everything is shown, nothing can be changed. */
   readOnly?: boolean;
+  /** Show the correction outside the list of actions too. */
+  showFix?: boolean;
 }
 
 type Pending = { kind: "snooze" } | { kind: "ignore" } | null;
@@ -62,6 +64,7 @@ export function FindingCard({
   onStatusChanged,
   onResourceCorrected,
   readOnly = false,
+  showFix = false,
   accountName,
 }: FindingCardProps) {
   const t = useTranslations("findings");
@@ -83,7 +86,7 @@ export function FindingCard({
   // Same amount, but converted when the card is an action.
   const money = action ?? finding;
   const saving = Number(money.monthly_saving);
-  const guidance = action && detail ? readFixGuidance(detail.fix_guidance, locale) : null;
+  const guidance = (action || showFix) && detail ? readFixGuidance(detail.fix_guidance, locale) : null;
 
   async function run<T>(action: () => Promise<T>, done: (value: T) => void) {
     setBusy(true);

@@ -353,6 +353,10 @@ export default function PrivacyPolicyPage() {
             <strong>Email:</strong> Amazon SES (AWS Europe (Stockholm) region, Sweden), for transactional emails
           </li>
           <li>
+            <strong>Alerts in Slack or Microsoft Teams:</strong> only if you connect a channel: the alerts you choose
+            to send there
+          </li>
+          <li>
             <strong>Payments:</strong> Stripe, for subscriptions and billing. Card details go directly to Stripe and
             never reach our servers
           </li>
@@ -394,6 +398,10 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>Monthly reports:</strong> 24 months, or until your account is deleted
+          </li>
+          <li>
+            <strong>Slack and Teams connections:</strong> The encrypted address and token are kept until you disconnect
+            the channel, or your account is deleted
           </li>
           <li>
             <strong>Email alerts:</strong> The record of each message is kept 90 days. An address used by a routing rule is kept until the rule is deleted; if its holder refused the alerts, it is kept so that we do not ask again

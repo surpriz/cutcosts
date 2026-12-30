@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import en from "../../../../messages/en.json";
 import fr from "../../../../messages/fr.json";
-import { APIError, authAPI, notificationsAPI } from "@/lib/api";
+import { APIError, authAPI, chatChannelsAPI, notificationsAPI } from "@/lib/api";
 import type { NotificationSettings } from "@/types/notifications";
 import { AlertLink } from "../AlertLink";
 import { AlertSettings } from "../AlertSettings";
@@ -19,6 +19,7 @@ jest.mock("@/lib/api", () => ({
     }
   },
   authAPI: { getCurrentUser: jest.fn(), setScanEmails: jest.fn() },
+  chatChannelsAPI: { list: jest.fn() },
   notificationsAPI: {
     settings: jest.fn(),
     updatePreferences: jest.fn(),
@@ -38,7 +39,7 @@ const SETTINGS: NotificationSettings = {
   can_edit_rules: true,
   preferences: { new_findings: true, snooze_expired: true, weekly_digest: true, locale: "en" },
   rules: [
-    { id: "1", match: "payments", address: "a@b.example", status: "pending", is_member: false },
+    { id: "1", match: "payments", address: "a@b.example", status: "pending", is_member: false, channel: "email" },
   ],
   known_owners: ["platform"],
 };
@@ -53,6 +54,12 @@ const show = (ui: ReactElement, locale: "en" | "fr" = "en") =>
 beforeEach(() => {
   jest.resetAllMocks();
   api.settings.mockResolvedValue(SETTINGS);
+  (chatChannelsAPI.list as jest.Mock).mockResolvedValue({
+    available: false,
+    can_edit: true,
+    services: [],
+    channels: [],
+  });
   auth.getCurrentUser.mockResolvedValue({ email_scan_notifications: false } as never);
 });
 
@@ -88,6 +95,7 @@ describe("AlertSettings", () => {
       address: "c@d.example",
       status: "pending",
       is_member: false,
+      channel: "email",
     });
     show(<AlertSettings />, "fr");
     fireEvent.change(await screen.findByLabelText("Responsable ou équipe"), {

@@ -164,6 +164,7 @@ export default async function SecurityPage() {
               t("hosting.anthropic"),
               t("hosting.stripe"),
               t("hosting.ses"),
+              t("hosting.chat"),
               t("hosting.sentry"),
               t("hosting.google"),
             ]}
@@ -182,6 +183,7 @@ export default async function SecurityPage() {
               t("stored.reports"),
               t("stored.billing"),
               t("stored.alerts"),
+              t("stored.chatChannels"),
             ]}
           />
         </Section>

@@ -10,15 +10,17 @@ export interface AlertRule {
   match: string;
   address: string;
   // An outside address receives nothing before it agreed.
-  status: "active" | "pending" | "declined";
+  // "broken": the chat channel refused the last message.
+  status: "active" | "pending" | "declined" | "broken";
+  channel: "email" | "slack" | "teams";
   is_member: boolean;
 }
 
-export interface AlertRuleCreate {
-  match: string;
-  address: string;
-  locale: Locale;
-}
+/** To an email address, or to a connected chat channel. */
+export type AlertRuleCreate = { match: string; locale: Locale } & (
+  | { address: string }
+  | { channel_id: string }
+);
 
 export interface NotificationSettings {
   available: boolean;

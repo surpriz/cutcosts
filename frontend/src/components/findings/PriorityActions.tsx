@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { RefreshCw } from "lucide-react";
 import { ActionsSummary } from "@/components/findings/ActionsSummary";
 import { FindingCard } from "@/components/findings/FindingCard";
+import { LinkedFinding } from "@/components/findings/LinkedFinding";
 import { SavingsByType } from "@/components/findings/SavingsByType";
 import { ScoreHistory } from "@/components/findings/ScoreHistory";
 import { demoAPI, findingsAPI } from "@/lib/api";
@@ -128,6 +129,8 @@ export function PriorityActions({ demo = false }: { demo?: boolean }) {
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{tActions("title")}</h1>
         <p className="mt-1 md:mt-2 text-sm md:text-base text-gray-600">{tActions("subtitle")}</p>
       </div>
+
+      {!demo && <LinkedFinding onChanged={() => void load()} />}
 
       {scanning && (
         <p

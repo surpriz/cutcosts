@@ -1555,6 +1555,11 @@ const getResourceCategory = (resourceType: string, provider: "aws" | "azure" | "
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<"profile" | "notifications" | "security" | "detection">("detection");
+  // Read after the first render: the server does not know the address.
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "notifications") setActiveTab(tab);
+  }, []);
   const [detectionRules, setDetectionRules] = useState<DetectionRule[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<"aws" | "azure" | "gcp" | "microsoft365" | "all">("all");
