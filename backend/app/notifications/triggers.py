@@ -21,11 +21,10 @@ from app.domain.enums import ACTIVE_FINDING_STATUSES, FindingStatus
 from app.domain.findings_service import utcnow
 from app.models.cloud_account import CloudAccount
 from app.models.finding import Finding
-from app.models.notification import NotificationRecipient
 from app.models.organization import Organization
 from app.notifications.content import URGENT
 from app.notifications.events import EventType
-from app.notifications.outbox import enqueue, purge_old
+from app.notifications.outbox import enqueue, enqueue_grouped, purge_old
 from app.notifications.routing import Router
 
 logger = structlog.get_logger(__name__)
@@ -51,15 +50,8 @@ async def _enqueue_grouped(
     ``findings`` are (id, owner) pairs. Returns the members who get a message.
     """
     router = await Router.load(db, organization)
-    grouped: dict[uuid.UUID, list[str]] = defaultdict(list)
-    recipients: dict[uuid.UUID, NotificationRecipient] = {}
-    for finding_id, owner in findings:
-        for recipient in router.route(owner, event):
-            recipients[recipient.id] = recipient
-            grouped[recipient.id].append(str(finding_id))
-    for recipient_id, ids in grouped.items():
-        await enqueue(db, recipients[recipient_id], event, {"finding_ids": ids}, now)
-    return {r.user_id for r in recipients.values() if r.user_id is not None}
+    routed = [(finding_id, router.route(owner, event)) for finding_id, owner in findings]
+    return await enqueue_grouped(db, event, routed, now)
 
 
 async def announce_new_findings(

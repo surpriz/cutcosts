@@ -36,11 +36,15 @@ class OrganizationKey(Base):
 
 
 class ServiceToken(Base):
-    """A token given by a customer for a third-party service. One per service."""
+    """A secret given by a customer for a third-party service.
+
+    One per service and ``slot``. The slot is empty for a service that needs a
+    single token; Slack and Teams hold one secret per channel.
+    """
 
     __tablename__ = "service_tokens"
     __table_args__ = (
-        UniqueConstraint("organization_id", "service", name="uq_service_tokens_service"),
+        UniqueConstraint("organization_id", "service", "slot", name="uq_service_tokens_slot"),
     )
 
     # Set before encryption: the ciphertext is bound to it.
@@ -52,6 +56,7 @@ class ServiceToken(Base):
         index=True,
     )
     service: Mapped[str] = mapped_column(String(30), nullable=False)
+    slot: Mapped[str] = mapped_column(String(100), default="", server_default="", nullable=False)
     ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     last_four: Mapped[str] = mapped_column(String(4), nullable=False)
     created_by: Mapped[uuid.UUID | None] = mapped_column(

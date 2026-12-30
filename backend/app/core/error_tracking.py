@@ -16,6 +16,7 @@ from app.core.config import settings
 def error_tracking_options() -> dict[str, Any]:
     from sentry_sdk.integrations.celery import CeleryIntegration
     from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.httpx import HttpxIntegration
     from sentry_sdk.integrations.redis import RedisIntegration
     from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
@@ -30,6 +31,8 @@ def error_tracking_options() -> dict[str, Any]:
             RedisIntegration(),
             CeleryIntegration(),
         ],
+        # It records the URL of each call, and a Slack or Teams webhook URL is a secret.
+        "disabled_integrations": [HttpxIntegration()],
         "send_default_pii": False,
         "include_local_variables": False,
         "max_request_body_size": "never",

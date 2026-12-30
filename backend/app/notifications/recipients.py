@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.tenancy import get_owned, scoped
 from app.domain.findings_service import FindingRuleError, clean_owner
-from app.models.notification import NotificationRecipient, NotificationRule
+from app.models.notification import ChatChannel, NotificationRecipient, NotificationRule
 from app.models.organization import AuditLog, Organization
 from app.models.user import User
-from app.notifications.events import PREFERENCE_COLUMNS, ChannelName, EventType
+from app.notifications.events import PREFERENCE_COLUMNS, ChannelName, ChatStatus, EventType
 from app.notifications.outbox import enqueue
 from app.notifications.routing import Router, match_key
 from app.notifications.tokens import (
@@ -41,7 +41,11 @@ class TooManyRequestsError(RuleError):
 
 def recipient_status(recipient: NotificationRecipient) -> str:
     """``active``, ``pending`` (no answer yet) or ``declined``."""
-    if recipient.user_id is not None or recipient.confirmed_at is not None:
+    if (
+        recipient.channel_id is not None
+        or recipient.user_id is not None
+        or recipient.confirmed_at is not None
+    ):
         return "active"
     return "declined" if _declined(recipient) else "pending"
 
@@ -59,25 +63,39 @@ def _set_all(recipient: NotificationRecipient, wanted: bool) -> None:
 
 async def list_rules(
     db: AsyncSession, organization_id: uuid.UUID
-) -> list[tuple[NotificationRule, NotificationRecipient, str]]:
-    """Rules with their recipient and its address, in alphabetical order."""
+) -> list[tuple[NotificationRule, NotificationRecipient, str, str]]:
+    """Rules with their recipient, its address and its status, in alphabetical order."""
     rows = await db.execute(
         scoped(
-            select(NotificationRule, NotificationRecipient, User.email)
+            select(NotificationRule, NotificationRecipient, User.email, ChatChannel)
             .join(
                 NotificationRecipient,
                 (NotificationRecipient.id == NotificationRule.recipient_id)
                 & (NotificationRecipient.organization_id == NotificationRule.organization_id),
             )
-            .outerjoin(User, User.id == NotificationRecipient.user_id),
+            .outerjoin(User, User.id == NotificationRecipient.user_id)
+            .outerjoin(ChatChannel, ChatChannel.id == NotificationRecipient.channel_id),
             NotificationRule,
             organization_id,
         ).order_by(NotificationRule.match_key, NotificationRule.created_at)
     )
     return [
-        (rule, recipient, recipient.address or email or "")
-        for rule, recipient, email in rows.tuples().all()
+        (
+            rule,
+            recipient,
+            channel_label(channel) if channel else recipient.address or email or "",
+            (
+                "broken"
+                if channel and channel.status == ChatStatus.BROKEN.value
+                else recipient_status(recipient)
+            ),
+        )
+        for rule, recipient, email, channel in rows.tuples().all()
     ]
+
+
+def channel_label(channel: ChatChannel) -> str:
+    return f"{channel.name} ({channel.workspace_name})" if channel.workspace_name else channel.name
 
 
 async def _ask_confirmation(
@@ -115,6 +133,20 @@ async def _ask_confirmation(
     return True
 
 
+async def _check_rule(db: AsyncSession, organization: Organization, match: str) -> str:
+    """The cleaned owner or team, if one more rule is allowed."""
+    try:
+        match_value = clean_owner(match)
+    except FindingRuleError as exc:
+        raise RuleError("invalid") from exc
+    count = await db.execute(
+        scoped(select(func.count(NotificationRule.id)), NotificationRule, organization.id)
+    )
+    if count.scalar_one() >= MAX_RULES:
+        raise RuleError("too_many_rules")
+    return match_value
+
+
 async def add_rule(
     db: AsyncSession,
     organization: Organization,
@@ -129,17 +161,8 @@ async def add_rule(
 
     The address of a member works at once. Any other one is asked first.
     """
-    try:
-        match_value = clean_owner(match)
-    except FindingRuleError as exc:
-        raise RuleError("invalid") from exc
+    match_value = await _check_rule(db, organization, match)
     address = address.strip().lower()
-    count = await db.execute(
-        scoped(select(func.count(NotificationRule.id)), NotificationRule, organization.id)
-    )
-    if count.scalar_one() >= MAX_RULES:
-        raise RuleError("too_many_rules")
-
     router = await Router.load(db, organization)
     member = router.member_by_email(address)
     if member is not None:
@@ -166,6 +189,41 @@ async def add_rule(
             db.add(recipient)
             await db.flush()
 
+    rule = await _create_rule(db, organization, user, match_value, recipient, address)
+    if recipient_status(recipient) == "pending":
+        await _ask_confirmation(db, organization, recipient, user, now)
+    return rule, recipient, address
+
+
+async def add_channel_rule(
+    db: AsyncSession,
+    organization: Organization,
+    user: User,
+    *,
+    match: str,
+    channel: ChatChannel,
+) -> tuple[NotificationRule, NotificationRecipient, str]:
+    """Route an owner or a team to a chat channel of the organization."""
+    match_value = await _check_rule(db, organization, match)
+    found = await db.execute(
+        scoped(select(NotificationRecipient), NotificationRecipient, organization.id).where(
+            NotificationRecipient.channel_id == channel.id
+        )
+    )
+    recipient = found.scalar_one()
+    label = channel_label(channel)
+    rule = await _create_rule(db, organization, user, match_value, recipient, label)
+    return rule, recipient, label
+
+
+async def _create_rule(
+    db: AsyncSession,
+    organization: Organization,
+    user: User,
+    match_value: str,
+    recipient: NotificationRecipient,
+    address: str,
+) -> NotificationRule:
     known = await db.execute(
         scoped(select(NotificationRule.id), NotificationRule, organization.id).where(
             NotificationRule.match_key == match_key(match_value),
@@ -191,9 +249,7 @@ async def add_rule(
         target=str(rule.id),
         details={"match": match_value, "channel": recipient.channel, "address": address},
     )
-    if recipient_status(recipient) == "pending":
-        await _ask_confirmation(db, organization, recipient, user, now)
-    return rule, recipient, address
+    return rule
 
 
 async def ask_again(
@@ -229,8 +285,14 @@ async def remove_rule(
     )
     await db.delete(rule)
     await db.flush()
-    # A refusal is kept: adding the address again must not ask again.
-    if recipient is None or recipient.user_id is not None or _declined(recipient):
+    # A refusal is kept: adding the address again must not ask again. A chat
+    # channel stays connected.
+    if (
+        recipient is None
+        or recipient.user_id is not None
+        or recipient.channel_id is not None
+        or _declined(recipient)
+    ):
         return
     used = await db.execute(
         scoped(select(NotificationRule.id), NotificationRule, organization.id)

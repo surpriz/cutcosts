@@ -9,7 +9,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_active_user, get_current_org
@@ -23,8 +23,10 @@ from app.schemas.paywall import PaywallContext
 from app.services.organizations import EDITOR_ROLES, get_membership
 
 
-async def organization_has_finding_details(db: AsyncSession, organization_id: uuid.UUID) -> bool:
-    """Whether an active subscription of an owner carries the capability.
+async def _organization_has(
+    db: AsyncSession, organization_id: uuid.UUID, *capabilities: ColumnElement[bool]
+) -> bool:
+    """Whether one active subscription of an owner carries all these capabilities.
 
     No subscription, or none active, means no: the default is always closed.
     """
@@ -36,11 +38,27 @@ async def organization_has_finding_details(db: AsyncSession, organization_id: uu
             Member.organization_id == organization_id,
             Member.role == MemberRole.OWNER.value,
             UserSubscription.status == "active",
-            SubscriptionPlan.has_finding_details.is_(True),
+            *capabilities,
         )
         .limit(1)
     )
     return result.first() is not None
+
+
+async def organization_has_finding_details(db: AsyncSession, organization_id: uuid.UUID) -> bool:
+    return await _organization_has(
+        db, organization_id, SubscriptionPlan.has_finding_details.is_(True)
+    )
+
+
+async def organization_has_chat_alerts(db: AsyncSession, organization_id: uuid.UUID) -> bool:
+    """Alerts in Slack and Teams. An alert names a finding: it needs the details too."""
+    return await _organization_has(
+        db,
+        organization_id,
+        SubscriptionPlan.has_finding_details.is_(True),
+        SubscriptionPlan.has_chat_alerts.is_(True),
+    )
 
 
 async def get_paywall_context(

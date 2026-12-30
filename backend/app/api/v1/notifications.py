@@ -18,18 +18,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_active_user, get_current_org
 from app.core.database import get_db
-from app.core.paywall_dependencies import get_paywall_context
+from app.core.paywall_dependencies import get_paywall_context, organization_has_chat_alerts
 from app.core.rate_limit import rate_limit_by_ip
 from app.core.tenancy import get_owned_or_404, scoped
 from app.domain.enums import ACTIVE_FINDING_STATUSES, UNASSIGNED_OWNER
 from app.domain.findings_service import utcnow
 from app.models.finding import Finding
-from app.models.notification import NotificationRecipient, NotificationRule
+from app.models.notification import ChatChannel, NotificationRecipient, NotificationRule
 from app.models.organization import Organization
 from app.models.user import User
+from app.notifications.events import ChatStatus
 from app.notifications.recipients import (
     RuleError,
     TooManyRequestsError,
+    add_channel_rule,
     add_rule,
     ask_again,
     change_preferences,
@@ -109,13 +111,19 @@ def _preferences(recipient: NotificationRecipient) -> PreferencesOut:
     )
 
 
-def _rule(rule: NotificationRule, recipient: NotificationRecipient, address: str) -> RuleOut:
+def _rule(
+    rule: NotificationRule,
+    recipient: NotificationRecipient,
+    address: str,
+    rule_status: str | None = None,
+) -> RuleOut:
     return RuleOut.model_validate(
         {
             "id": rule.id,
             "match": rule.match_value,
             "address": address,
-            "status": recipient_status(recipient),
+            "channel": recipient.channel,
+            "status": rule_status or recipient_status(recipient),
             "is_member": recipient.user_id is not None,
         }
     )
@@ -171,9 +179,24 @@ async def create_rule(
     user: CurrentUser,
     paywall: Paywall,
 ) -> RuleOut:
-    """Send the alerts of an owner or a team to an address."""
+    """Send the alerts of an owner or a team to an address or a chat channel."""
     _require_paid(paywall)
     await _require_editor(db, organization, user)
+    if payload.channel_id is not None:
+        channel = await get_owned_or_404(db, ChatChannel, payload.channel_id, organization.id)
+        if not await organization_has_chat_alerts(db, organization.id):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, detail="plan_without_chat")
+        try:
+            row = await add_channel_rule(
+                db, organization, user, match=payload.match, channel=channel
+            )
+        except RuleError as exc:
+            await db.rollback()
+            raise _refusal(exc) from exc
+        rule_status = "broken" if channel.status == ChatStatus.BROKEN.value else None
+        await db.commit()
+        return _rule(*row, rule_status)
+    assert payload.address is not None  # one of the two, checked by the schema
     try:
         created = await add_rule(
             db,

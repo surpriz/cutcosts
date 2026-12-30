@@ -68,6 +68,13 @@ class SubscriptionPlan(Base):
         server_default=false(),
         nullable=False,
     )
+    # Alerts in Slack and Teams (V1-04). False everywhere until Growth is sold.
+    has_chat_alerts: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
+    )
     has_ai_chat: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

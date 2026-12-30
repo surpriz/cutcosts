@@ -5,10 +5,11 @@ data, never an instruction (security rule 7.11): it is only ever *compared*
 with what the organization declared. No message goes to an address because a tag
 contains it.
 
-1. the owner is the verified email address of a member: that member;
+1. the owner is the verified email address of a member: that member, and the
+   chat channels a rule adds for them;
 2. a routing rule matches it: its recipients, once they confirmed;
 3. otherwise, or if nobody above wants this kind of alert: the owners of the
-   organization.
+   organization, by email. A chat channel never receives what no rule sends it.
 """
 
 import uuid
@@ -18,12 +19,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.paywall_dependencies import organization_has_chat_alerts
 from app.core.tenancy import scoped
 from app.domain.enums import MemberRole
-from app.models.notification import NotificationRecipient, NotificationRule
+from app.models.notification import ChatChannel, NotificationRecipient, NotificationRule
 from app.models.organization import Member, Organization
 from app.models.user import User
-from app.notifications.events import PREFERENCE_COLUMNS, ChannelName, EventType
+from app.notifications.events import PREFERENCE_COLUMNS, ChannelName, ChatStatus, EventType
 
 FRESH = {"populate_existing": True}
 
@@ -76,6 +78,8 @@ class Router:
     by_user: dict[uuid.UUID, NotificationRecipient] = field(default_factory=dict)
     owner_ids: set[uuid.UUID] = field(default_factory=set)
     rules: dict[str, list[NotificationRecipient]] = field(default_factory=dict)
+    # Chat channels that work, if the plan includes them.
+    chat_ids: set[uuid.UUID] = field(default_factory=set)
 
     @classmethod
     async def load(cls, db: AsyncSession, organization: Organization) -> "Router":
@@ -112,16 +116,28 @@ class Router:
         )
         for key, recipient in rules.tuples().all():
             router.rules.setdefault(key, []).append(recipient)
+
+        channels = await db.execute(
+            scoped(select(ChatChannel.id), ChatChannel, organization.id).where(
+                ChatChannel.status == ChatStatus.CONNECTED.value
+            )
+        )
+        working = set(channels.scalars().all())
+        if working and await organization_has_chat_alerts(db, organization.id):
+            router.chat_ids = working
         return router
 
     def address_of(self, recipient: NotificationRecipient) -> str | None:
         """Where to write, or None when this recipient may not be written to.
 
         A member who left, was disabled or has no verified address gets nothing.
-        An outside address gets nothing before its holder confirmed it.
+        An outside address gets nothing before its holder confirmed it. For a
+        chat channel this is its id: the real address stays in the vault.
         """
         if recipient.organization_id != self.organization.id:
             return None
+        if recipient.channel_id is not None:
+            return str(recipient.channel_id) if recipient.channel_id in self.chat_ids else None
         if recipient.user_id is not None:
             user = self.members.get(recipient.user_id)
             return user.email if user else None
@@ -144,7 +160,13 @@ class Router:
             [r for user_id, r in self.by_user.items() if user_id in self.owner_ids], event
         )
 
-    def route(self, owner: str, event: EventType) -> list[NotificationRecipient]:
+    def assigned(self, owner: str, event: EventType) -> list[NotificationRecipient]:
+        """Who was chosen for this owner and can be reached."""
+        chosen = self.rules.get(match_key(owner), [])
         member = self.member_by_email(owner)
-        chosen = [self.by_user[member.id]] if member else self.rules.get(match_key(owner), [])
-        return self._reachable(chosen, event) or self.owners(event)
+        if member is not None:
+            chosen = [self.by_user[member.id], *(r for r in chosen if r.channel_id is not None)]
+        return self._reachable(chosen, event)
+
+    def route(self, owner: str, event: EventType) -> list[NotificationRecipient]:
+        return self.assigned(owner, event) or self.owners(event)

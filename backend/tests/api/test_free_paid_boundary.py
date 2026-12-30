@@ -116,6 +116,10 @@ CASES = [
     ("GET", "/notifications/settings", 200),
     ("PATCH", "/notifications/preferences", 200),
     ("POST", "/notifications/rules", 403),
+    ("GET", "/notifications/channels", 200),
+    ("POST", "/notifications/channels/slack/start", 403),
+    ("POST", "/notifications/channels/slack/finish", 403),
+    ("POST", "/notifications/channels/teams", 403),
 ]
 BODIES = {
     "/reports": {"locale": "en"},
@@ -125,6 +129,8 @@ BODIES = {
     "/resources/{orphan}": {"status": "ignored"},
     "/notifications/preferences": {"weekly_digest": False},
     "/notifications/rules": {"match": "owner", "address": "a@partner.example"},
+    "/notifications/channels/slack/finish": {"code": "c", "state": "s"},
+    "/notifications/channels/teams": {"name": "n", "url": "https://x.logic.azure.com/w?sig=s"},
 }
 # Totals over all resources. Their figures and regions are aggregates, and one
 # resource of a kind makes the total equal to its cost.
@@ -137,6 +143,9 @@ NOT_SERVING = {
     ("POST", "/reports/unsubscribe"),
     ("DELETE", "/notifications/rules/{rule}"),
     ("POST", "/notifications/rules/{rule}/resend"),
+    ("PATCH", "/notifications/channels/{channel}"),
+    ("POST", "/notifications/channels/{channel}/test"),
+    ("DELETE", "/notifications/channels/{channel}"),
     ("POST", "/notifications/confirm"),
     ("POST", "/notifications/unsubscribe"),
     ("POST", "/notifications/unsubscribe/one-click"),

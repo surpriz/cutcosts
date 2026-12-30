@@ -8,25 +8,27 @@ from pathlib import Path
 import pytest
 from fastapi.routing import APIRoute
 from httpx import AsyncClient
+from pydantic import SecretStr
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.service_tokens import NoEchoRoute
+from app.api.no_echo import NoEchoRoute
 from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.core.security import create_access_token
-from app.domain.enums import MemberRole
+from app.domain.enums import MemberRole, TokenService
 from app.main import app
 from app.models.organization import AuditLog, Member
 from app.models.subscription_plan import SubscriptionPlan
 from app.models.user_subscription import UserSubscription
 from app.models.vault import ServiceToken
+from app.vault.service import add_token
 from tests.factories import Tenant, make_tenant
 
 URL = "/api/v1/service-tokens"
 TOKEN = "xoxb-very-secret-value-4f2a"
 OTHER = "xoxb-other-secret-value-9c1d"
-BODY = {"service": "slack", "token": TOKEN}
+BODY = {"service": "openai", "token": TOKEN}
 CALLS = [
     ("GET", "", None),
     ("POST", "", BODY),
@@ -102,7 +104,7 @@ async def test_add_list_replace_revoke(
     assert twice.json() == {"detail": "already_connected"}
     assert replaced.json()["last_four"] == "9c1d"
     assert replaced.json()["rotated_at"] is not None
-    assert listed.json()["services"] == ["slack", "openai"]
+    assert listed.json()["services"] == ["openai", "anthropic"]
     assert listed.json()["tokens"] == [replaced.json()]
     assert empty.json()["tokens"] == []
     seen = caplog.text + "".join(answer.text for answer in answers)
@@ -122,9 +124,9 @@ async def test_add_list_replace_revoke(
     [
         {"token": TOKEN},
         {"service": "unknown", "token": TOKEN},
-        {"service": "slack", "token": [TOKEN]},
-        {"service": "slack", "token": TOKEN, "extra": TOKEN},
-        {"service": "slack", "token": f"{TOKEN} {TOKEN}"},
+        {"service": "openai", "token": [TOKEN]},
+        {"service": "openai", "token": TOKEN, "extra": TOKEN},
+        {"service": "openai", "token": f"{TOKEN} {TOKEN}"},
         TOKEN,
     ],
 )
@@ -184,7 +186,7 @@ async def test_after_the_subscription_ends_a_token_can_only_be_taken_back(
     await db_session.commit()
     headers = auth(owner)
     item = f"{URL}/{token_id}"
-    new = {"service": "openai", "token": OTHER}
+    new = {"service": "anthropic", "token": OTHER}
 
     listed = await async_client.get(URL, headers=headers)
     assert listed.status_code == 200
@@ -263,3 +265,29 @@ def test_every_route_hides_what_it_receives() -> None:
 
     assert len(routes) == len(CALLS)
     assert all(isinstance(route, NoEchoRoute) for route in routes)
+
+
+@pytest.mark.parametrize("service", ["slack", "teams"])
+async def test_a_chat_secret_is_out_of_reach_here(
+    async_client: AsyncClient, db_session: AsyncSession, owner: Tenant, service: str
+) -> None:
+    """It would skip the checks on the address and the capability of the plan."""
+    headers = auth(owner)
+    added = await async_client.post(URL, json={**BODY, "service": service}, headers=headers)
+    assert (added.status_code, added.json()) == (409, {"detail": "service_closed"})
+
+    row = await add_token(
+        db_session,
+        owner.organization.id,
+        TokenService(service),
+        SecretStr(TOKEN),
+        user_id=owner.user.id,
+        slot="channel",
+    )
+    await db_session.commit()
+    item = f"{URL}/{row.id}"
+    replaced = await async_client.put(item, json={"token": OTHER}, headers=headers)
+    listed = await async_client.get(URL, headers=headers)
+    assert replaced.status_code == 404
+    assert (await async_client.delete(item, headers=headers)).status_code == 404
+    assert listed.json()["tokens"] == []

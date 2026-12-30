@@ -11,6 +11,7 @@ from app.api.v1 import (
     admin_pricing,
     auth,
     chat,
+    chat_channels,
     demo,
     detection_rules,
     email_change,
@@ -56,6 +57,9 @@ api_router.include_router(
 )
 api_router.include_router(
     service_tokens.router, prefix="/service-tokens", tags=["service-tokens"]
+)
+api_router.include_router(
+    chat_channels.router, prefix="/notifications/channels", tags=["notifications"]
 )
 api_router.include_router(chat.router, prefix="/chat", tags=["ai-assistant"])
 api_router.include_router(user_preferences.router, prefix="/preferences", tags=["user-preferences"])

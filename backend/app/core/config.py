@@ -169,6 +169,10 @@ class Settings(BaseSettings):
     # Services that accept a new token, e.g. "slack,openai". Empty = none.
     ENABLED_TOKEN_SERVICES: str = ""
 
+    # Slack application of CutCosts (infra/slack/README.md). Empty = no Slack.
+    SLACK_CLIENT_ID: str = ""
+    SLACK_CLIENT_SECRET: str = ""
+
     # Staging only: mark new accounts as verified at signup (staging sends no
     # email). Ignored when APP_ENV is production.
     AUTO_VERIFY_EMAILS: bool = False

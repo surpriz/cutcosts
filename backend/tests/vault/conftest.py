@@ -19,5 +19,5 @@ def key_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path.write_text(key_line("k1"))
     path.chmod(0o600)
     monkeypatch.setattr(settings, "VAULT_MASTER_KEY_PATH", str(path))
-    monkeypatch.setattr(settings, "ENABLED_TOKEN_SERVICES", "slack,openai")
+    monkeypatch.setattr(settings, "ENABLED_TOKEN_SERVICES", "slack,teams,openai,anthropic")
     return path
