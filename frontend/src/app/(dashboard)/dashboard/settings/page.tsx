@@ -11,6 +11,7 @@ import { NotificationHistory } from "@/components/ui/NotificationHistory";
 import { BasicModeView } from "@/components/detection/BasicModeView";
 import { ExpertModeView } from "@/components/detection/ExpertModeView";
 import { AlertSettings } from "@/components/settings/AlertSettings";
+import { ConnectedServices } from "@/components/settings/ConnectedServices";
 
 interface DetectionRule {
   resource_type: string;
@@ -2133,6 +2134,7 @@ export default function SettingsPage() {
         {/* Security Tab */}
         {activeTab === "security" && (
           <div className="space-y-6">
+            <ConnectedServices />
             <div className="rounded-2xl bg-white p-8 shadow-lg">
               <h2 className="mb-6 text-2xl font-bold text-gray-900">Change Password</h2>
 

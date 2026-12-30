@@ -980,5 +980,42 @@
     "done": "Done. Your account now uses this address.",
     "badLink": "This link does not work for this account. It is too old, already used, or was made for another account.",
     "failed": "Something went wrong. Try again."
+  },
+  "connectedServices": {
+    "title": "Connected services",
+    "intro": "Tokens that let CutCosts reach the tools you use. They are encrypted with a key of your organization and never shown again: only their last four characters.",
+    "loadError": "Your connected services could not be loaded.",
+    "retry": "Try again",
+    "paidOnly": "Connecting a service is part of the paid plans. You can still revoke a token.",
+    "viewPlans": "View plans",
+    "empty": "No service connected yet.",
+    "endsWith": "token ending in",
+    "addedOn": "Added on {date}",
+    "replacedOn": "Replaced on {date}",
+    "usedOn": "Last used on {date}",
+    "neverUsed": "Never used",
+    "service": "Service",
+    "token": "Token",
+    "newToken": "New token",
+    "add": "Add",
+    "save": "Save",
+    "cancel": "Cancel",
+    "replace": "Replace",
+    "replaceLabel": "Replace the {service} token",
+    "replaceHint": "The current token is erased as soon as the new one is saved. Then revoke the old one at {service}.",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke the {service} token",
+    "revokeWarning": "CutCosts erases this token and stops using {service}. To make it useless everywhere, revoke it at {service} too.",
+    "confirmRevoke": "Revoke and erase",
+    "added": "{service} token added.",
+    "replaced": "{service} token replaced.",
+    "revoked": "{service} token erased. Remember to revoke it at {service} too.",
+    "errors": {
+      "invalid_token": "This does not look like a token. Copy it again, without spaces.",
+      "already_connected": "This service already has a token. Reload the page, then replace it.",
+      "service_closed": "This service cannot be connected yet.",
+      "vault_unavailable": "Tokens cannot be stored right now. Nothing was saved. Try again later.",
+      "other": "This change was not saved. Try again."
+    }
   }
 }
