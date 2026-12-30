@@ -73,6 +73,8 @@ services:
       - ../init_encryption.sh:/app/init_encryption.sh:ro
       # Certificate of the CutCosts Azure application (infra/azure/README.md)
       - /etc/cutcosts/azure-staging:/run/cutcosts-azure:ro
+      # Master key of the token vault (infra/vault/README.md)
+      - /etc/cutcosts/vault-staging:/run/cutcosts-vault:ro
     <<: *backend-env
     depends_on:
       postgres:
@@ -100,6 +102,8 @@ services:
       - ../init_encryption.sh:/app/init_encryption.sh:ro
       # Certificate of the CutCosts Azure application (infra/azure/README.md)
       - /etc/cutcosts/azure-staging:/run/cutcosts-azure:ro
+      # Master key of the token vault (infra/vault/README.md)
+      - /etc/cutcosts/vault-staging:/run/cutcosts-vault:ro
     <<: *backend-env
     depends_on:
       staging-backend:

@@ -163,6 +163,12 @@ class Settings(BaseSettings):
     # stored secret: existing accounts keep scanning, new ones are refused.
     ENABLED_PROVIDERS: str = "aws"
 
+    # Vault of third-party tokens (infra/vault/README.md). The master key is a
+    # file mounted by Docker, never an environment variable.
+    VAULT_MASTER_KEY_PATH: str = "/run/cutcosts-vault/master.keys"
+    # Services that accept a new token, e.g. "slack,openai". Empty = none.
+    ENABLED_TOKEN_SERVICES: str = ""
+
     # Staging only: mark new accounts as verified at signup (staging sends no
     # email). Ignored when APP_ENV is production.
     AUTO_VERIFY_EMAILS: bool = False
@@ -176,6 +182,13 @@ class Settings(BaseSettings):
         """Providers that accept new connections."""
         return frozenset(
             item.strip().lower() for item in self.ENABLED_PROVIDERS.split(",") if item.strip()
+        )
+
+    @property
+    def enabled_token_services(self) -> frozenset[str]:
+        """Third-party services that accept a new token."""
+        return frozenset(
+            item.strip().lower() for item in self.ENABLED_TOKEN_SERVICES.split(",") if item.strip()
         )
 
     @field_validator("ALLOWED_ORIGINS", mode="before")

@@ -23,6 +23,7 @@ from app.api.v1 import (
     reports,
     resources,
     scans,
+    service_tokens,
     subscriptions,
     test_detection,
     test_sentry,
@@ -52,6 +53,9 @@ api_router.include_router(detection_rules.router, prefix="/detection-rules", tag
 api_router.include_router(impact.router, prefix="/impact", tags=["impact-savings"])
 api_router.include_router(
     notifications.router, prefix="/notifications", tags=["notifications"]
+)
+api_router.include_router(
+    service_tokens.router, prefix="/service-tokens", tags=["service-tokens"]
 )
 api_router.include_router(chat.router, prefix="/chat", tags=["ai-assistant"])
 api_router.include_router(user_preferences.router, prefix="/preferences", tags=["user-preferences"])
