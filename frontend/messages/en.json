@@ -384,7 +384,8 @@
       "stripe": "Stripe, for payments. CutCosts never sees or stores your card number.",
       "ses": "Amazon SES, to send account emails and alerts: the email address and the content of the message, which includes the names of the resources concerned.",
       "sentry": "Sentry, for error reports from the application.",
-      "google": "Google, only if you sign in with Google."
+      "google": "Google, only if you sign in with Google.",
+      "chat": "Slack or Microsoft Teams, only if you connect a channel: the alerts you send there, with the kind of problem, its cost, the region and the last four characters of the resource identifier."
     },
     "stored": {
       "title": "What we store",
@@ -396,7 +397,8 @@
       "billing": "Your plan and the Stripe identifiers of your subscription.",
       "cloudBill": "Your cloud bill of the last closed month, one total per account, and the health score computed from it.",
       "reports": "Your monthly reports in PDF, on paid plans. They name the resources of the three actions they recommend.",
-      "alerts": "Your alert settings: routing rules and the email addresses they send to, including those of people outside your organization who agreed. If someone refuses, their address is kept so that we do not ask again."
+      "alerts": "Your alert settings: routing rules and the email addresses they send to, including those of people outside your organization who agreed. If someone refuses, their address is kept so that we do not ask again.",
+      "chatChannels": "Your Slack and Teams channels, if you connect any: their name, and the encrypted address and token that let us post there. They are erased when you disconnect."
     },
     "notStored": {
       "title": "What we never read or store",
@@ -539,7 +541,13 @@
       "required": "An owner cannot be empty."
     },
     "saveError": "The change was not saved: {detail}",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "linked": {
+      "title": "The finding from your alert",
+      "missing": "This finding does not exist any more, or belongs to another organization.",
+      "paid": "This finding is included in paid plans.",
+      "failed": "This finding could not be loaded. Reload the page."
+    }
   },
   "scanIssue": {
     "failed": "Scan failed",
@@ -939,8 +947,10 @@
       "status": {
         "active": "Active",
         "pending": "Waiting for their agreement",
-        "declined": "Refused"
-      }
+        "declined": "Refused",
+        "broken": "Channel not working"
+      },
+      "target": "Send to"
     },
     "errors": {
       "invalid": "Check the owner and the email address.",
@@ -949,7 +959,8 @@
       "too_many_rules": "You have reached the maximum number of rules.",
       "daily_limit": "Too many new addresses today. Try again tomorrow.",
       "asked_recently": "They were asked less than an hour ago. Try again later.",
-      "not_pending": "This address has already answered. Reload the page."
+      "not_pending": "This address has already answered. Reload the page.",
+      "plan_without_chat": "Your plan does not include Slack and Teams alerts."
     }
   },
   "alertLinks": {
@@ -1015,6 +1026,75 @@
       "already_connected": "This service already has a token. Reload the page, then replace it.",
       "service_closed": "This service cannot be connected yet.",
       "vault_unavailable": "Tokens cannot be stored right now. Nothing was saved. Try again later.",
+      "other": "This change was not saved. Try again."
+    }
+  },
+  "chatChannels": {
+    "title": "Slack and Teams",
+    "intro": "Send the alerts of a team to its channel. A channel only receives the owners you give it in the rules below. Nothing goes there by default.",
+    "content": "The message says what was found, what it costs or risks, and links to the finding. Everyone in the channel can read it: resource names and corrections stay in CutCosts.",
+    "notInPlan": "Your plan does not include Slack and Teams alerts. You can still disconnect a channel.",
+    "viewPlans": "View plans",
+    "status": {
+      "connected": "Connected",
+      "broken": "Not working"
+    },
+    "brokenHint": "The last message was refused. Its alerts go to the owners of your organization by email. Test the channel to start again, or connect it again.",
+    "receives": "What {name} receives",
+    "language": "Language",
+    "test": "Test",
+    "testLabel": "Send a test message to {name}",
+    "tested": {
+      "slack": "Message sent to {name}.",
+      "teams": "Teams accepted the message for {name}. Check that it appears in the channel: Teams does not confirm it to us."
+    },
+    "disconnect": "Disconnect",
+    "disconnectLabel": "Disconnect {name}",
+    "disconnectWarning": {
+      "slack": "CutCosts erases the address of this channel and its rules. If it is the last channel of this Slack workspace, our access is also revoked at Slack.",
+      "teams": "CutCosts erases the address of this channel and its rules. Teams does not let us cancel the address: delete the workflow in Teams too."
+    },
+    "confirmDisconnect": "Disconnect and erase",
+    "cancel": "Cancel",
+    "gone": {
+      "slackRevoked": "Slack disconnected. Our access is revoked and erased.",
+      "slackShared": "{name} is disconnected and its address erased. Slack keeps the CutCosts app for your other channels.",
+      "slackUnconfirmed": "{name} is disconnected and our access erased here, but it was not revoked at Slack. To end it there too, remove the CutCosts app in your Slack settings.",
+      "teams": "{name} is disconnected and its address erased here. It still works until you delete the workflow in Teams."
+    },
+    "slack": {
+      "hint": "Slack asks you to choose one channel. CutCosts can only post there, and reads nothing.",
+      "connect": "Connect a Slack channel",
+      "returnTitle": "Slack connection",
+      "finishing": "Finishing the connection…",
+      "connected": "{name} is connected. Now add a rule to choose which alerts go there.",
+      "cancelled": "Slack was not connected. Nothing was saved.",
+      "back": "Back to the alert settings"
+    },
+    "teams": {
+      "step1": "In Teams, open the menu of the channel, then Workflows.",
+      "step2": "Choose the template that posts to a channel when a webhook request is received. Anyone must be able to trigger it.",
+      "step3": "Copy the address Teams gives you and paste it here.",
+      "name": "Name of the channel",
+      "url": "Workflow address",
+      "urlHint": "It works like a password. We encrypt it and never show it again.",
+      "connect": "Connect the Teams channel",
+      "connected": "Teams accepted a first message for {name}. Check that it appears in the channel, then add a rule."
+    },
+    "errors": {
+      "plan_without_chat": "Your plan does not include Slack and Teams alerts.",
+      "service_closed": "This service cannot be connected yet.",
+      "vault_unavailable": "Secrets cannot be stored right now. Nothing was saved. Try again later.",
+      "too_many_channels": "You have reached the maximum number of channels.",
+      "channel_gone": "This channel refuses our messages. The address was withdrawn or the channel closed: connect it again.",
+      "channel_unreachable": "No valid answer from the service. Try again in a few minutes.",
+      "slack_unreachable": "Slack does not answer. Try again in a few minutes.",
+      "slack_refused": "Slack refused the connection. Start again.",
+      "slack_scope": "Slack gave more rights than we ask for. We kept nothing.",
+      "slack_expired": "This request is too old or was started by someone else. Start again.",
+      "teams_address": "This is not a Teams workflow address. Copy it again from Teams.",
+      "teams_retired": "This is an old Teams connector, stopped by Microsoft. Create a workflow instead.",
+      "teams_not_open": "This workflow only accepts people from your company. In Teams, let anyone trigger it, then copy the address again.",
       "other": "This change was not saved. Try again."
     }
   }

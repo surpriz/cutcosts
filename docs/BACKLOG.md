@@ -35,7 +35,7 @@ Ce qui a été repéré mais ne relève pas de la version active. Rien ici n'est
 | Coût réel par ressource | Les contrôles d'exposition estiment le coût au prix catalogue (API Pricing). Brancher le CUR quand il est disponible | V0-11 (seconde moitié) |
 | Premier résultat en production | Pas encore relevé : il faut un accès au serveur. Après la mise en production et un premier scan : `docker exec cloudwaste_backend python scripts/first_result_report.py --steps` (cible : moins de 10 minutes) | V0-14 |
 | Reprises des clients AWS legacy | Beaucoup de détections legacy ouvrent leurs clients sans `AWSProvider.config` (reprises adaptatives). À corriger au rattachement de chaque détection | V1-01 |
-| Alertes : Slack et Teams | Seconde partie de V1-04. La couche commune est prête (`app/notifications/`) : ajouter un canal dans `channels/`, une valeur dans `ChannelName` et un écran de connexion. Le jeton Slack passe par le coffre : `use_token` dans `app/vault/service.py`, puis ouvrir `slack` dans `ENABLED_TOKEN_SERVICES` | V1-04 |
+| Alertes : Slack et Teams | Codé (T24), fermé partout : aucun plan ne porte `has_chat_alerts`. Reste : créer les applications Slack, essayer sur un vrai canal Slack et un vrai workflow Teams en staging, puis activer la capacité avec le plan Growth. Étapes et points à vérifier : `infra/slack/README.md` | V1-04, V1-11 |
 | Alertes : inviter des membres | Aucune invitation n'existe : chaque organisation n'a que son propriétaire. Le routage vers un membre est codé et testé, mais ne sert qu'avec des invitations. En attendant, une règle vers une adresse confirmée fait le travail | V1-11 |
 | Alertes : plusieurs comptes scannés à la même heure | Un e-mail par scan, donc un par compte cloud. À regrouper si des clients ont beaucoup de comptes | V1-04 |
 | Vérification à l'inscription | Le lien de vérification agit dès l'ouverture de la page : un antivirus de messagerie peut le valider seul. Passer à un clic, comme `/auth/confirm-email`. Les anciens modèles d'e-mail insèrent aussi le nom de l'utilisateur sans l'échapper | V0 |
@@ -87,8 +87,7 @@ Reste hors du périmètre du test (dépôt public, mais pas lu par un client) : 
 | Révocation des refresh tokens | V1 |
 | Clé de chiffrement unique pour tous les secrets legacy : disparaît avec les connexions par clés | V0-04, V1-10 |
 | Coffre de jetons tiers : codé, voir `infra/vault/README.md`. **À faire sur le serveur** : créer les deux fichiers de clé maîtresse et en garder une copie hors du serveur | avant d'ouvrir un service |
-| Coffre de jetons tiers : au premier service ouvert, ajouter les jetons aux données stockées affichées sur `/security` et dans la politique de confidentialité | V1-04, V1-08 |
-| Coffre de jetons tiers : l'adresse d'un webhook Teams est elle-même un secret. Ne pas laisser le client HTTP l'écrire dans les logs ou l'envoyer à Sentry | V1-04 |
+| Coffre de jetons tiers : Slack et Teams sont décrits sur `/security` et dans la politique de confidentialité. À compléter à l'ouverture d'OpenAI, Anthropic ou GitHub | V1-08 |
 | Erreurs 422 : FastAPI renvoie la valeur reçue. Coupé sur les routes du coffre seulement (`NoEchoRoute`), pas sur la saisie de clés cloud legacy ni les mots de passe | V1 |
 | Outils d'administration du serveur à restreindre (question ouverte 15) | dès que possible |
 | Déploiement : `git reset --hard` et purge Docker automatiques sur le serveur | à revoir avec le premier client payant |

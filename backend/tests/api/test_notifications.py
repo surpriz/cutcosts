@@ -85,6 +85,7 @@ async def test_rule_lifecycle_is_audited(
         "id": None,
         "match": "payments",
         "address": "pay@partner.example",
+        "channel": "email",
         "status": "pending",
         "is_member": False,
     }

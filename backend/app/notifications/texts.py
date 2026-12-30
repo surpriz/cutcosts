@@ -53,6 +53,10 @@ TEXTS: dict[str, dict[str, str]] = {
             "If you did not do this, write to support@cutcosts.tech right away."
         ),
         "item.saving": "{amount} per month to save",
+        "item.cost": "costs {amount} per month",
+        "item.masked": "resource {tail}",
+        "test.title": "CutCosts is connected",
+        "test.intro": "The alerts you send to this channel will arrive here.",
         "more.one": "And 1 more in CutCosts.",
         "more.many": "And {count} more in CutCosts.",
         "button": "Open in CutCosts",
@@ -119,6 +123,10 @@ TEXTS: dict[str, dict[str, str]] = {
             "Si ce n'est pas vous, écrivez tout de suite à support@cutcosts.tech."
         ),
         "item.saving": "{amount} par mois à économiser",
+        "item.cost": "coûte {amount} par mois",
+        "item.masked": "ressource {tail}",
+        "test.title": "CutCosts est connecté",
+        "test.intro": "Les alertes que vous envoyez vers ce canal arriveront ici.",
         "more.one": "Et 1 autre dans CutCosts.",
         "more.many": "Et {count} autres dans CutCosts.",
         "button": "Ouvrir dans CutCosts",

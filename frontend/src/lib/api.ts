@@ -2,6 +2,7 @@
  * API client for CutCosts backend
  */
 
+import { rememberPage } from "@/lib/returnTo";
 import type {
   AWSRoleConnectionStart,
   AWSRoleUpdate,
@@ -139,6 +140,7 @@ async function fetchAPI<T>(
         // Refresh failed — clear tokens and redirect to login
         clearAuthTokens();
         if (typeof window !== "undefined") {
+          rememberPage();
           window.location.href = "/auth/login";
         }
         throw apiError;
@@ -862,6 +864,10 @@ export const findingsAPI = {
     return fetchAPI(`/api/v1/findings${findingsQuery(filters)}`);
   },
 
+  async getFinding(id: string): Promise<import("@/types/findings").Finding> {
+    return fetchAPI(`/api/v1/findings/${encodeURIComponent(id)}`);
+  },
+
   async changeFindingStatus(
     findingId: string,
     change: import("@/types/findings").StatusChange
@@ -958,6 +964,56 @@ export const serviceTokensAPI = {
 
   async revoke(id: string): Promise<void> {
     return fetchAPI(`/api/v1/service-tokens/${id}`, { method: "DELETE" });
+  },
+};
+
+/** Slack and Teams channels that receive alerts (V1-04). */
+export const chatChannelsAPI = {
+  async list(): Promise<import("@/types/chatChannels").ChatChannels> {
+    return fetchAPI("/api/v1/notifications/channels");
+  },
+
+  /** The Slack page where the user accepts and chooses a channel. */
+  async startSlack(): Promise<{ url: string }> {
+    return fetchAPI("/api/v1/notifications/channels/slack/start", { method: "POST" });
+  },
+
+  async finishSlack(
+    code: string,
+    state: string,
+    locale: import("@/i18n/config").Locale
+  ): Promise<import("@/types/chatChannels").ChatChannel> {
+    return fetchAPI("/api/v1/notifications/channels/slack/finish", {
+      method: "POST",
+      body: JSON.stringify({ code, state, locale }),
+    });
+  },
+
+  async connectTeams(
+    connection: import("@/types/chatChannels").TeamsConnection
+  ): Promise<import("@/types/chatChannels").ChatChannel> {
+    return fetchAPI("/api/v1/notifications/channels/teams", {
+      method: "POST",
+      body: JSON.stringify(connection),
+    });
+  },
+
+  async update(
+    id: string,
+    changes: Partial<import("@/types/notifications").AlertPreferences>
+  ): Promise<import("@/types/chatChannels").ChatChannel> {
+    return fetchAPI(`/api/v1/notifications/channels/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    });
+  },
+
+  async test(id: string): Promise<void> {
+    return fetchAPI(`/api/v1/notifications/channels/${id}/test`, { method: "POST" });
+  },
+
+  async disconnect(id: string): Promise<{ revoked: boolean }> {
+    return fetchAPI(`/api/v1/notifications/channels/${id}`, { method: "DELETE" });
   },
 };
 

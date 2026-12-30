@@ -1,7 +1,7 @@
 """Notifications: who may receive them, how they are routed, what is to be sent.
 
-One set of tables for every channel. Email is the first one; Slack and Teams
-add a value to ``channel`` and a sender in ``app/notifications/channels``.
+One set of tables for every channel: email, Slack and Teams. A channel has a
+value in ``channel`` and a sender in ``app/notifications/channels``.
 """
 
 import uuid
@@ -37,12 +37,46 @@ def _organization_fk() -> Mapped[uuid.UUID]:
     )
 
 
+class ChatChannel(Base):
+    """A Slack or Teams channel connected by an organization.
+
+    Its webhook address is a secret: it lives in the token vault, under the id
+    of this row, never here.
+    """
+
+    __tablename__ = "chat_channels"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id",
+            "service",
+            "workspace_id",
+            "external_id",
+            name="uq_chat_channels_external",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    organization_id: Mapped[uuid.UUID] = _organization_fk()
+    service: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    # Given by Slack. Teams tells nothing about the channel behind an address.
+    workspace_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    workspace_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    external_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+
 class NotificationRecipient(Base):
     """Someone an organization may notify, with their preferences.
 
-    Either a member (``user_id``: the address is always the one of the user), or
-    an outside address (``address``) that receives nothing until its holder
-    confirmed it. An address read in a tag never creates a row here.
+    Either a member (``user_id``: the address is always the one of the user), a
+    chat channel (``channel_id``), or an outside address (``address``) that
+    receives nothing until its holder confirmed it. An address read in a tag
+    never creates a row here.
     """
 
     __tablename__ = "notification_recipients"
@@ -53,8 +87,12 @@ class NotificationRecipient(Base):
         UniqueConstraint(
             "organization_id", "channel", "address", name="uq_notification_recipients_address"
         ),
+        UniqueConstraint("channel_id", name="uq_notification_recipients_channel"),
         CheckConstraint(
-            "(user_id IS NULL) <> (address IS NULL)", name="ck_notification_recipients_one_target"
+            "(CASE WHEN user_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN address IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN channel_id IS NULL THEN 0 ELSE 1 END) = 1",
+            name="ck_notification_recipients_one_target",
         ),
     )
 
@@ -65,6 +103,9 @@ class NotificationRecipient(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )
     address: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    channel_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("chat_channels.id", ondelete="CASCADE"), nullable=True
+    )
     locale: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
     confirmed_at: Mapped[datetime | None] = mapped_column(nullable=True)
     confirmation_sent_at: Mapped[datetime | None] = mapped_column(nullable=True)

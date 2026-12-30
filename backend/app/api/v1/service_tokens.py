@@ -1,7 +1,8 @@
 """Tokens of third-party services (rule 7.3): list, add, replace, revoke.
 
 Owners and admins only, never a demo organization. No route returns a token:
-only its last four characters.
+only its last four characters. Slack and Teams are not handled here: they are
+connected channel by channel, in ``chat_channels.py``.
 
 Free / paid: adding and replacing are paid (403). Listing and revoking stay
 open, so that a customer who stops paying can always take a token back.
@@ -9,20 +10,18 @@ open, so that a customer who stops paying can always take a token back.
 
 import logging
 import uuid
-from collections.abc import Callable, Coroutine
-from typing import Annotated, Any
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.exceptions import RequestValidationError
-from fastapi.routing import APIRoute
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_active_user, get_current_org
+from app.api.no_echo import NoEchoRoute
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.paywall_dependencies import get_paywall_context
 from app.core.tenancy import get_owned_or_404
-from app.domain.enums import TokenService
+from app.domain.enums import CHAT_SERVICES, TokenService
 from app.models.organization import Organization
 from app.models.user import User
 from app.models.vault import ServiceToken
@@ -46,27 +45,6 @@ from app.vault.service import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-class NoEchoRoute(APIRoute):
-    """Validation errors without the value received.
-
-    FastAPI sends it back in ``input``: the token would be in the answer.
-    """
-
-    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        handler = super().get_route_handler()
-
-        async def without_echo(request: Request) -> Response:
-            try:
-                return await handler(request)
-            except RequestValidationError as exc:
-                errors = [
-                    {key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()
-                ]
-                raise RequestValidationError(errors) from None
-
-        return without_echo
 
 
 router = APIRouter(route_class=NoEchoRoute)
@@ -107,6 +85,17 @@ def _require_paid(paywall: PaywallContext) -> None:
         )
 
 
+def _is_open(service: TokenService) -> bool:
+    return service.value in settings.enabled_token_services and service not in CHAT_SERVICES
+
+
+async def _owned(db: AsyncSession, token_id: uuid.UUID, organization: Organization) -> None:
+    """404 for a missing token, one of another organization, or one of a chat channel."""
+    token = await get_owned_or_404(db, ServiceToken, token_id, organization.id)
+    if TokenService(token.service) in CHAT_SERVICES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
 def _refusal(exc: VaultError) -> HTTPException:
     """``detail`` is a code: the interface has the words, in both languages."""
     if isinstance(exc, InvalidTokenError):
@@ -126,8 +115,12 @@ async def get_service_tokens(
     tokens = await list_tokens(db, organization.id)
     return ServiceTokensOut(
         can_write=paywall.can_view_details,
-        services=[s for s in TokenService if s.value in settings.enabled_token_services],
-        tokens=[ServiceTokenOut.model_validate(token) for token in tokens],
+        services=[s for s in TokenService if _is_open(s)],
+        tokens=[
+            ServiceTokenOut.model_validate(token)
+            for token in tokens
+            if TokenService(token.service) not in CHAT_SERVICES
+        ],
     )
 
 
@@ -140,7 +133,7 @@ async def create_service_token(
     paywall: Paywall,
 ) -> ServiceTokenOut:
     _require_paid(paywall)
-    if payload.service.value not in settings.enabled_token_services:
+    if not _is_open(payload.service):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="service_closed")
     try:
         row = await add_token(db, organization.id, payload.service, payload.token, user_id=user.id)
@@ -160,7 +153,7 @@ async def replace_service_token(
     user: CurrentUser,
     paywall: Paywall,
 ) -> ServiceTokenOut:
-    await get_owned_or_404(db, ServiceToken, token_id, organization.id)
+    await _owned(db, token_id, organization)
     _require_paid(paywall)
     try:
         row = await replace_token(db, organization.id, token_id, payload.token, user_id=user.id)
@@ -175,6 +168,7 @@ async def replace_service_token(
 async def revoke_service_token(
     token_id: uuid.UUID, db: DbSession, organization: VaultOrg, user: CurrentUser
 ) -> None:
+    await _owned(db, token_id, organization)
     try:
         await revoke_token(db, organization.id, token_id, user_id=user.id)
     except VaultError as exc:

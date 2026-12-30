@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { ChatChannels } from "@/components/settings/ChatChannels";
 import { AlertRules } from "@/components/settings/AlertRules";
-import { authAPI, notificationsAPI } from "@/lib/api";
+import { authAPI, chatChannelsAPI, notificationsAPI } from "@/lib/api";
+import type { ChatChannels as ChatChannelsData } from "@/types/chatChannels";
 import { isLocale, locales } from "@/i18n/config";
 import {
   ALERT_KINDS,
@@ -50,6 +52,7 @@ function Switch({ id, label, hint, checked, onChange }: SwitchProps) {
 export function AlertSettings() {
   const t = useTranslations("alerts");
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
+  const [chat, setChat] = useState<ChatChannelsData | null>(null);
   const [scanEmails, setScanEmails] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -57,11 +60,13 @@ export function AlertSettings() {
   const load = useCallback(async () => {
     setLoadFailed(false);
     try {
-      const [loaded, user] = await Promise.all([
+      const [loaded, channels, user] = await Promise.all([
         notificationsAPI.settings(),
+        chatChannelsAPI.list(),
         authAPI.getCurrentUser(),
       ]);
       setSettings(loaded);
+      setChat(channels);
       setScanEmails(user.email_scan_notifications ?? true);
     } catch {
       setLoadFailed(true);
@@ -175,7 +180,16 @@ export function AlertSettings() {
         )}
       </section>
 
+      {chat && (
+        <ChatChannels
+          data={chat}
+          onChange={(channels) => setChat((current) => current && { ...current, channels })}
+          onDisconnected={() => void load()}
+        />
+      )}
+
       <AlertRules
+        channels={chat?.available ? chat.channels : []}
         rules={settings.rules}
         knownOwners={settings.known_owners}
         canEdit={settings.can_edit_rules}

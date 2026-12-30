@@ -19,6 +19,7 @@ from app.models.user_subscription import UserSubscription
 from app.models.organization import AuditLog, ManagedClient, Member, Organization
 from app.models.cloud_bill import CloudBill
 from app.models.notification import (
+    ChatChannel,
     NotificationDelivery,
     NotificationRecipient,
     NotificationRule,
@@ -68,6 +69,7 @@ __all__ = [
     "FxRate",
     "NotificationRecipient",
     "NotificationRule",
+    "ChatChannel",
     "NotificationDelivery",
     "OrganizationKey",
     "ServiceToken",

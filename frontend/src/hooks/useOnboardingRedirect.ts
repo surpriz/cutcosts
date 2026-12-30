@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useOnboardingStore } from "@/stores/useOnboardingStore";
 import { preferencesAPI } from "@/lib/api";
 import { HOME_PATH } from "@/lib/routes";
+import { takeRememberedPage } from "@/lib/returnTo";
 
 /**
  * Auto-redirect to onboarding if not completed
@@ -46,7 +47,7 @@ export function useOnboardingRedirect() {
 
       if (!status.should_show_onboarding) {
         console.log("[useOnboardingRedirect] Redirecting to the home page (backend says skip)");
-        router.push(HOME_PATH);
+        router.push(takeRememberedPage() ?? HOME_PATH);
       } else {
         console.log("[useOnboardingRedirect] Redirecting to /onboarding (backend says show)");
         router.push("/onboarding");
@@ -57,7 +58,7 @@ export function useOnboardingRedirect() {
       // Fallback to localStorage state if backend fails
       if (isCompleted || dismissed) {
         console.log("[useOnboardingRedirect] Fallback: Redirecting to the home page");
-        router.push(HOME_PATH);
+        router.push(takeRememberedPage() ?? HOME_PATH);
       } else {
         console.log("[useOnboardingRedirect] Fallback: Redirecting to /onboarding");
         router.push("/onboarding");

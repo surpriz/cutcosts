@@ -110,6 +110,10 @@ class TokenService(str, Enum):
     GITHUB = "github"
 
 
+# Connected channel by channel (V1-04), not with a single token.
+CHAT_SERVICES = frozenset({TokenService.SLACK, TokenService.TEAMS})
+
+
 class ReportStatus(str, Enum):
     PENDING = "pending"
     READY = "ready"

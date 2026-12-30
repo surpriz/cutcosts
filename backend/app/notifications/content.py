@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, TypedDict
+from typing import Any, Required, TypedDict
 from urllib.parse import urlencode
 
 from sqlalchemy import ColumnElement, Select, func, select
@@ -17,7 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.tenancy import scoped
-from app.domain.enums import ACTIVE_FINDING_STATUSES, FindingStatus, Severity
+from app.domain.enums import (
+    ACCOUNT_RESOURCE_TYPE,
+    ACTIVE_FINDING_STATUSES,
+    FindingStatus,
+    Severity,
+)
 from app.domain.money import Money, UnknownCurrencyError, convert
 from app.models.finding import Control, Finding, Resource
 from app.models.notification import NotificationDelivery, NotificationRecipient
@@ -26,11 +31,13 @@ from app.notifications.events import PREFERENCE_COLUMNS, EventType
 from app.notifications.routing import Router
 from app.notifications.texts import Words
 from app.notifications.tokens import confirmation_token, unsubscribe_token
+from app.reports.plain_language import plain_text
 from app.services.fx_rates import stored_fx_rates
 from app.services.health_score import latest_health_score
 from app.services.organizations import get_default_client
 
 MAX_ITEMS = 10
+MAX_CHAT_ITEMS = 5
 WEEKLY_ITEMS = 3
 MAX_NAME_LENGTH = 120
 WEEK = timedelta(days=7)
@@ -42,6 +49,7 @@ _ACTIVE = [status.value for status in ACTIVE_FINDING_STATUSES]
 class MessageItem:
     title: str
     detail: str
+    url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -101,13 +109,47 @@ def _item(words: Words, finding: Finding, resource: Resource, control: Control) 
     return MessageItem(f"{words(f'severity.{finding.severity}')} · {title}", " · ".join(details))
 
 
-def _items(words: Words, rows: Sequence[Any]) -> tuple[MessageItem, ...]:
-    return tuple(_item(words, *row) for row in rows)
+def masked(identifier: str) -> str:
+    """The end of an identifier: enough to recognize it, useless to anyone else."""
+    kept = "".join(c for c in identifier if c.isascii() and (c.isalnum() or c in "-_"))
+    return f"…{kept[-4:]}" if len(kept) >= 8 else "…"
 
 
-class _Links(TypedDict):
-    button: str
-    button_url: str
+def _chat_item(words: Words, finding: Finding, resource: Resource, control: Control) -> MessageItem:
+    """For a whole channel: what, how much, and the page. No name, no full id, no fix."""
+    title = control.title_fr if words.locale == "fr" else control.title_en
+    details = []
+    if finding.monthly_saving > 0:
+        saving = Money(finding.monthly_saving, finding.currency)
+        details.append(words("item.saving", amount=words.money(saving)))
+    elif finding.monthly_cost > 0:
+        cost = Money(finding.monthly_cost, finding.currency)
+        details.append(words("item.cost", amount=words.money(cost)))
+    details.append(words(f"environment.{finding.environment}"))
+    if resource.region:
+        details.append(_plain(resource.region))
+    if resource.resource_type != ACCOUNT_RESOURCE_TYPE:
+        details.append(words("item.masked", tail=masked(resource.resource_id)))
+    why = plain_text(control.id, words.locale, title, title).why
+    lines = [why] if why else []
+    lines.append(" · ".join(details))
+    return MessageItem(
+        f"{words(f'severity.{finding.severity}')} · {title}",
+        "\n".join(lines),
+        url=page_url("/dashboard/findings", finding=str(finding.id)),
+    )
+
+
+def _items(
+    words: Words, recipient: NotificationRecipient, rows: Sequence[Any]
+) -> tuple[MessageItem, ...]:
+    build = _item if recipient.channel_id is None else _chat_item
+    return tuple(build(words, *row) for row in rows)
+
+
+class _Links(TypedDict, total=False):
+    button: Required[str]
+    button_url: Required[str]
     footer: str
     unsubscribe: str
     unsubscribe_url: str
@@ -115,6 +157,9 @@ class _Links(TypedDict):
 
 
 def _links(words: Words, recipient: NotificationRecipient, event: EventType) -> _Links:
+    if recipient.channel_id is not None:
+        # No unsubscribe link: anyone in the channel could use it for the others.
+        return {"button": words("button"), "button_url": page_url("/dashboard/findings")}
     token = unsubscribe_token(recipient.id, event)
     api = (settings.CUTCOSTS_API_URL or settings.FRONTEND_URL).rstrip("/")
     query = urlencode({"token": token})
@@ -149,13 +194,14 @@ async def _finding_list(
     if not rows:
         return None
     count, key = len(rows), "new" if event is EventType.NEW_FINDINGS else "snooze"
-    hidden = count - MAX_ITEMS
+    shown = MAX_ITEMS if recipient.channel_id is None else MAX_CHAT_ITEMS
+    hidden = count - shown
     return Message(
         locale=words.locale,
         subject=f"{words.plural(f'{key}.subject', count)} - CutCosts",
         title=words.plural(f"{key}.title", count),
         intro=words(f"{key}.intro"),
-        items=_items(words, rows[:MAX_ITEMS]),
+        items=_items(words, recipient, rows[:shown]),
         more=words.plural("more", hidden) if hidden > 0 else None,
         **_links(words, recipient, event),
     )
@@ -230,7 +276,7 @@ async def _weekly_digest(
         .where(*scope, Finding.status == FindingStatus.OPEN.value)
         .limit(WEEKLY_ITEMS)
     )
-    items = _items(words, top.all())
+    items = _items(words, recipient, top.all())
     return Message(
         locale=words.locale,
         subject=f"{words('weekly.subject')} - CutCosts",
@@ -264,6 +310,19 @@ async def _confirmation(
         facts=(words("confirm.expires"),),
         button=words("confirm.button"),
         button_url=page_url("/notifications/confirm", token=confirmation_token(recipient.id, now)),
+    )
+
+
+def connection_test(locale: str) -> Message:
+    """The message of a new connection and of the test button. No data in it."""
+    words = Words(locale)
+    return Message(
+        locale=words.locale,
+        subject=words("test.title"),
+        title=words("test.title"),
+        intro=words("test.intro"),
+        button=words("button"),
+        button_url=page_url("/dashboard/settings"),
     )
 
 

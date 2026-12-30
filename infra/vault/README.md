@@ -50,10 +50,12 @@ Put the copy back. Without a copy the tokens are lost: create a new key, then `v
 ## Use a token in the code
 
 ```python
-token = await use_token(db, organization.id, TokenService.SLACK, actor="system:notifications", purpose="alert")
+token = await use_token(db, organization.id, TokenService.OPENAI, actor="system:usage", purpose="daily usage")
 ```
 
 It returns a `SecretStr`. The use is written to the audit trail and committed, in its own transaction, before the token is decrypted. Call `get_secret_value()` only in the request to the service, and never log the URL or the error of an HTTP client when the token is part of the URL (Teams webhooks).
+
+A service with several secrets gives each one a `slot`. Slack and Teams use the id of the channel for its webhook address, and `workspace:<id>` for the token of a Slack workspace (`app/notifications/chat.py`). They are not managed by `/service-tokens`, which would skip their checks.
 
 ## What this does not protect
 

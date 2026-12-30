@@ -38,7 +38,7 @@ class InvalidTokenError(VaultError):
 
 
 class AlreadyConnectedError(VaultError):
-    """The organization already has a token for this service: replace it."""
+    """The organization already has a token for this service and slot: replace it."""
 
 
 class TokenNotFoundError(VaultError):
@@ -88,7 +88,9 @@ async def _organization_key(
 
 async def list_tokens(db: AsyncSession, organization_id: uuid.UUID) -> Sequence[ServiceToken]:
     result = await db.execute(
-        scoped(select(ServiceToken), ServiceToken, organization_id).order_by(ServiceToken.service)
+        scoped(select(ServiceToken), ServiceToken, organization_id).order_by(
+            ServiceToken.service, ServiceToken.slot
+        )
     )
     return result.scalars().all()
 
@@ -100,13 +102,14 @@ async def add_token(
     token: SecretStr,
     *,
     user_id: uuid.UUID,
+    slot: str = "",
 ) -> ServiceToken:
     value = _clean(token)
     keys = keyring()
     await _lock_organization(db, organization_id)
     existing = await db.execute(
         scoped(select(ServiceToken.id), ServiceToken, organization_id).where(
-            ServiceToken.service == service.value
+            ServiceToken.service == service.value, ServiceToken.slot == slot
         )
     )
     if existing.first() is not None:
@@ -118,6 +121,7 @@ async def add_token(
         id=token_id,
         organization_id=organization_id,
         service=service.value,
+        slot=slot,
         ciphertext=seal_token(
             organization_key,
             value,
@@ -179,6 +183,18 @@ async def replace_token(
     return row
 
 
+async def find_token(
+    db: AsyncSession, organization_id: uuid.UUID, service: TokenService, slot: str
+) -> ServiceToken | None:
+    result = await db.execute(
+        scoped(select(ServiceToken), ServiceToken, organization_id).where(
+            ServiceToken.service == service.value, ServiceToken.slot == slot
+        )
+    )
+    row: ServiceToken | None = result.scalar_one_or_none()
+    return row
+
+
 async def revoke_token(
     db: AsyncSession, organization_id: uuid.UUID, token_id: uuid.UUID, *, user_id: uuid.UUID
 ) -> None:
@@ -196,6 +212,7 @@ async def use_token(
     *,
     actor: str,
     purpose: str,
+    slot: str = "",
 ) -> SecretStr:
     """The token, for one call to the service. Do not keep it or log it.
 
@@ -217,6 +234,7 @@ async def use_token(
             .where(
                 ServiceToken.organization_id == organization_id,
                 ServiceToken.service == service.value,
+                ServiceToken.slot == slot,
             )
             .values(last_used_at=utcnow())
             .returning(ServiceToken)

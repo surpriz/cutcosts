@@ -14,6 +14,7 @@ from app.notifications.events import PREFERENCE_COLUMNS, EventType
 
 CONFIRMATION_VALID_FOR = timedelta(days=7)
 EMAIL_CHANGE_VALID_FOR = timedelta(hours=24)
+SLACK_STATE_VALID_FOR = timedelta(minutes=10)  # as long as the code of Slack
 _EPOCH = datetime(1970, 1, 1)
 
 
@@ -62,6 +63,27 @@ def read_unsubscribe_token(token: str) -> tuple[uuid.UUID, EventType]:
     if event not in PREFERENCE_COLUMNS:
         raise InvalidLinkError("Invalid link")
     return recipient_id, event
+
+
+def slack_state(user_id: uuid.UUID, organization_id: uuid.UUID, now: datetime) -> str:
+    """Sent to Slack and back. Only the user who started can finish.
+
+    Without it, someone could make an administrator of another company connect
+    their Slack to a foreign organization.
+    """
+    expires = int((now + SLACK_STATE_VALID_FOR - _EPOCH).total_seconds())
+    return _make("slack", user_id, f"{expires}.{organization_id.hex}")
+
+
+def check_slack_state(
+    state: str, user_id: uuid.UUID, organization_id: uuid.UUID, now: datetime
+) -> None:
+    owner, value = _read("slack", state)
+    expires, _, organization = value.partition(".")
+    if owner != user_id or organization != organization_id.hex:
+        raise InvalidLinkError("Invalid link")
+    if (now - _EPOCH).total_seconds() > int(expires):
+        raise InvalidLinkError("Expired link")
 
 
 def email_change_token(user_id: uuid.UUID, address: str, now: datetime) -> str:

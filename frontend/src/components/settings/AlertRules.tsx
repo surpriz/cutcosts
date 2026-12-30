@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { APIError, notificationsAPI } from "@/lib/api";
 import { defaultLocale, isLocale } from "@/i18n/config";
+import { CHAT_NAMES } from "@/components/settings/ChatChannels";
+import type { ChatChannel } from "@/types/chatChannels";
 import type { AlertRule } from "@/types/notifications";
 
 /** Refusals the server explains with a code. Anything else is a failure. */
@@ -15,12 +17,14 @@ const REFUSALS = [
   "daily_limit",
   "asked_recently",
   "not_pending",
+  "plan_without_chat",
 ] as const;
 
 const STATUS_STYLE = {
   active: "bg-green-100 text-green-900",
   pending: "bg-amber-100 text-amber-900",
   declined: "bg-gray-200 text-gray-900",
+  broken: "bg-red-100 text-red-900",
 } as const;
 
 interface AlertRulesProps {
@@ -28,15 +32,27 @@ interface AlertRulesProps {
   knownOwners: string[];
   canEdit: boolean;
   canAdd: boolean;
+  /** Connected Slack and Teams channels a rule may use. */
+  channels: ChatChannel[];
   onChange: (rules: AlertRule[]) => void;
 }
 
-/** Owner or team → email address. */
-export function AlertRules({ rules, knownOwners, canEdit, canAdd, onChange }: AlertRulesProps) {
+const EMAIL = "email";
+
+/** Owner or team → email address, or chat channel. */
+export function AlertRules({
+  rules,
+  knownOwners,
+  canEdit,
+  canAdd,
+  channels,
+  onChange,
+}: AlertRulesProps) {
   const t = useTranslations("alerts");
   const locale = useLocale();
   const [match, setMatch] = useState("");
   const [address, setAddress] = useState("");
+  const [chosen, setChosen] = useState(EMAIL);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,8 +84,8 @@ export function AlertRules({ rules, knownOwners, canEdit, canAdd, onChange }: Al
     void run(async () => {
       const created = await notificationsAPI.createRule({
         match,
-        address,
         locale: isLocale(locale) ? locale : defaultLocale,
+        ...(target === EMAIL ? { address } : { channel_id: target }),
       });
       onChange([...rules, created]);
       setMatch("");
@@ -77,6 +93,8 @@ export function AlertRules({ rules, knownOwners, canEdit, canAdd, onChange }: Al
     });
   };
 
+  // The channel may have been disconnected since it was chosen.
+  const target = channels.some((channel) => channel.id === chosen) ? chosen : EMAIL;
   const field = "mt-1 w-full rounded-lg border border-gray-400 px-3 py-2 text-gray-900";
 
   return (
@@ -93,6 +111,7 @@ export function AlertRules({ rules, knownOwners, canEdit, canAdd, onChange }: Al
             <li key={rule.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <span className="min-w-0 basis-full break-words sm:flex-1 sm:basis-0 text-gray-900">
                 <strong>{rule.match}</strong> → {rule.address}
+                {rule.channel !== EMAIL && ` · ${CHAT_NAMES[rule.channel]}`}
               </span>
               <span
                 className={`rounded-full px-3 py-1 text-sm font-medium ${STATUS_STYLE[rule.status]}`}
@@ -165,19 +184,45 @@ export function AlertRules({ rules, knownOwners, canEdit, canAdd, onChange }: Al
             </p>
           </div>
           <div>
-            <label htmlFor="rule-address" className="font-medium text-gray-900">
-              {t("rules.address")}
-            </label>
-            <input
-              id="rule-address"
-              type="email"
-              required
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              className={field}
-            />
+            {channels.length > 0 && (
+              <div className="mb-3">
+                <label htmlFor="rule-target" className="font-medium text-gray-900">
+                  {t("rules.target")}
+                </label>
+                <select
+                  id="rule-target"
+                  value={target}
+                  onChange={(event) => setChosen(event.target.value)}
+                  className={`${field} bg-white`}
+                >
+                  <option value={EMAIL}>{t("rules.address")}</option>
+                  {channels.map((channel) => (
+                    <option key={channel.id} value={channel.id}>
+                      {channel.name} · {CHAT_NAMES[channel.service]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {target === EMAIL && (
+              <>
+                <label htmlFor="rule-address" className="font-medium text-gray-900">
+                  {t("rules.address")}
+                </label>
+                <input
+                  id="rule-address"
+                  type="email"
+                  required
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                  className={field}
+                />
+              </>
+            )}
           </div>
-          <p className="text-sm text-gray-700 md:col-span-2">{t("rules.outside")}</p>
+          {target === EMAIL && (
+            <p className="text-sm text-gray-700 md:col-span-2">{t("rules.outside")}</p>
+          )}
           <div className="md:col-span-2">
             <button
               type="submit"
